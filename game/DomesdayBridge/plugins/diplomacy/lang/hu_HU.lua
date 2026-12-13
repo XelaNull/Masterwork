@@ -1,7 +1,7 @@
 -- Hungarian (hu_HU): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Nagyurak és levelek",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "A többi nagyúr elolvassa a leveleidet, néhány napon belül válaszol, és maga is ír neked: küldj ajándékot, kölcsönt, sértést, békeesküt vagy házassági köteléket, és őrizd meg jó hírnevedet, amelyet minden nagyúr mérlegre tesz.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "A többi nagyúr elolvassa a leveleidet, néhány napon belül válaszol, és maga is ír neked: küldj ajándékot, kölcsönt, sértést, békeesküt vagy házassági köteléket.",
     ["A courtesy. Improves relations a little."] = "Udvariasság. Kissé javítja a kapcsolatot.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Illő köszöntés, illő válasszal. Remélem, barátok leszünk.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Ekkora erszényből a lakoma csak zenés böjt volna. Tartsa meg Kegyelmed az ezüstjét.",

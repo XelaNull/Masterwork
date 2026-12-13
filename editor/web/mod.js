@@ -10,7 +10,7 @@ const ModPage = (() => {
   const SEND_DELAY_MS = 600;    // a dial waits this long after the last click, so a run of clicks is sent once
   const FIRST_WORKPLACES = 12;  // rows of the workplace table shown before "Show all"
   const RANKS = ['novice', 'apprentice', 'journeyman', 'expert', 'master'];
-  const OLD_MOD = 'The mod that is running is older than this page. Reinstall it from the game link, then restart the game.';
+  const OLD_MOD = 'The mod that is running is older than this page. Run the mod’s Install.cmd again, then restart the game.';
 
   const S = {
     host: null,                 // the parts of the page while it is on screen
@@ -800,7 +800,7 @@ const ModPage = (() => {
       linkBtn('Game link…', 'small')));
     if (up) return;
     if (!s.found) el.append(UI.empty('plug', 'Manor Lords was not found', 'Domesday could not find the game on this computer. The game link shows where it looked.', linkBtn('Open the game link', '')));
-    else if (!s.modInstalled) el.append(UI.empty('plug', 'The mod is not installed yet', 'Install it from the game link, then start Manor Lords with the mod to see and tune it here.', linkBtn('Set up the game link', 'primary')));
+    else if (!s.modInstalled) el.append(UI.empty('plug', 'The mod is not installed', 'This page shows and tunes the mod in the running game. To install the mod, double-click Install.cmd in the Masterwork folder you downloaded, then start Manor Lords.', linkBtn('Open the game link', '')));
     else el.append(UI.empty('plug', 'The game is not running', 'Start Manor Lords with the mod to see and tune it here.' + (s.ageSec != null ? ' The game was last heard ' + GameLink.ago(s.ageSec) + '.' : '')));
   }
   // the game came, went, or loaded another map: what the page holds belongs to the game as it was

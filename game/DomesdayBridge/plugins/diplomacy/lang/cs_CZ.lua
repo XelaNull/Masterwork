@@ -1,7 +1,7 @@
 -- Czech (cs_CZ): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Páni a dopisy",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Ostatní páni čtou vaše dopisy, odpovídají do několika dní a sami vám píší: posílejte dary, půjčky, urážky, přísahy míru či sňatkové svazky a dbejte na dobré jméno, které každý pán bere v potaz.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Ostatní páni čtou vaše dopisy, odpovídají do několika dní a sami vám píší: posílejte dary, půjčky, urážky, přísahy míru či sňatkové svazky.",
     ["A courtesy. Improves relations a little."] = "Zdvořilost. Mírně zlepší vztahy.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Upřímný pozdrav, upřímně opětovaný. Doufám, že budeme přáteli.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Hostina za takový měšec by byla půstem s hudbou. Ponechte si své stříbro.",

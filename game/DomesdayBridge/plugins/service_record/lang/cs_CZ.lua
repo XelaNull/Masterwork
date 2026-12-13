@@ -1,7 +1,7 @@
 -- Czech (cs_CZ): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Služební záznam",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Každý člen družiny má záznam o odsloužených dnech, bitvách, padlých druzích a nepřátelích. Služba může změnit jeho rys: veterán po 5 bitvách, zjizvený po těžké porážce, zbabělec po dvojím útěku.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Každý člen družiny má záznam o odsloužených dnech, bitvách a padlých druzích a dlouhá služba může změnit jeho rys: veterán, zjizvený nebo zbabělec.",
     ["broke a second time"] = "podruhé utekl z boje",
     ["broke a third time"] = "potřetí utekl z boje",
     ["broke a {n}th time"] = "utekl z boje už po {n}.",

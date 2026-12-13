@@ -261,11 +261,11 @@ Bridge.mods.keys = { tick = tick }
 local PLUGIN_FEATURE = "keys"
 return {
     name = PLUGIN_FEATURE,
-    title = "A key for ALT",
+    title = "ALT on another key",
     version = "2.0.0",
     api = "1",
     feature = PLUGIN_FEATURE,
-    about = "Hold B (or a key you choose) and the game counts it as ALT, for example to remove a road with the road tool, so you can play without an ALT key.",
+    about = "Hold B and the game counts it as ALT, for example to remove a road with the road tool; another key can be chosen in the Domesday editor.",
     author = "Domesday",
 
     start = function(api)

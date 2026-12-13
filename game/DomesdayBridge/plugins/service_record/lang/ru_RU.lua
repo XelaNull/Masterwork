@@ -1,7 +1,7 @@
 -- Russian (ru_RU): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Послужной список",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Каждый дружинник ведет счет дням службы, битвам, павшим товарищам и врагам. Служба может изменить его черту: ветеран после 5 битв, меченый шрамами после тяжелого поражения, трус после двух бегств.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Каждый дружинник ведет счет дням службы, битвам и павшим товарищам, а долгая служба может изменить его черту: ветеран, меченый шрамами или трус.",
     ["broke a second time"] = "бежал во второй раз",
     ["broke a third time"] = "бежал в третий раз",
     ["broke a {n}th time"] = "бежал в {n}-й раз",

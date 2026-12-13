@@ -9,7 +9,7 @@ return {
     ["Each time you pay the same lord, the price rises by {step} Silver."] = "同じ領主に支払うたびに、価格は銀貨 {step} ずつ上がる。",
     ["The mod could not do this in the game. Nothing was taken from you."] = "MODはゲーム内でこれを実行できなかった。あなたからは何も引かれていない。",
     ["Claims"] = "領有権の主張",
-    ["Makes the two dead buttons on the card for another lord's claim work: refute the claim with King's Favor, or pay the claimant silver to withdraw it. Each button's tooltip says what it costs."] = "他の領主が領有権を主張したときのカードにある、動かない2つのボタンを使えるようにする：王の寵愛で主張を退けるか、主張した領主に銀貨を払って取り下げさせる。費用は各ボタンのツールチップに出る。",
+    ["Answer another lord's claim with King's Favor or silver, and claim a region yourself by the sword where your rallied squad stands."] = "他の領主の領有権主張に、王の寵愛か銀貨で応じる。集結した自分の部隊がいる地域には、剣によって自ら領有権を主張できる。",
     ["On the card for another lord's claim, the King's Favor button refutes the claim and the coins button pays the claimant to withdraw it. Off: both buttons do nothing, as in the game."] = "他の領主が領有権を主張したときのカードで、王の寵愛のボタンは主張を退け、硬貨のボタンは主張した領主に支払って取り下げさせる。OFF：ゲーム本来と同じく、どちらのボタンも何もしない。",
     ["Silver from your treasury that the coins button pays a lord to withdraw every claim and challenge against you."] = "硬貨のボタンで、あなたに対するすべての主張と異議を取り下げさせるために領主へ支払う、国庫の銀貨。",
     ["Silver added to that price for every time you have already paid the same lord in this game."] = "このゲームで同じ領主にすでに支払った回数ごとに、その価格に加算される銀貨。",

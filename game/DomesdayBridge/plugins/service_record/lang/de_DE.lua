@@ -1,7 +1,7 @@
 -- German (de_DE): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Dienstakte",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Jeder Vasall führt Buch über Diensttage, Schlachten, gefallene Kameraden und Feinde. Der Dienst kann seine Eigenheit ändern: Veteran nach 5 Schlachten, gezeichnet nach einer schweren Niederlage, Feigling nach zweimaliger Flucht.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Jeder Vasall führt Buch über Diensttage, Schlachten und gefallene Kameraden, und langer Dienst kann seine Eigenheit ändern: Veteran, gezeichnet oder Feigling.",
     ["broke a second time"] = "zum zweiten Mal geflohen",
     ["broke a third time"] = "zum dritten Mal geflohen",
     ["broke a {n}th time"] = "zum {n}. Mal geflohen",

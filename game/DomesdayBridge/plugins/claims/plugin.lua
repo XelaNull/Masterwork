@@ -10,9 +10,39 @@
 -- A claim of the player's own is only made on the map (click a region, "Claim with Influence" or "Claim with King's
 -- Favor"); the function behind those is layClaim(Region, useFavour, consumeInfluence).
 --
+-- CORRECTED 2026-12-13, from two readings of the game's decompiled program (research\redundancy_audit_2026-12-13\
+-- C_lords_and_war.md, section 3, and a second reading the same day). All of it is read from code and untested in
+-- play, except where a line says "seen":
+--   * refuteClaim works on the pawn IT IS CALLED ON: it removes from that pawn's claims list every entry whose
+--     Region is the given claim's Region, and when its second argument is true it takes 1 King's Favor from that
+--     same pawn, even if nothing was removed. It asks for no redraw, writes no log line, gives no notice, and no
+--     native code of the game calls it at all (whether the card's blueprint does cannot be read).
+--   * A lord's claim on the player's land sits in the claims list of the CLAIMANT, the lord. So the call this
+--     plugin made until today, player:refuteClaim(<the lord's entry>, true), removed nothing from the lord and cost
+--     the player a favour for nothing; the plugin saw "the claim stood unchanged" and rested the button (seen in
+--     the plugin's own result; the reason is the reading). The corrected path, the default since today
+--     (REFUTE_ON_CLAIMANT = true, the owner's decision): lord:refuteClaim(<his own entry>, false), then the
+--     player's King's Favor is lowered by this plugin, then player.shouldUpdateClaimUI = true so that the card is
+--     redrawn. The old call stays reachable by setting the constant false. claims_status says which path is set
+--     and which ran last. One live look that shows which pawn's list holds each claim on the player's land:
+--     claims_step { step = "who_holds", go = true } (reads only).
+--   * "Two of the three buttons do nothing": seen by the user. From the program it cannot be told (the card is a
+--     blueprint); what the program shows is that no native code calls refuteClaim.
+--   * withdrawAllClaimsAndChallengesTowards is the same routine the letter effect
+--     "withdraw_claims_challenges_sender" runs: it removes every challenge between the two and every claim of the
+--     caller on a region the other owns, and redraws the claim cards. It cannot fail half way, so "withdraw, then
+--     pay" is the right order. It does not make peace: after a challenge the two are still at war.
+--   * layClaim tests nothing (no owner, no claim already held, no cost): it appends a claim of 14 days. This
+--     plugin's own test "no claim held yet" is therefore needed. With (false, false) nothing is taken.
+--   * What follows a claim By the sword: another lord (not a bandit) answers a claim on a region he owns with a
+--     challenge at the next pass of his strategy timer once the claim has fewer than 14 days left, that is after
+--     its first day; he never refutes with favour and never pays. On a region nobody owns the claim loses a day
+--     each day and the region is the claimant's at 0. The two tooltip lines of the button say this.
+--
 -- What this does:
 --   1. While a claim card is up, the two dead buttons work (setting WIRE_BUTTONS, on):
---        Button_KingFavour: refutes the claim with King's Favor through the game's refuteClaim(claim, true).
+--        Button_KingFavour: refutes the claim with King's Favor through the game's refuteClaim, called on the
+--                           claiming lord's pawn; the favour is taken by this plugin (gameRefute, doRefute below).
 --        Button_Negotiate:  buys the claimant off with silver from the treasury: the lord withdraws every claim and
 --                           challenge against the player (the game's own call), then the silver moves. The price is
 --                           PRICE, plus PRICE_STEP for every earlier buy-off from the same lord in this game.
@@ -45,6 +75,9 @@
 -- influence, lordsName, the squad component (PlayerSquadUIOrder, GetSquad: rallied, unitArr, currentRegion).
 -- Writes of proven kinds: SetToolTipText, SetIsEnabled on the two buttons, changeSilver on both pawns (diplomacy's
 -- way of paying a lord), pawn.kingsFavour = n (the events plugin's write).
+-- One write that is NEW since 2026-12-13 and never run: player.shouldUpdateClaimUI = true (a plain yes/no field of
+-- the pawn, header listing APawnCPP; the game's own layClaim sets the same field). Only on the corrected refute
+-- path, only after the claim is gone.
 -- NEW KINDS of game call, never run before 2026-12-12, each alone in its own small function below and behind its own
 -- step of claims_step: gameRefute (refuteClaim), gameWithdraw (withdrawAllClaimsAndChallengesTowards), gameLayClaim
 -- (layClaim). A claim is always handed to the game as the lord's own list entry, never as a Lua table.
@@ -78,6 +111,30 @@ local MAIN_UI, CARD_CLASS = "MainUICPP_C", "currentClaimingWidget_C"
 local REGION, PAWN = "/Script/ManorLords.Region", "/Script/ManorLords.PawnCPP"
 local BUTTONS = { { field = "Button_KingFavour", kind = "refute_favour" }, { field = "Button_Negotiate", kind = "buy_off" } }
 local FAVOUR_COST = 1         -- King's Favor a refuted claim costs (the tooltip says so; the favour is put right after the call)
+-- Which pawn the King's Favor button calls refuteClaim on (the note of 2026-12-13 at the top of this file).
+--   true  (the default, the owner's decision of 2026-12-13): the corrected path. lord:refuteClaim(<his entry>, false)
+--         on the CLAIMANT; this plugin then takes the player's favour and asks for the card's redraw.
+--   false: the call as it was until then, player:refuteClaim(<the lord's entry>, true). By the code reading it
+--         removes nothing and takes a favour; kept so that one live look can compare the two.
+local REFUTE_ON_CLAIMANT = true
+-- SEEN IN PLAY on 2026-12-13 (the owner's game, a claim card up, the King's Favor button clicked): refuteClaim CANNOT
+-- BE CALLED from Lua with a claims entry. It takes its claim by reference, the loader wants a Lua table for such a
+-- parameter ("Tried storing reference to a Lua table for an 'Out' parameter ... but no table was on the stack"), and
+-- a table would not carry the lord's entry into the call. The call never reached the game, on any pawn. So the
+-- button's own way is now the call the coins button uses, which takes a pawn and nothing else:
+-- lord:withdrawAllClaimsAndChallengesTowards(player), with the player's favour taken by the mod. It is WIDER than one
+-- claim: the lord drops every claim and challenge against the player. The tooltip says so.
+-- PROVEN IN PLAY 2026-12-13 14:02 (by hand, the owner's game): the call returned, the lord's claims went 1 -> 0, the
+-- claim card left the screen by itself. The button's own click on this path has not been watched yet.
+--   true  (the default): the path "withdraw".
+--   false: the path REFUTE_ON_CLAIMANT names (kept for the day the loader can hand a struct over by reference).
+local REFUTE_BY_WITHDRAW = true
+local REFUTE_PATHS = {
+    withdraw = "lord:withdrawAllClaimsAndChallengesTowards(player), then the player's favour taken by the mod (the way that can be called from Lua; the game takes the card away itself)",
+    claimant = "lord:refuteClaim(entry, false), then the player's favour taken by the mod and the card's redraw asked for (the corrected path)",
+    player = "player:refuteClaim(entry, true) (the call as it was until 2026-12-13)",
+    lord_favour = "lord:refuteClaim(entry, true) (the test variant on = \"lord\": the favour is the lord's)",
+}
 local CLICK_GAP_S = 0.6       -- two releases closer than this are one click
 local TIP_REFRESH_S = 30      -- a tooltip is set again after this long (the game may have rebuilt the card's own)
 local MAX_CARDS = 12
@@ -220,24 +277,55 @@ local function priceFor(key) return math.max(0, int(setting("PRICE", 100)) + mat
 -- Each returns ok, what: `what` holds plain values (the call, the numbers before and after); what.refused is set
 -- when a guard stopped it before the game was called.
 
--- NEW KIND 1: APawnCPP:refuteClaim(FClaim& claimToRefute, bool useFavour). Called on the PLAYER's pawn (onLord: on
--- the claiming lord's pawn instead, for the test step) with the lord's own claims entry and useFavour = true.
-local function gameRefute(pl, lord, regionAddr, onLord)
+-- NEW KIND 1: APawnCPP:refuteClaim(FClaim& claimToRefute, bool useFavour), always with the lord's own claims entry.
+-- how (nil: the path REFUTE_ON_CLAIMANT names):
+--   "claimant"     lord:refuteClaim(entry, false): on the CLAIMANT's pawn, where the claim sits, and without the game's
+--                  favour (it would take the lord's). The corrected path; the caller takes the player's favour.
+--   "player"       player:refuteClaim(entry, true): the call as it was until 2026-12-13.
+--   "lord_favour"  lord:refuteClaim(entry, true): the test step's on = "lord" (the favour taken is the lord's).
+-- None of the three has been run with the game since the correction. To watch at the first live run of "claimant":
+-- the entry handed over is an entry of the very list the game then removes it from.
+local function refuteHow(how)
+    if how == "claimant" or how == "player" or how == "lord_favour" or how == "withdraw" then return how end
+    if REFUTE_BY_WITHDRAW then return "withdraw" end
+    return REFUTE_ON_CLAIMANT and "claimant" or "player"
+end
+local gameWithdraw                                       -- written below (NEW KIND 2); the path "withdraw" needs it here
+local function gameRefute(pl, lord, regionAddr, how)
     if not (isPawn(pl) and isPawn(lord)) then return false, { refused = "not two lords' pawns" } end
     local idx = claimIndex(lord, regionAddr)
     if not idx then return false, { refused = "the claim is no longer there" } end
-    local what = { call = (onLord and "lord" or "player") .. ":refuteClaim(lord.claims[" .. idx .. "], true)",
-        before = { favour = favourOf(pl), lordClaims = claimCount(lord), claim = claimNumbers(lord, idx) } }
+    how = refuteHow(how)
+    if how == "withdraw" then                            -- the way that can be called: the lord withdraws, no favour of the game's
+        local before = { favour = favourOf(pl), lordFavour = favourOf(lord), lordClaims = claimCount(lord), claim = claimNumbers(lord, idx) }
+        S.refuteRan = { path = how, at = os.date("%H:%M:%S"), call = "lord:withdrawAllClaimsAndChallengesTowards(player)" }
+        local okw, what = gameWithdraw(lord, pl, regionAddr)
+        what.path, what.pathMeans, what.claimChanged = how, REFUTE_PATHS[how], false
+        what.before = what.before or {}
+        what.before.favour, what.before.lordFavour, what.before.claim = before.favour, before.lordFavour, before.claim
+        what.after = what.after or {}
+        what.after.favour, what.after.lordFavour = isPawn(pl) and favourOf(pl) or nil, isPawn(lord) and favourOf(lord) or nil
+        S.refuteRan.claimGone, S.refuteRan.error = what.claimGone, what.error
+        return okw, what
+    end
+    local useFavour = how ~= "claimant"
+    local what = { path = how, pathMeans = REFUTE_PATHS[how],
+        call = (how == "player" and "player" or "lord") .. ":refuteClaim(lord.claims[" .. idx .. "], " .. tostring(useFavour) .. ")",
+        before = { favour = favourOf(pl), lordFavour = favourOf(lord), lordClaims = claimCount(lord), claim = claimNumbers(lord, idx) } }
+    S.refuteRan = { path = how, at = os.date("%H:%M:%S"), call = what.call }
     note("calling " .. what.call .. " (lord " .. hex(addr(lord)) .. ", region " .. hex(regionAddr) .. ")")
     local ok, e = pcall(function()
         local entry = lord.claims[idx]                   -- the game's own struct entry, never a Lua table
-        if onLord then lord:refuteClaim(entry, true) else pl:refuteClaim(entry, true) end
+        if how == "player" then pl:refuteClaim(entry, true)
+        elseif how == "lord_favour" then lord:refuteClaim(entry, true)
+        else lord:refuteClaim(entry, false) end
     end)
     if not ok then what.error = tostring(e) end
     local idx2 = isPawn(lord) and claimIndex(lord, regionAddr) or nil
-    what.after = { favour = isPawn(pl) and favourOf(pl) or nil, lordClaims = isPawn(lord) and claimCount(lord) or nil,
-        claim = idx2 and claimNumbers(lord, idx2) or nil }
+    what.after = { favour = isPawn(pl) and favourOf(pl) or nil, lordFavour = isPawn(lord) and favourOf(lord) or nil,
+        lordClaims = isPawn(lord) and claimCount(lord) or nil, claim = idx2 and claimNumbers(lord, idx2) or nil }
     what.claimGone = idx2 == nil
+    S.refuteRan.claimGone, S.refuteRan.error = what.claimGone, what.error
     local b, a = what.before.claim, what.after.claim
     what.claimChanged = (b ~= nil and a ~= nil and (a.daysLeft ~= b.daysLeft or a.blocked ~= b.blocked or a.score ~= b.score)) or false
     note("refuteClaim " .. (ok and "returned" or ("failed: " .. tostring(e))) .. "; the claim is " ..
@@ -248,7 +336,7 @@ end
 
 -- NEW KIND 2: APawnCPP:withdrawAllClaimsAndChallengesTowards(APawnCPP* Pawn), called on the claiming lord's pawn
 -- with the player's pawn.
-local function gameWithdraw(lord, pl, regionAddr)
+gameWithdraw = function(lord, pl, regionAddr)
     if not (isPawn(pl) and isPawn(lord)) then return false, { refused = "not two lords' pawns" } end
     if not claimIndex(lord, regionAddr) then return false, { refused = "the claim is no longer there" } end
     local what = { call = "lord:withdrawAllClaimsAndChallengesTowards(player)", before = { lordClaims = claimCount(lord) } }
@@ -299,15 +387,26 @@ local function doRefute(c)
     local pl = c.pl
     local have = favourOf(pl)
     if have < FAVOUR_COST then return false, { refused = "no King's Favor (" .. have .. ")" } end
-    local ok, what = gameRefute(pl, c.lord, c.regionAddr, false)
+    local ok, what = gameRefute(pl, c.lord, c.regionAddr, c.how)
     if not what.call then return false, what end
     -- the price is the tooltip's: after a refuted claim the favour stands FAVOUR_COST lower, otherwise as it was
-    -- (pawn.kingsFavour = n: the events plugin's proven write, used only when the game left another number)
+    -- (pawn.kingsFavour = n: the events plugin's proven write, used only when the game left another number). On the
+    -- corrected path the game takes no favour at all (its second argument is false), so this write IS the price; on
+    -- the old path it gives back the favour the game took for a claim that stood.
     local want = ok and (have - FAVOUR_COST) or have
     if isPawn(pl) and favourOf(pl) ~= want then
         pcall(function() pl.kingsFavour = want end)
         what.favourSetTo = want
         note("King's Favor set to " .. want .. " (the game left " .. tostring(what.after.favour) .. ")")
+    end
+    -- the corrected path: refuteClaim asks for no redraw, so the card would stay up for a claim that is gone. The
+    -- game's own mark for "draw the claim cards again" (a plain yes/no field of the player's pawn; NEW write, see
+    -- the head of this file)
+    -- (not on the path "withdraw": SEEN IN PLAY 2026-12-13, after the withdraw call the game took the card off the
+    -- screen by itself, so no redraw is asked for there)
+    if ok and what.path == "claimant" and what.claimGone and isPawn(pl) then
+        local okr, er = pcall(function() pl.shouldUpdateClaimUI = true end)
+        what.redrawAsked = okr or ("failed: " .. tostring(er))
     end
     if not ok then S.broken.refute_favour = what.error or "the claim stood unchanged after refuteClaim" end
     return ok, what
@@ -334,7 +433,7 @@ local function tipFor(kind, pl, rec)
     if S.broken[kind] then return T("The mod could not do this in the game. Nothing was taken from you.") end
     if kind == "refute_favour" then
         local have = favourOf(pl)
-        return T("Refute this claim with King's Favor.") .. "\n" ..
+        return T(refuteHow(nil) == "withdraw" and "Use King's Favor: the claimant withdraws every claim and challenge against you." or "Refute this claim with King's Favor.") .. "\n" ..
             (have >= FAVOUR_COST and T("Cost: {cost} King's Favor. You have: {n}.", { cost = FAVOUR_COST, n = have })
                 or T("Cost: {cost} King's Favor. You have none: a click does nothing.", { cost = FAVOUR_COST }))
     end
@@ -345,13 +444,29 @@ local function tipFor(kind, pl, rec)
     if step > 0 then text = text .. "\n" .. T("Each time you pay the same lord, the price rises by {step} Silver.", { step = step }) end
     return text
 end
--- one card's two buttons: clickable, and saying what they do (set only when the words changed, or after a while)
+local CARD_DIM = 0.45         -- a card button's opacity while a click on it would do nothing
+-- would a click on this button do something now: the favour or the silver is there and its game call has not failed
+local function canAct(kind, pl, rec)
+    if S.broken[kind] then return false end
+    if kind == "refute_favour" then return favourOf(pl) >= FAVOUR_COST end
+    return silverOf(pl) >= (rec.price or 0)
+end
+-- one card's two buttons: clickable while they can act, and saying what they do (set only when the words changed, or
+-- after a while)
 local function dress(w, rec, pl)
     local now = os.clock()
     for _, b in ipairs(BUTTONS) do
         local x = w[b.field]
         if valid(x) then
             if x:GetIsEnabled() == false then x:SetIsEnabled(true); S.enabled = (S.enabled or 0) + 1 end
+            -- a button whose click would do nothing now (too little favour or silver, or a game call that failed in
+            -- this run) is dimmed, the "By the sword" button's way: SetRenderOpacity, not disabled, so that its
+            -- tooltip can still say why
+            local want = canAct(b.kind, pl, rec) and 1 or CARD_DIM
+            if math.abs(num(x:GetRenderOpacity()) - want) > 0.01 then
+                x:SetRenderOpacity(want)
+                if want < 1 then S.dimmed = (S.dimmed or 0) + 1 end
+            end
             local key, text = rec.path .. "|" .. b.field, tipFor(b.kind, pl, rec)
             local t = S.tips[key]
             if not t or t.text ~= text or (now - t.at > TIP_REFRESH_S and x:IsHovered() ~= true) then
@@ -365,7 +480,7 @@ local function undress()
     for key in pairs(S.tips) do
         local path, field = key:match("^(.*)|([^|]+)$")
         local w = lookup(path)
-        if w then pcall(function() local x = w[field]; if valid(x) then x:SetToolTipText(FText("")) end end) end
+        if w then pcall(function() local x = w[field]; if valid(x) then x:SetToolTipText(FText("")); x:SetRenderOpacity(1) end end) end
     end
 end
 
@@ -999,14 +1114,87 @@ local function swordRead()
     return out
 end
 
+-- ---------------------------------------------------------------- who holds a claim (claims_step who_holds: reads only)
+-- For each open claim on the player's land: which pawn's claims list holds it. Every lord's list AND the player's own
+-- are read (the reads claimsOnPlayer makes: each entry's Region, DaysLeft, blocked, Score, numbers copied out at once;
+-- the region's ownerPawn; a lord's lordsName), and each region's name (regionName, the stewardship plugin's read).
+-- No game function is called and nothing is written. Why: by the reading of the game's code refuteClaim removes a
+-- claim only from the list of the pawn it is called on (the head of this file); one look at this list in a game where
+-- a lord has pressed a claim shows whether that pawn is the claimant, as the reading says.
+local function whoHolds()
+    local pl = player()
+    if not pl then return { ok = false, error = "no game is running (the player's pawn was not found)" } end
+    local mine = addr(pl)
+    local function regionName(r)
+        local ok, s = pcall(function() return r.regionName:ToString() end)
+        return ok and type(s) == "string" and s or "?"
+    end
+    local pawns = otherLords(nil)                          -- every lord's pawn in the map, the player's among them
+    local out = { ok = true, player = hex(mine), pawnsRead = 0, claimsOnYourLand = {}, yourOwnList = {}, cardsUp = {},
+        pathSet = refuteHow(nil), ranLast = S.refuteRan or "none in this run" }
+    local byRegion = {}                                    -- region address -> { "the claimant ...", ... }
+    for _, p in ipairs(pawns) do
+        if isPawn(p) then
+            out.pawnsRead = out.pawnsRead + 1
+            local pa = addr(p)
+            local isMe = pa == mine
+            local who = isMe and "you (the player's pawn)" or ("lord " .. lordKey(p) .. " (pawn " .. hex(pa) .. ")")
+            local ok, e = pcall(function()
+                local arr = p.claims
+                for i = 1, math.min(#arr, 40) do
+                    local c = arr[i]
+                    local r = c.Region
+                    if isRegion(r) then
+                        local ra = addr(r)
+                        local line = { region = regionName(r), regionAt = hex(ra), heldBy = who, index = i,
+                            daysLeft = int(c.DaysLeft), blocked = c.blocked == true, score = num(c.Score) }
+                        local own = r.ownerPawn
+                        local yours = valid(own) and addr(own) == mine
+                        if isMe then
+                            line.heldBy = nil
+                            line.regionIs = yours and "yours" or (valid(own) and "another lord's" or "nobody's")
+                            out.yourOwnList[#out.yourOwnList + 1] = line
+                        end
+                        if yours then
+                            line = { region = line.region, regionAt = line.regionAt, heldBy = who, index = i, daysLeft = line.daysLeft,
+                                blocked = line.blocked, score = line.score, onTheClaimant = not isMe }
+                            out.claimsOnYourLand[#out.claimsOnYourLand + 1] = line
+                        end
+                        if ra then
+                            byRegion[ra] = byRegion[ra] or {}
+                            byRegion[ra][#byRegion[ra] + 1] = who .. ", entry " .. i
+                        end
+                    end
+                end
+            end)
+            if not ok then out.readError = tostring(e) end
+        end
+    end
+    -- the claim cards up now (plain values the last look left): which lists hold a claim on each card's region
+    for i, c in ipairs(S.cards) do
+        out.cardsUp[i] = { card = i, regionAt = hex(c.region), heldIn = (c.region and byRegion[c.region]) or "no pawn's list holds a claim on this region" }
+    end
+    local onClaimant, onPlayer = 0, 0
+    for _, l in ipairs(out.claimsOnYourLand) do if l.onTheClaimant then onClaimant = onClaimant + 1 else onPlayer = onPlayer + 1 end end
+    out.summary = #out.claimsOnYourLand == 0 and "no pawn holds a claim on a region of yours now: read again while a lord's claim card is up"
+        or (onClaimant .. " claim(s) on your land sit in the claimant's own list, " .. onPlayer .. " in yours. refuteClaim must be called on the pawn whose list holds the claim (" ..
+            (onPlayer == 0 and "the claimant: REFUTE_ON_CLAIMANT = true is right" or "look at the lines: not all are on the claimant") .. ")")
+    out.note = "read only: no game function was called and nothing was written"
+    return out
+end
+
 -- ---------------------------------------------------------------- commands
 local NO_TARGET = "no rallied squad of yours with enough men stands in a region that is not yours and not yet claimed by you"
 local function cmdStatus()
     local W = S.sword
     local out = { ok = true, wireButtons = setting("WIRE_BUTTONS", true) ~= false, marchClaim = setting("MARCH_CLAIM", true) ~= false,
         frame = S.frame or "not started", cardsUp = #S.cards, cards = {}, claimsOnYou = {}, clicks = S.clicks or 0,
-        buttonsEnabledByMod = S.enabled or 0, broken = S.broken, tickMs = S.tickMs and (math.floor(S.tickMs * 100 + 0.5) / 100) or nil,
-        lastAction = S.last or "none", lastClick = S.lastResult, error = S.error or "none" }
+        buttonsEnabledByMod = S.enabled or 0, buttonsDimmedByMod = S.dimmed or 0, broken = S.broken, tickMs = S.tickMs and (math.floor(S.tickMs * 100 + 0.5) / 100) or nil,
+        lastAction = S.last or "none", lastClick = S.lastResult, error = S.error or "none",
+        -- which pawn the King's Favor button calls refuteClaim on, and which path ran last in this run
+        refute = { pathSet = refuteHow(nil), means = REFUTE_PATHS[refuteHow(nil)], constant = "REFUTE_BY_WITHDRAW = " .. tostring(REFUTE_BY_WITHDRAW) .. ", REFUTE_ON_CLAIMANT = " .. tostring(REFUTE_ON_CLAIMANT),
+            ranLast = S.refuteRan or "none in this run",
+            note = "read from the game's code, untested in play: refuteClaim removes the claim from the pawn it is called on, and the claim sits on the claimant. claims_step { step = \"who_holds\", go = true } shows which pawn's list holds each claim" } }
     for i, c in ipairs(S.cards) do
         out.cards[i] = { card = i, region = hex(c.region), lord = hex(c.lord), daysLeft = c.daysLeft, blocked = c.blocked,
             price = c.price, buyOffsFromThisLord = c.bought, problem = c.problem }
@@ -1031,7 +1219,8 @@ local function cmdStatus()
 end
 
 local STEPS = {
-    { "refute_favour", "GAME CALL (go): player:refuteClaim(<the lord's own claims entry>, true) for { claim = n } of claims_status().claimsOnYou (default 1). on = \"lord\": called on the claiming lord's pawn instead. full = true: as the card's button does it (needs King's Favor; the favour is put right afterwards)" },
+    { "refute_favour", "GAME CALL (go): for { claim = n } of claims_status().claimsOnYou (default 1). The default since 2026-12-13 (REFUTE_BY_WITHDRAW = true): lord:withdrawAllClaimsAndChallengesTowards(player), because refuteClaim cannot be called from Lua with a claims entry (seen in play: the loader refuses it). The older paths, each of which fails the same way until the loader changes, stay reachable with on = \"claimant\", \"player\" or \"lord\": lord:refuteClaim(<his own claims entry>, false) while it is true (the default), player:refuteClaim(<the lord's entry>, true) while it is false. on = \"claimant\" or on = \"player\" names the path for this one call; on = \"lord\": lord:refuteClaim(entry, true), which takes the LORD's favour. Without full the game call alone: no favour of yours is touched by the mod and no redraw is asked for. full = true: as the card's button does it (needs King's Favor; the favour is put right afterwards)" },
+    { "who_holds", "reads only (go): for each open claim on your land, which pawn's claims list holds it (every lord's list and your own are read: Region, DaysLeft, blocked, Score; each region's owner), and for each claim card that is up, the same. Settles on which pawn refuteClaim has to be called" },
     { "buy_off", "GAME CALL (go): lord:withdrawAllClaimsAndChallengesTowards(player) for { claim = n }. No silver moves unless full = true: then as the card's button does it (only if the treasury can pay; the silver moves once the claim is gone; the buy-off is counted)" },
     { "lay_claim", "GAME CALL (go): player:layClaim(region, false, false) on the region where your strongest rallied squad stands (not yours, not claimed by you). The setting MARCH_CLAIM is not needed" },
     { "sword_look", "reads only (no go needed): the region view (found, visible), the region picked on it (address, whose it is, your claim on it), the game's own boxes and claim buttons, your rallied squads there, and whether the By the sword button would show and be ready" },
@@ -1054,6 +1243,14 @@ local function cmdStep(args)
         return { ok = true, broken = S.broken }
     end
     if step == "sword_look" then return swordRead() end
+    if step == "who_holds" then
+        if args.go ~= true then
+            return { ok = true, would = "read every lord's claims list and your own (each entry's Region, DaysLeft, blocked, Score), each such region's owner and the lords' names, and list for each open claim on your land which pawn's list holds it. Reads this plugin already makes at every look; no game function is called",
+                why = "by the code reading refuteClaim removes a claim only from the list of the pawn it is called on: this shows which pawn that has to be",
+                pathSet = refuteHow(nil), note = "add go = true to read" }
+        end
+        return whoHolds()
+    end
     if step == "sword_button" then
         local W = S.sword
         local ov = swordOverlay(nil)
@@ -1096,12 +1293,15 @@ local function cmdStep(args)
     local target = { lord = hex(c.lordAddr), region = hex(c.regionAddr), daysLeft = c.daysLeft, blocked = c.blocked, score = c.score }
     local ok, what
     if step == "refute_favour" then
-        local onLord = args.on == "lord"
+        -- which path: the one named for this call, else the one the constant names (full: always the constant's)
+        local how = refuteHow(args.full ~= true and (args.on == "lord" and "lord_favour" or args.on) or nil)
         if args.go ~= true then
-            return { ok = true, would = (onLord and "lord" or "player") .. ":refuteClaim(lord.claims[" .. c.index .. "], true)", claim = target,
+            return { ok = true, would = how == "withdraw" and "lord:withdrawAllClaimsAndChallengesTowards(player)"
+                    or ((how == "player" and "player" or "lord") .. ":refuteClaim(lord.claims[" .. c.index .. "], " .. tostring(how ~= "claimant") .. ")"),
+                path = how, pathMeans = REFUTE_PATHS[how], claim = target,
                 favour = favourOf(pl), full = args.full == true, note = "add go = true to call it" }
         end
-        if args.full == true then ok, what = doRefute(c) else ok, what = gameRefute(pl, c.lord, c.regionAddr, onLord) end
+        if args.full == true then ok, what = doRefute(c) else ok, what = gameRefute(pl, c.lord, c.regionAddr, how) end
         return { ok = ok == true, claim = target, result = what }
     end
     if args.go ~= true then
@@ -1138,7 +1338,7 @@ return {
     title = "Claims",
     version = "0.2.0",
     api = "1",
-    about = "Makes the two dead buttons on the card for another lord's claim work: refute the claim with King's Favor, or pay the claimant silver to withdraw it. Adds a By the sword button to the region panel on the map: it presses a claim without Influence on a region where one of your rallied squads stands. Each button's tooltip says what it does and costs.",
+    about = "Answer another lord's claim with King's Favor or silver, and claim a region yourself by the sword where your rallied squad stands.",
     author = "Domesday",
 
     settings = {

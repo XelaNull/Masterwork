@@ -22,7 +22,7 @@
 -- and step always give the same pick, so a dry run shows what will happen.
 
 local T = {}
-T.version = "0.1.0"
+T.version = "0.1.1"                  -- 0.1.1 (2026-12-13): T.begin takes `allow` and vars as a function; nothing else changed
 
 -- pacing (the plugin takes these from its settings)
 T.pace = { maxOpen = 3, gapDays = 40, firstDay = 60 }
@@ -668,13 +668,20 @@ end
 
 -- Begin one tale, if the pacing allows: at most T.pace.maxOpen in hand, T.pace.gapDays between two beginnings,
 -- a tale another tale opened before the rest; otherwise weighted by `opens.weight`, seeded.
-function T.begin(B, state, vars)
+-- allow (optional): function(id, story) -> false for a tale that must not begin by itself now (the plugin: a tale
+-- that could not be shown or told properly yet). vars may be a function(id, story) -> the vars of the tale chosen.
+function T.begin(B, state, vars, allow)
     local L = T.ledger(state)
     local open = 0
     for _, th in pairs(L.threads) do if th.status == "open" then open = open + 1 end end
     if open >= T.pace.maxOpen then return nil, "enough tales are in hand" end
     if L.lastBegun and (state.day - L.lastBegun) < T.pace.gapDays then return nil, "too soon after the last" end
     local list = T.offers(B, state)
+    if type(allow) == "function" then
+        local kept = {}
+        for _, id in ipairs(list) do if allow(id, B.stories[id]) ~= false then kept[#kept + 1] = id end end
+        list = kept
+    end
     local first = {}
     for _, id in ipairs(list) do if L.unlocked[id] then first[#first + 1] = id end end
     if #first > 0 then list = first end
@@ -687,6 +694,7 @@ function T.begin(B, state, vars)
         r = r - (tonumber((B.stories[id].opens or {}).weight) or 10)
         if r <= 0 then chosen = id; break end
     end
+    if type(vars) == "function" then vars = vars(chosen, B.stories[chosen]) end
     local th, why = T.open(B, state, chosen, vars)
     if not th then return nil, why end
     L.lastBegun = state.day

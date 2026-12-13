@@ -1655,7 +1655,7 @@ return {
     version = "2.0.0",
     api = "1",
     feature = "service_record",        -- its settings, records and game-update check keep the feature's old name
-    about = "Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice.",
+    about = "Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward.",
     author = "Domesday",
 
     start = function(api)

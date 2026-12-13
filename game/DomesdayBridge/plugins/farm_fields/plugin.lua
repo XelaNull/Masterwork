@@ -30,6 +30,21 @@
 --     were seen 39 times on fields inside its circle and never on another. Not seen yet: harvest under a
 --     circle of this module (inferred to follow the same rule); the safety valve (see manage) is there in
 --     case it does not.
+--     MADE EXACT 2026-12-13 (read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+--     B_herds_woods_fields.md section 7; untested in play):
+--       - The rule is confirmed and it is the game's ONLY filter: the routine that picks a field for a farm worker
+--         takes every field of the region (every farmhouse sees every unpaused field) and asks the work-area
+--         test once per field, with ONE point, the position of the field's own actor. "What counts is the
+--         field's centre" is therefore MEASURED here, not read: that this point is the middle of the drawn field
+--         was not checked in the code; the live results above say it is close enough.
+--       - Among the fields left the game goes by the field's build priority from 7 down and sends the worker to a
+--         field with fewer workers than an even share among the fields of that priority; it passes over a field
+--         an ox team is ploughing. Nothing of that is changed here.
+--       - "There is no per-field or per-farmhouse lever other than the farmhouse's work area" (above) holds per
+--         FARMHOUSE. Per field the game has two more, for every farmhouse alike and not used here: a PAUSED field
+--         is passed over by every farmhouse, and the field's build priority orders the rest.
+--       - setWorkArea stores centre, range and range squared, switches the limit on and sends the region one
+--         notice; nothing else. The game's own callers are the player's tool and the load routine.
 --   * The panel's work-area row is not redrawn at the moment the player places the area (its hook never saw
 --     a fresh placement), so placements are found on the 3-second tick by watching the centre and radius.
 --
@@ -526,6 +541,8 @@ end
 -- ---------------------------------------------------------------- where the circle goes
 -- The rule relied on (see the header): a field is inside a work area when its centre, the field's actor
 -- location, is inside the circle. So a circle holds exactly the fields whose centres it holds.
+-- (2026-12-13: the game's code tests exactly that one point per field; that the point is the field's middle is
+-- measured in play, not read from the code.)
 local function urgency(f) return f.need and (URGENCY[f.act] or 7) or 9 end
 
 local function planFor(farm, own, others, wide)
@@ -1296,7 +1313,7 @@ function Bridge.commands.farm_fields_status()
         feature = "farm_fields", enabled = CONFIG.ENABLED, pickByPlacing = CONFIG.PICK_BY_PLACING,
         worldLoaded = S.world and true or false, level = S.levelName or "?", gameDay = S.day,
         howToChoose = "place a farmhouse's work area small, on one field, to add that field to its own fields (on an own field: to take it off); once it has own fields, a larger area over several fields makes exactly those its own; switching the limit off forgets the list",
-        rule = "a field is taken to be inside a work area when its centre is; the circle is kept around the centres of the own fields and away from every other field's centre",
+        rule = "a field is taken to be inside a work area when its centre is (the game tests one point per field, the field's own place; that this is the field's middle is measured in play, not read from the game's code); the circle is kept around the centres of the own fields and away from every other field's centre",
         farmhouses = farms, fields = fields,
         ticks = S.tickNo, lastTickMs = S.tickMs or 0, worstTickMs = S.worstTick or 0,
         circlesWritten = S.moves, placementsTaken = S.picks,
@@ -1422,7 +1439,7 @@ return {
     version = "2.0.0",
     api = "1",
     feature = PLUGIN_FEATURE,
-    about = "Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart.",
+    about = "Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off.",
     author = "Domesday",
 
     start = function(api)

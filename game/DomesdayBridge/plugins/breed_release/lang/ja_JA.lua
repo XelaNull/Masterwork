@@ -1,7 +1,7 @@
 -- ja_JA: Domesday texts of breed_release.
 return {
     ["Breed and release"] = "繁殖と放獣",
-    ["A hunting camp can buy breeding pens: an upgrade button on the camp's own panel, paid once in Regional Wealth. Hares are bred there and released in the woods nearby, so the herds near that camp regrow faster while a family works there."] = "狩人の野営地は繁殖用の囲いを購入できます。野営地のパネルにあるアップグレードボタンで、地域資産で一度だけ支払います。そこで野ウサギを繁殖させて近くの森に放すので、家族がそこで働いている間、その野営地の近くの群れは早く回復します。",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster."] = "狩人の野営地は自分のパネルで繁殖用の囲いを購入できる。そこで育った野ウサギにより、その野営地の近くの群れは早く回復する。",
     ["Hunting camps offer breeding pens on their panel (an upgrade, paid once). A camp with pens and a family assigned breeds hares and releases them nearby, so those herds regrow faster. Off: no button, and the game's own pace."] = "狩人の野営地のパネルに繁殖用の囲い（一度払いのアップグレード）が表示されます。囲いがあり家族が割り当てられた野営地は野ウサギを繁殖させて近くに放すので、その群れは早く回復します。OFF：ボタンなし、ゲーム本来の速さ。",
     ["Regional Wealth a hunting camp's breeding pens cost, paid once by the camp's region when you click the upgrade on its panel."] = "狩人の野営地の繁殖用の囲いにかかる地域資産。パネルのアップグレードをクリックしたとき、野営地の地域が一度だけ支払います。",
     ["How much faster a herd near a camp with pens regrows, against the game's own pace (2: about twice as fast). Now and then a herd waits a little, so that herds elsewhere keep the game's own pace."] = "囲いのある野営地の近くの群れが、ゲーム本来の速さに比べてどれだけ早く回復するか（2：約2倍）。ほかの場所の群れがゲーム本来の速さを保てるよう、群れがときどき少し待ちます。",

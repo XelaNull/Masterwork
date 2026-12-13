@@ -3,7 +3,7 @@
 #
 #   @banner <text>          one row of the big title, shown in gold (keep the rows the same width)
 #   @tagline <text>         the line under the title
-#   @version <text>         after the tagline; make-release.ps1 fills in {version} ("dev build" otherwise)
+#   @version <text>         after the tagline; game\installer\make-release.ps1 fills in {version} ("dev build" otherwise)
 #   == <Group> | <Colour>   starts a group. Colours: Yellow, Green, Cyan, Magenta, Red, Blue, White, Gray,
 #                           DarkYellow, DarkGreen, DarkCyan, DarkMagenta, DarkRed, DarkBlue
 #   - <text>                a line of the group

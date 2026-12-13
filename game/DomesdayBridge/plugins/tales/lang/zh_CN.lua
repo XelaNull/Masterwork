@@ -1,5 +1,5 @@
 -- Simplified Chinese (zh_CN): Domesday texts of tales. Keys are the English (research\i18n\source\tales.txt).
 return {
     ["Tales"] = "故事",
-    ["Stories that branch and remember: a friar with a doubtful relic, a mercenary's goat. Being built; nothing in it shows in the game yet."] = "会分支、有记性的故事：带着可疑圣物的修士，佣兵的山羊。尚在制作中；游戏里暂时还看不到任何内容。",
+    ["Not in play yet: stories that branch and remember you, such as a friar with a doubtful relic or a mercenary's goat."] = "尚未进入游戏：会分支、会记得你的故事，比如带着可疑圣物的修士，或佣兵的山羊。",
 }

@@ -1,7 +1,7 @@
 -- Swedish (sv_SE): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Herrar och brev",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Andra herrar läser dina brev, svarar inom några dagar och skriver själva till dig: skicka gåvor, lån, förolämpningar, fredseder eller ett äktenskapsband, och vårda ett gott namn som varje herre väger in.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Andra herrar läser dina brev, svarar inom några dagar och skriver själva till dig: skicka gåvor, lån, förolämpningar, fredseder eller ett äktenskapsband.",
     ["A courtesy. Improves relations a little."] = "En artighet. Förbättrar relationerna något.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "En hövlig hälsning, hövligt besvarad. Jag hoppas att vi skall bli vänner.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Ett gästabud för en sådan pung vore en fasta med musik. Behåll Ert silver.",

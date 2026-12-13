@@ -1,7 +1,7 @@
 -- Hungarian (hu_HU): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Szolgálati lap",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Minden csatlós nyilvántartja a szolgálatban töltött napokat, a csatákat, az elesett bajtársakat és ellenségeket. A szolgálat megváltoztathatja a jellemvonását: 5 csata után veterán, súlyos vereség után sebhelyes, kétszeri menekülés után gyáva lesz.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Minden csatlós nyilvántartja a szolgálatban töltött napokat, a csatákat és az elesett bajtársakat, a hosszú szolgálat pedig megváltoztathatja a jellemvonását: veterán, sebhelyes vagy gyáva.",
     ["broke a second time"] = "másodszor is megtört",
     ["broke a third time"] = "harmadszor is megtört",
     ["broke a {n}th time"] = "{n}. alkalommal tört meg",

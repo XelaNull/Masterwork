@@ -4,6 +4,10 @@
 -- line to its own log with the text key "worker_injured" and the description key "worker_injured_descr" (tag
 -- "Injury"). The game ships no words for those two keys in any of its tables, in any language, so the log shows the
 -- bare key. None of the Domesday mods write that line; it is the game's own.
+-- (Confirmed 2026-12-13 by a reading of the game's decompiled program, untested in play: one routine of the
+-- maintenance code rolls against a death chance: under it the worker dies (tag "death"), else he is hurt (tag
+-- "injury", the same name to the game as "Injury"); both lines go to the main player only. The words are table
+-- data: the program holds none.)
 -- The same holds for more of the game's texts (the audit of 2026-12-12): rows that are not there at all (the approval
 -- factors "starvation", "freezing", "missingMarketLeather"), rows that are there but empty (the job of building 40,
 -- the description of the log line for a starved animal, a few perk effects) or that read "Todo", and two screens
@@ -18,6 +22,29 @@
 --   2. Screens. The tick box of a full-screen message ("Skip all future Tutorials", the game's own row) and, behind a
 --      setting that is off, the three tabs of the castle planner: a text block is rewritten only while it still shows
 --      the placeholder.
+--
+--   3. What a building's Yield is of (the user, 2026-12-13: "I converted one of my farm burgage plots to smallholding
+--      but now I cant see what crop it is farming"; "add it to the area where it says Yield: None"; "make sure it
+--      shows like that everywhere there is a General Yield shown.. which is many buildings not just this one").
+--      A home plot with a vegetable garden or an orchard shows its crop on the extension button at the top of its
+--      panel. On a smallholding (the burgage upgrade of that name) the game's panel leaves that button out: its row
+--      is there and empty, and the panel's own redraw (updateExtensionSlots, tried in play) leaves it empty. And on
+--      every building the panel's line "Yield: Modest" does not say of what.
+--      So, while a building panel is open, the goods stand after the game's yield word on the panel's productivity
+--      part (ProductivityTrackerWidget_C: the row holding "Yield", ":" and YieldResult2), as a text block of our own
+--      at the end of that row: "Yield: None  .  Carrots" (with a middle dot). The goods are the game's own list for
+--      that line (the part's CurrentlyRelevantProducedGoodsMap: item number -> amount; read in play: a carrot plot
+--      {337 = 0}, a plot with hens {7 = 5}), named with the game's own words (DT_Translation_Items, row
+--      "ItemId_<number>", the villager plugin's proven read). Where that list is empty and the building grows a crop,
+--      the crop's name (this plugin's own word). Setting YIELD_GOODS, on.
+--      SEEN IN PLAY 2026-12-13 (by hand, the owner's game): writing after the game's own word does not hold (the
+--      game rewrote YieldResult2 within ten seconds); a TextBlock of our own, made with StaticConstructObject, given
+--      YieldResult2's font and colour and added to the row, stood untouched for the 20 seconds it was watched. The
+--      panel's part is used again for the next building, so the text is rewritten for it, and collapsed where there
+--      is nothing to name.
+--      Reads: the tracker's CurrentBuilding and its getCropType() (a number), the map (ForEach, numbers copied out),
+--      the word table's row. Writes: SetText, SetFont, SetColorAndOpacity, SetVisibility on OUR text block; AddChild
+--      on the game's row.
 --
 -- How (the weather mod's proven way, plugins\weather\plugin.lua ensureLogWords): DataTable:ForEachRow, AddRow,
 -- FindRow and a row's language fields; RichTextBlock:SetText on the game's LogEntry_C widgets; TextBlock:GetText and
@@ -34,6 +61,7 @@ S.mine = S.mine or {}        -- [table path | key] = true: a row this plugin add
 S.stats = S.stats or { added = 0, set = 0, shown = 0, runs = 0 }
 S.stats.tickBox = S.stats.tickBox or 0
 S.stats.tabs = S.stats.tabs or 0
+S.stats.crops = S.stats.crops or 0
 
 local API = nil
 local DOMAIN = "game_texts"
@@ -84,8 +112,15 @@ local GAPS = {
     animal_death_hunger_descr = { text = "An animal on a Pasture starved to death. Pasture animals need Animal Feed." },
 }
 -- a settlement reached level N (the region's settlementLevel; the game's names: settlementLv_1 "Small Village" ...)
+-- CORRECTED 2026-12-13 (read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+-- E_screens_messages_people.md section 5; untested in play): the game writes a LOG LINE with this key only when a
+-- region that is NOT the main player's changes level (it goes to the player's log, placed at that region). The
+-- player's own new level is no log line: it is the game's banner, which has its words. So this line always tells
+-- of ANOTHER LORD's settlement, and until this day its words ("New settlement level: {name}") read like the
+-- player's own news. The English was changed; the 18 other language files still carry the old English as their
+-- key, so those languages show the new English line until it is translated (research\i18n).
 for n = 1, 6 do
-    GAPS["settlement_level_changed_" .. n] = { text = "New settlement level: {name}", fill = { name = "settlementLv_" .. n } }
+    GAPS["settlement_level_changed_" .. n] = { text = "Another lord's settlement has grown: {name}", fill = { name = "settlementLv_" .. n } }
 end
 -- Approval factors (EApprovalFactorType) the game has no row for. Its own rows are short noun phrases: "Hunger",
 -- "Cold", "Not enough Fuel at the Marketplace". The enum calls the firewood factor missingMarketFirewood while the
@@ -353,12 +388,140 @@ local function tabsPass(look)
     if n > 0 then S.stats.tabs = S.stats.tabs + n; S.screenLast = os.date("%H:%M:%S") .. " " .. tostring(n) .. " tab(s) of the castle planner" end
     return n, widgets, seen
 end
--- every few seconds: one FindFirstOf while no message card is up (and one more with the castle tabs switched on)
+-- ---------------------------------------------------------------- 3. what a Yield is of (see the head of this file)
+local CROP = {
+    TRACKER = "ProductivityTrackerWidget_C",
+    ITEMS = "/Game/Translation/HoodedHorse/DT_Translation_Items.DT_Translation_Items",   -- the game's words for goods
+    SEP = "  \194\183  ",                                 -- two spaces, a middle dot, two spaces: after the game's yield word
+    MOST = 3,                                            -- goods named at most; more: the first of them and "..."
+    -- item numbers that are no goods: the game's pretend items for a house's need of a church (SEEN IN PLAY
+    -- 2026-12-13: a plain house listed 340 and read "Yield: None . Church Access (Wood or Better)") and its two
+    -- "limit" items (EItemType, checked by the platform as warnings: enums below)
+    NOT = { [318] = true, [319] = true, [340] = true, [341] = true, [342] = true, [343] = true },
+    SHOWN = 4, COLLAPSED = 1,                            -- ESlateVisibility: SelfHitTestInvisible, Collapsed
+    -- ECropType -> this plugin's English word, used only where the game's list of goods is empty (the numbers are
+    -- checked by the platform as warnings: enums below)
+    NAMES = { [4] = "Brushwood", [5] = "Vegetables", [8] = "Herbs", [9] = "Apples", [10] = "Carrots", [11] = "Cabbages",
+        [12] = "Beetroots", [13] = "Pears", [14] = "Quinces" },
+}
+S.goodNames = S.goodNames or {}      -- language | item number -> the game's word (false: it has none)
+-- the game's word for a good in the player's language (nil: none)
+function CROP.good(lang, id)
+    local key = lang .. "|" .. id
+    local v = S.goodNames[key]
+    if v == nil then
+        v = gameWords(CROP.ITEMS, "ItemId_" .. id) or false
+        if find(CROP.ITEMS) then S.goodNames[key] = v end       -- (not remembered while the table is not there yet)
+    end
+    return v or nil
+end
+-- what the yield line of this productivity part is of, as words in the player's language (nil: nothing to name)
+function CROP.of(w, lang)
+    local ids = {}
+    pcall(function()
+        w.CurrentlyRelevantProducedGoodsMap:ForEach(function(k)
+            local id = tonumber(k:get())
+            if id and #ids < 12 and not CROP.NOT[math.floor(id)] then ids[#ids + 1] = math.floor(id) end
+        end)
+    end)
+    table.sort(ids)
+    local names = {}
+    for _, id in ipairs(ids) do
+        local n = CROP.good(lang, id)
+        if n then names[#names + 1] = n end
+    end
+    if #names > CROP.MOST then names = { names[1], names[2], names[3], "..." } end
+    if #names > 0 then return table.concat(names, ", ") end
+    -- no goods listed: a building that grows a crop still says which
+    local b = w.CurrentBuilding
+    if not valid(b) then return nil end
+    local crop = nil
+    pcall(function() crop = CROP.NAMES[tonumber(b:getCropType()) or 0] end)
+    return crop and words(lang, crop) or nil
+end
+-- our text block in the tracker's yield row: the one plain TextBlock there (the game's own are MLTextBlock)
+function CROP.ours(row)
+    for k = 0, (tonumber(row:GetChildrenCount()) or 0) - 1 do
+        local c = row:GetChildAt(k)
+        if valid(c) and c:GetFullName():match("^(%S+)") == "TextBlock" then return c end
+    end
+    return nil
+end
+-- Every open productivity part: what its yield is of, after the game's yield word; nothing where there is nothing to name.
+-- look = true: nothing is written or made. Nothing but one FindFirstOf while no such part exists. Returns the texts
+-- set or made, the open parts seen, and the words that stand (or would stand) there.
+local function cropPass(look)
+    local written, widgets, seen = 0, 0, {}
+    if not valid(FindFirstOf(CROP.TRACKER)) then return written, widgets, seen end
+    local list = FindAllOf(CROP.TRACKER)
+    if type(list) ~= "table" then return written, widgets, seen end
+    local lang = nil
+    for _, w in ipairs(list) do
+        if valid(w) then
+            local ok, err = pcall(function()
+                if w:IsVisible() ~= true then return end
+                widgets = widgets + 1
+                local src = w.YieldResult2
+                if not valid(src) then return end
+                local over = src:GetParent()             -- the overlay around the yield word
+                if not valid(over) then return end
+                local row = over:GetParent()             -- the row: "Yield", ":", the word
+                if not valid(row) then return end
+                lang = lang or playerLang()
+                local name = CROP.of(w, lang)
+                local mine = CROP.ours(row)
+                if not name then                         -- nothing to name here: our text, if there, says nothing
+                    if mine and not look and mine:GetVisibility() ~= CROP.COLLAPSED then mine:SetVisibility(CROP.COLLAPSED); written = written + 1 end
+                    return
+                end
+                local want = CROP.SEP .. name
+                seen[#seen + 1] = want
+                if look then return end
+                if not mine then
+                    local cls = StaticFindObject("/Script/UMG.TextBlock")
+                    if not valid(cls) then return end
+                    mine = StaticConstructObject(cls, w)
+                    if not valid(mine) then return end
+                    pcall(function() mine:SetFont(src.Font) end)
+                    pcall(function() mine:SetColorAndOpacity(src.ColorAndOpacity) end)
+                    mine:SetText(FText(want))
+                    local slot = row:AddChild(mine)
+                    if valid(slot) then pcall(function() slot:SetVerticalAlignment(2) end) end
+                    written = written + 1
+                    S.stats.crops = S.stats.crops + 1
+                    S.screenLast = os.date("%H:%M:%S") .. " what a Yield line is of"
+                    return
+                end
+                if mine:GetText():ToString() ~= want then mine:SetText(FText(want)); written = written + 1 end
+                if mine:GetVisibility() ~= CROP.SHOWN then mine:SetVisibility(CROP.SHOWN); written = written + 1 end
+            end)
+            if not ok then S.cropError = tostring(err) end
+        end
+    end
+    return written, widgets, seen
+end
+-- switched off or stopped: our texts on open panels say nothing (they go with their panel)
+local function cropHide()
+    local list = valid(FindFirstOf(CROP.TRACKER)) and FindAllOf(CROP.TRACKER) or nil
+    if type(list) ~= "table" then return end
+    for _, w in ipairs(list) do
+        pcall(function()
+            if not valid(w) then return end
+            local mine = CROP.ours(w.YieldResult2:GetParent():GetParent())
+            if mine and mine:GetVisibility() ~= CROP.COLLAPSED then mine:SetVisibility(CROP.COLLAPSED) end
+        end)
+    end
+end
+-- every few seconds: one FindFirstOf while no message card is up (and one more with the castle tabs switched on, and
+-- one for the productivity part of a building panel)
 local function screensTick()
     if setting("ENABLED", true) == false then return end
     local ok, err = pcall(function()
         if setting("TUTORIAL_TICK_BOX", true) ~= false then cardPass(false) end
         if setting("CASTLE_TABS", false) == true then tabsPass(false) end
+        if setting("YIELD_GOODS", true) ~= false then cropPass(false)
+        elseif S.cropWasOn ~= false then cropHide() end
+        S.cropWasOn = setting("YIELD_GOODS", true) ~= false
     end)
     if ok then S.screenError = nil else S.screenError = tostring(err) end
 end
@@ -429,6 +592,7 @@ local function cmdStatus(args)
     return { ok = true, enabled = setting("ENABLED", true) ~= false, tables = rows, gameHasItsOwn = S.gameHas or 0,
         waitingForAFigure = waiting, last = S.last or "nothing yet", error = S.error or "none",
         screens = { tickBox = setting("TUTORIAL_TICK_BOX", true) ~= false, castleTabs = setting("CASTLE_TABS", false) == true,
+            yieldGoods = setting("YIELD_GOODS", true) ~= false, cropError = S.cropError or "none",
             last = S.screenLast or "nothing yet", error = S.screenError or "none" },
         stats = S.stats }
 end
@@ -445,22 +609,34 @@ local function cmdScreens(args)
     end
     local out = { ok = true, look = look, tickBox = run(cardPass) }
     if a.tabs == true or setting("CASTLE_TABS", false) == true then out.castleTabs = run(tabsPass) end
+    if setting("YIELD_GOODS", true) ~= false then out.yieldGoods = run(cropPass) end
     return out
 end
 
 return {
     name = "game_texts",
     title = "Missing game texts",
-    version = "0.3.0",
+    version = "0.4.0",
     api = "1",
-    about = "Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo.",
+    about = "Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of.",
     author = "Domesday",
 
     settings = {
         ENABLED = { type = "bool", default = true, text = "Supply the missing words. Off takes effect the next time the game starts." },
         TUTORIAL_TICK_BOX = { type = "bool", default = true, text = "Put the game's own words on the tick box of a tutorial message, where the game shows a code name." },
         CASTLE_TABS = { type = "bool", default = false, text = "Name the three tabs of the castle planner, where the game shows code names." },
+        YIELD_GOODS = { type = "bool", default = true, since = "0.4.0", text = "After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows." },
     },
+
+    -- the game's own numbers this file holds (the platform checks them before the plugin starts)
+    enums = { { "ECropType", "Brushwood", 4, warn = true },
+        { "ECropType", "Vegetables", 5, warn = true }, { "ECropType", "Herbs", 8, warn = true },
+        { "ECropType", "Apples", 9, warn = true }, { "ECropType", "Carrots", 10, warn = true },
+        { "ECropType", "Cabbages", 11, warn = true }, { "ECropType", "Beetroots", 12, warn = true },
+        { "ECropType", "Pears", 13, warn = true }, { "ECropType", "Quinces", 14, warn = true },
+        { "EItemType", "hunting_limit", 318, warn = true }, { "EItemType", "fishing_limit", 319, warn = true },
+        { "EItemType", "VirtualRequirementItem_Faith_Lv1", 340, warn = true }, { "EItemType", "VirtualRequirementItem_Faith_Lv2", 341, warn = true },
+        { "EItemType", "VirtualRequirementItem_Faith_Lv3", 342, warn = true }, { "EItemType", "VirtualRequirementItem_Faith_Lv4", 343, warn = true } },
 
     start = function(api)
         API = api
@@ -472,7 +648,7 @@ return {
         api.command("screens", cmdScreens)
     end,
 
-    stop = function(api) end,
+    stop = function(api) pcall(cropHide) end,
 
     reloaded = function(api) S.doneFor = nil end,
 }

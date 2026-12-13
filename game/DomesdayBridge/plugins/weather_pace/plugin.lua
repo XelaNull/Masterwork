@@ -20,6 +20,12 @@
 --   * The cost: the people are looked at a few a frame (PEOPLE_PER_FRAME) from the platform's frame service, only
 --     while the weather calls for a pace other than normal or someone is still held; in fair weather nothing runs
 --     but the 3-second weather read.
+--   * Not fought over with the game: the game works Speed out afresh at every equip and unequip (15.625 x the body
+--     item's row value; knowledge/game/inside-walking-speed.md, read from decompiled game code). A person whose
+--     Speed is no longer the value written here has been reset: a sweep builds on the new value (the comparison is
+--     with the value written, not a clock), and a release leaves it as it is and forgets the person.
+--   * Built, switched off: "lying snow slows only people who are off a road" (PROVEN.road, the setting
+--     SNOW_OFF_ROADS, onRoad() below, and the read-only test step "road" that must pass first).
 -- NEVER used here: LoadAsset, SpawnLivestock, breedAnimal, the cheat manager, ExecuteWithDelay, LoopAsync, key-bind
 -- closures, setTask, FStrings inside list entries, the player's log.
 --
@@ -29,6 +35,13 @@ local PROVEN = {
     pace = true,    -- unit.Speed on the village's people, by the weather. Passed 2026-12-05 with the user: steps one,
                     -- back, trial (70 held at x1.8, all 200 put back); realPos 1.9 -> 3.9 m/s at x2 (Sigmund, Niclas),
                     -- and the user saw it on screen. The game sets Speed back now and then; the sweeps re-apply it.
+    road = false,   -- KEEP false until the step weather_pace_step { step = "road", go = true } has been run in play,
+                    -- watched, and has shown: a walker on a road reads the on-road byte 1, a walker in a field 0, the
+                    -- level-of-detail byte is below 3 for walkers near the camera, and the game ran on. Only then may
+                    -- the sweeps read a hidden byte of every person (a NEW KIND of read for this plugin: UE4SS
+                    -- RegisterCustomProperty at ASMUnit 0x7CA and 0x8DD, offsets of Steam build 26185246 only). While
+                    -- false, onRoad() answers "unknown" for everybody, lying snow slows everyone as before, and
+                    -- the setting SNOW_OFF_ROADS is not shown.
 }
 
 Bridge.G.weather_pace = Bridge.G.weather_pace or {}
@@ -147,17 +160,22 @@ local function judge(s, cal)
     local function over(v, at, keep) at = tonumber(at) or 2; return v >= (keep and (at - hy) or at) end
     if cal then return clamp(cal.pace, MIN_F, MAX_F), "calamity", "the weather plugin's " .. cal.kind .. " (its own pace " .. cal.pace .. ")" end
     if not s then return 1, "normal", "the weather cannot be read" end
-    local slow, mode, why = nil, nil, nil
+    local slow, mode, why, fogPace = nil, nil, nil, nil
     local deep = num(setting("DEEP_SNOW_AT", 0))
-    if over(s.snowing, setting("HEAVY_SNOW_AT", 0.6), was == "snow") or (deep > 0 and over(s.snowLevel, deep, was == "snow")) then
+    local falling = over(s.snowing, setting("HEAVY_SNOW_AT", 0.6), was == "snow")
+    local lying = deep > 0 and over(s.snowLevel, deep, was == "snow")
+    if falling or lying then
         slow, mode = clamp(setting("SNOW_PACE", 0.75), MIN_F, 1), "snow"
         why = string.format("heavy snow (falling %.2f, lying %.2f)", s.snowing, s.snowLevel)
     end
     if over(s.fogLevel, setting("HEAVY_FOG_AT", 0.35), was == "fog") then
         local f = clamp(setting("FOG_PACE", 0.85), MIN_F, 1)
+        fogPace = f
         if not slow or f < slow then slow, mode, why = f, "fog", string.format("thick fog (%.2f)", s.fogLevel) end
     end
-    if slow then return slow, mode, why end
+    -- (the 4th answer: when LYING snow alone is what slows the village, the pace of a person on a road: the game's
+    -- own, or the fog's when that counts too. nil: no road rule in this weather. Used only with SNOW_OFF_ROADS.)
+    if slow then return slow, mode, why, (mode == "snow" and lying and not falling) and (fogPace or 1) or nil end
     local rainAt = setting("RAIN_AT", 0.45)
     if over(s.raining, setting("STORM_AT", 0.8), was == "storm") or (s.thunderstorm and over(s.raining, rainAt, was == "storm" or was == "rain")) then
         return clamp(setting("STORM_PACE", 1.35), 1, MAX_F), "storm", string.format("a storm (rain %.2f%s)", s.raining, s.thunderstorm and ", thunder" or "")
@@ -204,6 +222,69 @@ local function ownSpeed(cur, m)
     if not sane(cur) then return nil end
     return cur                                                     -- the game's own (first sight, or the game changed it)
 end
+-- ---------------------------------------------------------------- on a road or off it (built, switched off)
+-- "Lying snow slows only people who are off a road": the setting SNOW_OFF_ROADS, off by default.
+-- The game keeps its own answer to "is this walker on a road now" in a hidden byte of the unit (ASMUnit 0x7CA: 1 on
+-- a road stretch, else 0) and keeps that byte up to date only for a walker whose level-of-detail byte (0x8DD) is
+-- below 3 (near the camera) or who pushes a handcart; for anybody else it may be stale
+-- (knowledge/game/inside-walking-speed.md: read from decompiled game code of Steam build 26185246, UNTESTED LIVE).
+-- A hidden byte is read by telling UE4SS that the class has a byte field at that place (RegisterCustomProperty): a
+-- kind of call this plugin has never made. So, today:
+--   * onRoad(unit) answers nil (unknown) for everybody, and unknown means today's behaviour: slowed like anyone;
+--   * the two bytes are registered and read only by the manual, read-only step
+--     weather_pace_step { step = "road", go = true };
+--   * the automatic use is switched off in code by PROVEN.road (see there for what the step must show first).
+local ROAD = { ON = "DomesdayUnitOnRoad", LOD = "DomesdayUnitLod", ON_AT = 0x7CA, LOD_AT = 0x8DD, LOD_BELOW = 3, BUILD = "Steam build 26185246" }
+-- Make the two hidden bytes readable as unit[ROAD.ON] and unit[ROAD.LOD]: once per run of the mod's Lua (S.roadBytes;
+-- if the mod's whole Lua is restarted inside one game run it would register them a second time, with unknown
+-- effect: restart the game instead). Refused on any other game build: the offsets are this build's.
+-- Returns true, or false and why.
+local function registerRoadBytes()
+    if S.roadBytes then return true end
+    if type(RegisterCustomProperty) ~= "function" or type(PropertyTypes) ~= "table" or PropertyTypes.ByteProperty == nil then
+        return false, "this UE4SS offers no RegisterCustomProperty (or no byte type)"
+    end
+    local seen = nil
+    local text = Bridge.readFile and Bridge.readFile(tostring(Bridge.data or "") .. "game_version.lua") or nil
+    if type(text) == "string" then
+        local chunk = load(text, "=game_version", "t", {})
+        local ok, t = false, nil
+        if chunk then ok, t = pcall(chunk) end
+        if ok and type(t) == "table" and type(t.text) == "string" then seen = t.text end
+    end
+    if not (seen and seen:find(ROAD.BUILD, 1, true)) then
+        return false, "the game is not " .. ROAD.BUILD .. " (the mod's record says: " .. tostring(seen or "nothing") .. "): the two places are that build's and are not read on another"
+    end
+    if not find(UNIT_CLASS) then return false, "the unit class is not loaded" end
+    RegisterCustomProperty({ Name = ROAD.ON, Type = PropertyTypes.ByteProperty, BelongsToClass = UNIT_CLASS, OffsetInternal = ROAD.ON_AT })
+    RegisterCustomProperty({ Name = ROAD.LOD, Type = PropertyTypes.ByteProperty, BelongsToClass = UNIT_CLASS, OffsetInternal = ROAD.LOD_AT })
+    S.roadBytes = os.date("%H:%M:%S")
+    return true
+end
+-- The two bytes of one unit as plain numbers: onRoadByte, lodByte (nil where unreadable). Only after registerRoadBytes.
+local function roadBytesOf(u)
+    local on, lod = nil, nil
+    pcall(function() on = u[ROAD.ON] end)
+    pcall(function() lod = u[ROAD.LOD] end)
+    return tonumber(on), tonumber(lod)
+end
+-- From the two bytes: true (on a road), false (off it), nil (unknown: the byte is not being kept for this walker,
+-- or reads as neither 0 nor 1).
+local function roadAnswer(on, lod)
+    if type(on) ~= "number" or type(lod) ~= "number" or lod >= ROAD.LOD_BELOW then return nil end
+    if on == 1 then return true elseif on == 0 then return false end
+    return nil
+end
+-- Is this person on a road now? true / false / nil (unknown). TODAY ALWAYS nil: PROVEN.road is false.
+local function onRoad(u)
+    if PROVEN.road ~= true or not S.roadBytes then return nil end
+    return roadAnswer(roadBytesOf(u))
+end
+-- (the desk tests put their own answer here; nothing else ever does)
+local onRoadNow = onRoad
+-- may the sweeps use the road rule at all
+local function roadRuleOn() return PROVEN.road == true and setting("SNOW_OFF_ROADS", false) == true end
+
 -- Hold a person at (the game's own) x f. Returns true when held.
 local function apply(u, uid, m, f, sweepNo)
     local cur = u.Speed
@@ -290,6 +371,12 @@ local function visit(u, ctx)
     elseif WORK_TASKS[task] and not ctx.atWork then
         f = 1
     end
+    -- lying snow slows only people who are off a road (ctx.road: the pace of somebody on one; set only while the
+    -- rule is on). Unknown is not "on a road": such a person is slowed like anyone, as before the rule.
+    if ctx.road and f < ctx.road and onRoadNow(u) == true then
+        f = ctx.road
+        c.onRoad = (c.onRoad or 0) + 1
+    end
     if f ~= 1 and ctx.strikes then
         local okp, x, y = pcall(function() local p = u.realPos; return p.X, p.Y end)
         if okp and type(x) == "number" then
@@ -332,6 +419,7 @@ local function startSweep(now)
     local r = clamp(setting("LIGHTNING_RADIUS_M", 40), 5, 300) * 100
     S.sweep = { no = S.sweepNo, regions = S.regionPaths, ri = 1, fi = 1, mi = 1, t0 = now, frames = 0, ms = 0,
         ctx = { no = S.sweepNo, factor = S.applied, cal = S.cal, canWrite = canWrite(), atWork = setting("AT_WORK", true) ~= false,
+            road = roadRuleOn() and S.road or nil,
             strikes = strikes, r2 = r * r, boltPace = clamp(setting("LIGHTNING_PACE", 1.2), 1, MAX_F), bases = {},
             count = { seen = 0, held = 0, elsewhere = 0, left = 0, calamity = 0, nearFire = 0, test = 0 } } }
 end
@@ -507,7 +595,7 @@ end
 local function tick()
     local now = os.clock()
     if setting("ENABLED", true) == false then
-        S.target, S.cur, S.applied, S.cal, S.why, S.mode = 1, 1, 1, nil, "switched off", "normal"
+        S.target, S.cur, S.applied, S.cal, S.why, S.mode, S.road = 1, 1, 1, nil, "switched off", "normal", nil
         if next(S.held) ~= nil or S.sweep then restoreAll("switched off") end
         S.world = false
         return
@@ -547,8 +635,13 @@ local function tick()
     local okc, cal = pcall(calamityNow)
     S.cal = okc and cal or nil
     if not okc then S.calError = tostring(cal) end
-    local f, mode, why = judge(sky, S.cal)
+    local f, mode, why, road = judge(sky, S.cal)
     S.mode, S.why = mode, why
+    if S.trial then road = nil end
+    -- the pace of people on a road while lying snow alone slows the village (nil: no such rule now). Kept, once the
+    -- snow has gone, until the village's pace has eased back up to it, so that nobody on a road is slowed in passing.
+    if road and roadRuleOn() then S.road = road
+    elseif S.road and not (roadRuleOn() and not S.trial and f >= S.road and S.applied < S.road) then S.road = nil end
     if S.trial then
         if now >= S.trial.untilT then
             log(PROVEN.pace and "the trial ended: the village eases back to the weather's pace" or "the trial ended: everyone gets the game's own pace back")
@@ -604,6 +697,10 @@ local function cmdStatus()
         frames = st.frames, sweepFrames = st.sweepFrames, sweeps = st.sweeps,
         lightning = {}, trial = S.trial and string.format("pace %.2f for %d s more", S.trial.factor, math.ceil(S.trial.untilT - os.clock())) or "none",
         usualSpeed = S.ref, problems = S.visitError or S.calError or "none",
+        roadRule = PROVEN.road ~= true and "not in use: PROVEN.road is false (the step \"road\" has not passed in play); lying snow slows everyone"
+            or (setting("SNOW_OFF_ROADS", false) ~= true and "off (the setting SNOW_OFF_ROADS)")
+            or (S.road and ("on: people on a road walk at pace " .. tostring(S.road)) or "on, but lying snow alone is not what slows the village now"),
+        roadBytes = S.roadBytes and ("registered at " .. tostring(S.roadBytes)) or "not registered",
         test = S.test and { name = S.test.name, uid = S.test.uid, wrote = S.test.wrote, note = S.test.note, asf = S.test.asfResult } or "none",
         frameService = (D() and D().frameReady and D().frameReady()) and "running" or "not ready",
         frameError = S.frameError,
@@ -675,7 +772,46 @@ local STEPS = {
     { "trial", "WRITE (go): every villager at { factor = 1.3 } for { seconds = 60 } through the plugin's own sweeps, then back to the weather (normal while PROVEN.pace is false)" },
     { "asf", "WRITE (go), optional: the picked villager's animSpeedFac set to { value = 1.25 } once and read every frame for 3 s, then put back: does the game keep it? (the field that speeds feet and walk cycle together)" },
     { "restore", "WRITE (go): every person this plugin holds gets the game's own pace back now (the emergency stop; switching the plugin off does the same)" },
+    { "road", "reads only (go), a NEW KIND of read, never run: makes two hidden bytes of the unit readable (UE4SS RegisterCustomProperty: \"on a road now\" and the level of detail) and reads them with Speed, realSpeed and the first task for up to three walkers: { names = { \"...\" } }, or the three walking nearest the camera. Nothing is written to the game" },
 }
+-- for the step "road": up to `most` of the player's people, the named ones or else those walking nearest the camera.
+-- Reads of kinds the step "pick" makes already.
+local function roadWalkers(meName, cx, cy, names, most)
+    local unitClass = find(UNIT_CLASS)
+    local want = nil
+    if type(names) == "table" and #names > 0 then
+        want = {}
+        for _, n in ipairs(names) do want[tostring(n):lower()] = true end
+    end
+    local found = {}
+    for _, r in ipairs(FindAllOf("BP_Region_C") or {}) do
+        pcall(function()
+            if not (r:IsValid() and valid(r.ownerPawn) and r.ownerPawn:GetFullName() == meName) then return end
+            local wf = r.workerFamilies
+            for i = 1, #wf do
+                local members = wf[i].familyMembers
+                for j = 1, #members do
+                    pcall(function()
+                        local u = members[j]
+                        if not (valid(u) and isA(u, unitClass)) or u.dead == true then return end
+                        local name = ""; pcall(function() name = u.DisplayName:ToString() end)
+                        local d = 0
+                        if want then
+                            if not want[name:lower()] then return end
+                        elseif num(u.velo) < 1 then return end            -- walking now
+                        local p = u.realPos
+                        local x, y = p.X, p.Y
+                        if cx then d = (x - cx) ^ 2 + (y - cy) ^ 2 end
+                        found[#found + 1] = { u = u, name = name, d = d }
+                    end)
+                end
+            end
+        end)
+    end
+    table.sort(found, function(a, b) return a.d < b.d end)
+    while #found > most do found[#found] = nil end
+    return found
+end
 local function cmdStep(args)
     local step = tostring(args.step or "list")
     local go = args.go == true
@@ -812,17 +948,60 @@ local function cmdStep(args)
         S.target, S.cur, S.applied = 1, 1, 1
         local n = restoreAll("the restore step")
         return record(true, n .. " people given their own pace back")
+    elseif step == "road" then
+        -- READ ONLY, and the one place where the two hidden bytes are registered. UNTESTED LIVE: this step is the
+        -- test PROVEN.road waits for. What it should show (knowledge/game/inside-walking-speed.md): a walker on a
+        -- road reads the on-road byte 1, a walker in a field 0; the level-of-detail byte is below 3 with the camera
+        -- close and 3 or more from far away; realSpeed equals Speed on and off a road (0.8 x Speed for a handcart
+        -- pusher off a road).
+        local plan = "make two hidden bytes of the unit class readable (UE4SS RegisterCustomProperty on " .. UNIT_CLASS .. ": byte " .. string.format("0x%X", ROAD.ON_AT)
+            .. " \"on a road now\", byte " .. string.format("0x%X", ROAD.LOD_AT) .. " level of detail; " .. ROAD.BUILD .. " only), then read them with Speed, realSpeed and the first task's type"
+            .. " for up to three walkers ({ names = { \"...\" } }, or the three walking nearest the camera). Nothing is written to the game"
+        if not go then return { ok = true, would = plan, registered = S.roadBytes or "not yet", note = "a NEW KIND of read, never run: warn the player first, and run it watched" } end
+        local me = Bridge.playerPawn and Bridge.playerPawn(true) or nil
+        if not valid(me) then return { ok = false, error = "no game" } end
+        local cx, cy
+        pcall(function() local l = me:K2_GetActorLocation(); cx, cy = l.X, l.Y end)
+        local names = type(args.names) == "table" and args.names or (args.name and { args.name } or nil)
+        local who = roadWalkers(me:GetFullName(), cx, cy, names, 3)
+        if #who == 0 then return record(false, (names and "nobody of yours has one of these names" or "nobody of yours is walking just now") .. " (nothing was registered or read)") end
+        Bridge.log("weather_pace step road: " .. (S.roadBytes and "the two bytes were registered at " .. tostring(S.roadBytes) or "about to RegisterCustomProperty twice on " .. UNIT_CLASS))
+        local okc, okr, whyNot = pcall(registerRoadBytes)
+        if not (okc and okr) then return record(false, tostring(okc and whyNot or okr) .. " (nothing was read)") end
+        Bridge.log("weather_pace step road: registered; reading " .. #who .. " walker(s)")
+        local rows = {}
+        for _, k in ipairs(who) do
+            local on, lod = roadBytesOf(k.u)
+            local sp, rs, task = nil, nil, nil
+            pcall(function()
+                local tasks = k.u.Tasks
+                sp, rs, task = k.u.Speed, k.u.realSpeed, #tasks > 0 and math.floor(num(tasks[1].Type)) or 0
+            end)
+            local ans = roadAnswer(on, lod)
+            rows[#rows + 1] = string.format("%s: on-road byte %s, level-of-detail byte %s -> %s; Speed %s, realSpeed %s, first task %s%s", k.name, tostring(on), tostring(lod),
+                ans == true and "ON a road" or ans == false and "OFF the road" or "unknown (the byte is not being kept for this walker, or is neither 0 nor 1)",
+                type(sp) == "number" and string.format("%.3f", sp) or tostring(sp), type(rs) == "number" and string.format("%.3f", rs) or tostring(rs), tostring(task),
+                cx and string.format(", %d m from the camera", math.floor(math.sqrt(k.d) / 100 + 0.5)) or "")
+        end
+        return record(true, { walkers = rows, registeredAt = S.roadBytes,
+            reading = "expected: byte 1 on a road and 0 in a field, the level-of-detail byte below 3 with the camera close; realSpeed = Speed on and off a road. "
+                .. "Only when that holds, and the game ran on, may PROVEN.road be set to true in plugins/weather_pace/plugin.lua" })
     end
     return { ok = false, error = "unknown step; try { step = 'list' }" }
 end
 
 -- ---------------------------------------------------------------- the plugin
-return {
+-- (the desk tests of tools\testkit: the rules, and the two places a test may set: PROVEN.road and the road answer)
+if Bridge.TESTKIT then
+    S.kit = { PROVEN = PROVEN, ROAD = ROAD, judge = judge, visit = visit, apply = apply, release = release, ownSpeed = ownSpeed, tick = tick, frame = frame,
+        onRoad = onRoad, roadAnswer = roadAnswer, setOnRoad = function(fn) onRoadNow = fn or onRoad end }
+end
+local PLUGIN = {
     name = "weather_pace",
     title = "Weather and pace",
     version = "0.2.0",
     api = "1",
-    about = "Your people react to the weather: in rain and storms they hurry about their work, in heavy snow or thick fog they walk slowly, and those near a fire that breaks out in a storm hurry for a while. Ordinary weather, ordinary pace.",
+    about = "People hurry through rain and storms and walk slowly through heavy snow and thick fog.",
     author = "Domesday",
 
     settings = {
@@ -848,6 +1027,8 @@ return {
 
     start = function(api)
         API = api
+        -- (dead while PROVEN.road is false: the automatic use of the road bytes waits for the step "road")
+        if PROVEN.road == true then pcall(registerRoadBytes) end
         api.every(3, function() tick() end, "tick")
         local Dm = D()
         if Dm and Dm.onFrame then
@@ -871,3 +1052,9 @@ return {
         S.sweep = nil
     end,
 }
+-- "Lying snow slows only people who are off a road": the setting is read everywhere above (off unless set), but it is
+-- listed for the player only once PROVEN.road is true, so that no switch that does nothing shows in the settings.
+if PROVEN.road == true then
+    PLUGIN.settings.SNOW_OFF_ROADS = { type = "bool", default = false, text = "Snow lying on the ground slows only people who are off a road; on a road they walk at their usual pace. Needs \"Snow lying this deep\" above 0." }
+end
+return PLUGIN

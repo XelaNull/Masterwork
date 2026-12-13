@@ -1,7 +1,10 @@
-// Domesday game link: the status pill in the top bar and the panel behind it. The link is a small script mod
-// (DomesdayBridge) inside the game; through it Domesday can capture a map's imagery, roads and rivers, and
-// apply values the save cannot hold, such as retinue experience.
+// Domesday game link: the status pill in the top bar and the panel behind it. The link is the Masterwork mod
+// inside the game (its folder there is DomesdayBridge); through it Domesday can capture a map's imagery, roads and
+// rivers, and apply values the save cannot hold, such as retinue experience.
+// Domesday works without the mod and never installs it: the mod has its own Install.cmd. The one thing this panel
+// writes for the mod is the switch "Start with the game" (the mod's editor_location.txt; game\BRIDGE_PROTOCOL.md).
 const GameLink = {
+  MOD_PAGE: 'https://github.com/XelaNull/Masterwork',     // where the mod is to be had
   st: null,             // last /api/game/status answer
   supported: null,      // false when the running program has no game link at all
   timer: 0, busy: false, panel: null,
@@ -12,7 +15,7 @@ const GameLink = {
     if (this.supported === false) return { text: 'Game link', tone: 'off', tip: 'Not available in the Domesday program that is running. Start Domesday again to update it.' };
     if (!s) return { text: 'Game link', tone: 'off', tip: 'Checking…' };
     if (!s.found) return { text: 'Game not found', tone: 'off', tip: 'Manor Lords was not found on this computer' };
-    if (!s.modInstalled) return { text: 'Not installed', tone: 'off', tip: 'The game link mod is not installed yet' };
+    if (!s.modInstalled) return { text: 'Mod not installed', tone: 'off', tip: 'The mod is not installed. Saves can still be opened and edited.' };
     if (!s.alive) return { text: 'Game not running', tone: 'idle', tip: 'The mod is installed. Start Manor Lords and load a save to connect.' };
     return { text: s.level ? 'Connected · ' + D.levelName(s.level) : 'Connected', tone: 'on', tip: 'The running game is connected' };
   },
@@ -25,22 +28,25 @@ const GameLink = {
   },
   async poll() {
     clearTimeout(this.timer);
-    const before = this.st ? [this.st.found, this.st.modInstalled, this.st.alive, this.st.level].join('|') : '', was = this.supported;
+    // link: what the pill and the other pages go by; rest: what only the open panel shows besides
+    const link = s => s ? [s.found, s.modInstalled, s.alive, s.level].join('|') : '';
+    const rest = s => s ? s.ue4ss + '|' + JSON.stringify(s.withGame || null) : '';
+    const before = link(this.st), beforeRest = rest(this.st), was = this.supported;
     try { this.st = await D.api.get('/api/game/status'); this.supported = true; }
     catch (e) { if (e.status === 404) { this.supported = false; this.st = null; } }
-    const after = this.st ? [this.st.found, this.st.modInstalled, this.st.alive, this.st.level].join('|') : '';
-    if (before !== after || was !== this.supported) {
+    const changed = before !== link(this.st) || was !== this.supported;
+    if (changed) {
       this.renderPill(); D.emit('gamelink');
-      if (this.panel && !this.busy) this.fill();
       // a newer program appeared under an open page: ask again for the map data it can now serve
       if (was === false && this.supported && D.world) MapData.load(D.world.meta.level, true);
     }
+    if ((changed || beforeRest !== rest(this.st)) && this.panel && !this.busy) this.fill();
     this.timer = setTimeout(() => this.poll(), this.supported === false ? 30000 : this.st && this.st.alive ? 4000 : 7000);
   },
 
   open() {
     this.panel = h('div', { class: 'gamelink' });
-    D.dialog({ title: 'Game link', cls: 'medium', lead: 'Connects Domesday to the running game through a small script mod, so it can take a picture of a map from above, learn its roads and rivers, and apply values a save cannot hold.', body: this.panel, onClose: () => { this.panel = null; }, foot: [h('button', { onclick: () => D.closeModal() }, 'Close')] });
+    D.dialog({ title: 'Game link', cls: 'medium', lead: 'Connects Domesday to the running game through the Masterwork mod, so it can take a picture of a map from above, learn its roads and rivers, and apply values a save cannot hold. Saves open and are edited without it.', body: this.panel, onClose: () => { this.panel = null; }, foot: [h('button', { onclick: () => D.closeModal() }, 'Close')] });
     this.fill(); this.poll();
   },
   fill() {
@@ -50,13 +56,16 @@ const GameLink = {
     if (this.supported === false) { el.append(UI.note('The Domesday program that is running is older than this page and has no game link. Close its window and start Domesday again.', 'warn')); return; }
     if (!s) { el.append(UI.spinner('Looking for the game…')); return; }
     const row = (ok, title, text, action) => h('div', { class: 'gl-row' }, h('span', { class: 'gl-state ' + (ok ? 'ok' : 'no') }, icon(ok ? 'check' : 'minus', 14)), h('div', { class: 'grow' }, h('div', { class: 'gl-title' }, title), text ? h('div', { class: 'dim' }, text) : null), action || null);
-    const installBtn = h('button', { class: s.modInstalled ? 'small' : 'primary', disabled: !s.found, onclick: () => this.install(installBtn) }, s.modInstalled ? 'Reinstall' : 'Install the mod');
     el.append(h('div', { class: 'gl-status ' + l.tone }, h('i', { class: 'dot' }), h('b', null, l.text), h('span', { class: 'dim' }, l.tip)),
       h('div', { class: 'gl-rows' },
         row(s.found, 'Manor Lords', s.found ? s.dir : 'Not found. Set "gameDir" in data\\settings.json beside the Domesday program.'),
-        row(s.ue4ss, 'UE4SS script loader', s.ue4ss ? 'Found in the game folder.' : 'Not found in the game folder. The mod needs UE4SS (the usual loader for Manor Lords script mods) installed first.'),
-        row(s.modInstalled, 'Domesday mod', s.modInstalled ? 'Installed. It reloads its scripts by itself.' : 'Copies a few script files into the game’s Mods folder and switches them on. The game must be restarted to load it.', installBtn),
-        row(s.alive, 'Running game', s.alive ? 'Answering' + (s.level ? ', with ' + D.levelName(s.level) + ' loaded.' : '.') : s.modInstalled ? 'No answer. Start Manor Lords and load a save' + (s.ageSec != null ? ' (last heard ' + this.ago(s.ageSec) + ').' : '.') : 'Install the mod first.')));
+        row(s.ue4ss, 'UE4SS script loader', s.ue4ss ? 'Found in the game folder.' : 'Not in the game folder yet. The mod’s Install.cmd puts it in.'),
+        row(s.modInstalled, 'Masterwork mod', s.modInstalled ? 'Installed. It reloads its scripts by itself.' : 'Not installed.'),
+        row(s.alive, 'Running game', s.alive ? 'Answering' + (s.level ? ', with ' + D.levelName(s.level) + ' loaded.' : '.') : s.modInstalled ? 'No answer. Start Manor Lords and load a save' + (s.ageSec != null ? ' (last heard ' + this.ago(s.ageSec) + ').' : '.') : 'Needs the mod.'),
+        s.modInstalled ? this.withGameRow(row, s.withGame) : null));
+    // no mod: say so, and how to get it. Domesday never installs it.
+    if (s.found && !s.modInstalled) el.append(UI.note(['The mod is not installed. Domesday opens and edits saves without it. Map capture, the Mod page and the live records need the mod. To install it, double-click ',
+      h('b', null, 'Install.cmd'), ' in the Masterwork folder you downloaded (from ', h('a', { href: this.MOD_PAGE, target: '_blank', rel: 'noopener' }, this.MOD_PAGE.replace('https://', '')), '), then start Manor Lords.']));
 
     // capture
     const openLevel = D.world ? D.world.meta.level : null, same = s.level && openLevel && s.level.toLowerCase() === openLevel.toLowerCase();
@@ -68,20 +77,38 @@ const GameLink = {
       s.alive && openLevel && !same ? UI.note('The game has ' + D.levelName(s.level || 'another map') + ' loaded, but the save open here is on ' + D.levelName(openLevel) + '. The capture will be stored for ' + D.levelName(s.level || 'that map') + '.', 'warn') : null,
       h('div', { class: 'row' }, btn, h('span', { class: 'dim' }, have ? 'Imagery for ' + D.levelName(openLevel) + ' is already stored; capturing again replaces it.' : openLevel ? 'No imagery stored for ' + D.levelName(openLevel) + ' yet.' : '')),
       progress);
-    if (this.installOutput) el.append(h('details', { class: 'gl-raw' }, h('summary', null, 'What the installer did'), h('pre', null, this.installOutput)));
     if (s.raw) el.append(h('details', { class: 'gl-raw' }, h('summary', null, 'Technical details'), h('pre', null, s.raw)));
   },
   ago(sec) { return sec < 90 ? Math.round(sec) + ' s ago' : sec < 5400 ? Math.round(sec / 60) + ' min ago' : sec < 172800 ? Math.round(sec / 3600) + ' h ago' : Math.round(sec / 86400) + ' days ago'; },
 
-  async install(btn) {
-    btn.disabled = true;
+  // The switch "Start with the game", shown when the mod is installed. On: the mod's folder holds a small file that
+  // says where this editor is, and the mod's part "Editor at start-up" offers the editor as the game starts.
+  // wg: { on, here, exe, exeFound, can, why } from /api/game/status; missing when the running program is older.
+  withGameRow(row, wg) {
+    const title = 'Start with the game';
+    if (!wg) return row(false, title, 'The Domesday program that is running is older than this page and cannot do this yet. Close its window and start Domesday again.');
+    const text = wg.on
+      ? (wg.here ? 'On. When Manor Lords starts, a small window offers to open Domesday. Nothing happens while the part “Editor at start-up” is switched off on the game’s Mods page.'
+        : wg.exeFound ? 'On, for another copy of Domesday: ' + wg.exe + '. Switch it off and on again to use this copy.'
+          : 'On, but Domesday is no longer at ' + wg.exe + '. Switch it off and on again to use this copy.')
+      : wg.can ? 'Off. Switch it on, and a small window offers to open Domesday each time Manor Lords starts.'
+        : 'Off. ' + wg.why;
+    const box = UI.check('On', wg.on, v => this.setWithGame(v, box), { disabled: !wg.on && !wg.can });
+    return row(wg.on, title, text, box);
+  },
+  async setWithGame(on, box) {
+    const input = box.querySelector('input'); input.disabled = true;
     try {
-      const r = await D.api.post('/api/game/install');
-      D.toast(r.msg || 'Installed', r.ok === false ? 'err' : 'ok'); if (r.status) this.st = r.status;
-      this.installOutput = r.output || null;
+      const r = await D.api.post('/api/game/startwithgame', { on });
+      if (r.status) this.st = r.status;
+      D.toast((r.msg || 'Done') + (on && this.st && this.st.alive ? '. The game is running, so its window may open within a minute.' : '.'), 'ok');
     }
     catch (e) { D.toast(D.friendly(e), 'err'); }
-    this.renderPill(); this.fill(); this.poll();
+    this.renderPill();
+    // a capture is drawing its progress in the panel: leave the panel, put only the switch right
+    if (this.busy) { const wg = this.st && this.st.withGame; input.checked = !!(wg && wg.on); input.disabled = false; }
+    else this.fill();
+    this.poll();
   },
 
   // start the capture in the game, follow its progress, import the result, reload the map data

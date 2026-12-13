@@ -1,7 +1,7 @@
 -- Swedish (sv_SE): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Tjänsteregister",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Varje gardist för register över tjänstedagar, slag, stupade kamrater och fiender. Tjänsten kan ändra hans egenhet: veteran efter 5 slag, ärrad efter ett tungt nederlag, kujon efter att ha flytt två gånger.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Varje gardist för register över tjänstedagar, slag och stupade kamrater, och lång tjänst kan ändra hans egenhet: veteran, ärrad eller fegis.",
     ["broke a second time"] = "knäcktes för andra gången",
     ["broke a third time"] = "knäcktes för tredje gången",
     ["broke a {n}th time"] = "knäcktes för {n}:e gången",

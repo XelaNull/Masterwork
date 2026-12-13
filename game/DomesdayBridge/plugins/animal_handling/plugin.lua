@@ -27,6 +27,21 @@
 --   * The game's own speed perks (EPerkEffect IncreasedPlowSpeed, OxHandlerSpeedBuff) are left alone: this
 --     module never assumes a speed. It reads what the game gave the unit and only ever writes that value
 --     times its own factor, or the balk value, and puts the game's value back afterwards.
+--   MADE EXACT 2026-12-13 (read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+--   B_herds_woods_fields.md section 6 and its second round; untested in play):
+--   * "Ploughing is counted by ground covered" is now read, not only inferred: ox ploughing has no stroke count.
+--     When the ox reaches the end of a furrow the furrow is marked ploughed in one step and the next is fetched.
+--     So field time is the ox's walking time and Speed is the lever, as found live. It stops in winter.
+--   * The game has no skill per person. It has the ox-handler job: a family that takes that job takes an ox over
+--     from a helper who is guiding it ("Was replaced as an ox guide by a professional").
+--   * The two speed perks: by this reading NEITHER DOES ANYTHING in native code in this game build. For
+--     IncreasedPlowSpeed the building keeps a test that nothing asks, and its size (the till-speed number) is read
+--     by nothing; OxHandlerSpeedBuff has no reader at all (its productivity modifier is added nowhere). So this
+--     module's boon cannot stack with them. The limit of the reading: a blueprint could still act on them; one
+--     field ploughed with and without the perk settles it. The rule above (read, multiply, put back) stays.
+--   * A unit's Speed is worked out anew by the game at every equip and unequip and on several other occasions
+--     (15.625 x the body item's row value). If that falls between a balk and its put-back, the put-back would write
+--     a stale number: the check "is Speed still what I wrote" before every put-back is what covers it.
 --   * Nobody's birth day can be read from a live unit (unit.Age is 1 for everybody), so a person is the
 --     region, the family (its place in the region's list, which the save keeps) and the name.
 --
@@ -185,9 +200,13 @@ local function sane(v) return type(v) == "number" and v == v and v > 1 and v < 1
 local function ownSpeed(cur, m)
     if m then
         if type(cur) == "number" and math.abs(cur - m.wrote) <= EPS then return m.base end   -- still what we set
-        -- changed since: a value the game would set by itself is near the old one; anything else was
-        -- worked out from ours (or is junk), and the value we kept is the better guide
-        if not sane(cur) or cur < m.base * 0.5 or cur > m.base * 2 then return m.base end
+        -- changed since. The game works Speed out afresh at every equip and unequip, as 15.625 x the body item's
+        -- row value (knowledge/game/inside-walking-speed.md, read from decompiled game code, untested): any
+        -- walking pace found here is the game's own now, also one far from the old one, and is built on (until
+        -- 2026-12-13 a value outside half to twice the kept one was written over with the kept one: that fought
+        -- the game). Only what is no walking pace at all (junk, or a value worked out from our balk value) falls
+        -- back on the value we kept.
+        if not sane(cur) then return m.base end
         return cur
     end
     if sane(cur) then return cur end
@@ -209,14 +228,16 @@ local function setPace(mem, u, key, balk, boon, C)
     return true
 end
 
--- Give a unit back the game's own pace and forget it.
+-- Give a unit back the game's own pace and forget it. The kept value is written only while the field still holds
+-- what we set (or no walking pace at all: an ox must never be left standing at a balk value somebody worked on).
+-- Any other walking pace is the game's own already (it reset the unit) or another module's: left as it is.
 local function release(mem, u, key, C)
     local m = mem[key]
     if not m then return end
     local cur = u.Speed
-    local base = ownSpeed(cur, m)
-    if base and (type(cur) ~= "number" or math.abs(cur - base) > EPS) then
-        u.Speed = base
+    local ours = type(cur) == "number" and math.abs(cur - m.wrote) <= EPS
+    if (ours or not sane(cur)) and sane(m.base) and (type(cur) ~= "number" or math.abs(cur - m.base) > EPS) then
+        u.Speed = m.base
         if C then C.restores = (C.restores or 0) + 1 end
     end
     mem[key] = nil
@@ -888,6 +909,9 @@ function Bridge.commands.animal_handling_selftest(args)
     return out
 end
 
+-- (the desk tests of tools\testkit run the pace rules on stand-ins)
+if Bridge.TESTKIT then S.test = { setPace = setPace, release = release, ownSpeed = ownSpeed, BALK_SPEED = BALK_SPEED } end
+
 -- on the platform: this feature's answer is a named service, given in start() below so that it goes with the plugin
 -- when the plugin is switched off (the old Bridge.oxDriverLine name then routes through the core)
 local oxDriverLine = Bridge.oxDriverLine
@@ -904,7 +928,7 @@ return {
     version = "2.0.0",
     api = "1",
     feature = PLUGIN_FEATURE,
-    about = "Ploughing with an ox becomes a skill: a novice's ox balks and stops now and then, and over years at the plough a driver rises to master, whose ox never balks and walks faster.",
+    about = "Ploughing with an ox becomes a skill: a novice's ox balks now and then, a master's never does and walks faster.",
     author = "Domesday",
 
     start = function(api)

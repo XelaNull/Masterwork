@@ -1,7 +1,7 @@
 -- Spanish (es_ES): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Hoja de servicios",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Cada miembro de la hueste lleva cuenta de los días servidos, las batallas, los compañeros caídos y los enemigos. El servicio puede cambiar su rasgo: veterano tras 5 batallas, marcado tras una dura derrota, cobarde tras huir dos veces.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Cada miembro de la hueste lleva cuenta de los días servidos, las batallas y los compañeros caídos, y un largo servicio puede cambiar su rasgo: veterano, marcado o cobarde.",
     ["broke a second time"] = "se quebró por segunda vez",
     ["broke a third time"] = "se quebró por tercera vez",
     ["broke a {n}th time"] = "se quebró por {n}.ª vez",

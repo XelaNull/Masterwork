@@ -1,7 +1,7 @@
 -- Danish (da_DK): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Tjenesteregister",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Hver følger fører regnskab med tjenestedage, slag, faldne kammerater og fjender. Tjenesten kan ændre hans særhed: veteran efter 5 slag, arret efter et tungt nederlag, kujon efter at være flygtet to gange.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Hver følger fører regnskab med tjenestedage, slag og faldne kammerater, og lang tjeneste kan ændre hans særhed: veteran, arret eller kujon.",
     ["broke a second time"] = "knækkede for anden gang",
     ["broke a third time"] = "knækkede for tredje gang",
     ["broke a {n}th time"] = "knækkede for {n}. gang",

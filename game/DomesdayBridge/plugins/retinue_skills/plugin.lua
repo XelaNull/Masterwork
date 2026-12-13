@@ -1,17 +1,20 @@
 -- Retinue skills: a built-in Domesday plugin (PLATFORM.md phase 5; until 2026-12-01 the module mod_retinue_skills.lua; its text is below,
--- unchanged, and the plugin part is at the end).
+-- and the plugin part is at the end). Corrected on 2026-12-13 after the redundancy audit; what that audit says of the
+-- game was read from the decompiled program and is untested in play (game\research\redundancy_audit_2026-12-13\A_retinue.md).
 -- retinue_skills: the retinue skill tree the game's retinue screen was laid out for.
 --
 -- What the game has (checked live): the retinue screen adds up the retainers' combatExperience and shows it
 -- as "<sum> / 1,000" over four empty tier rows (I..IV) of four padlocked skill buttons each. Nothing is
--- behind them. A retinue holds at most 24 men and this mod's experience bonus tops out at 41 per man, so
--- 24 x 41 = 984: the designers' 1,000 is very nearly "a full retinue of fully seasoned men".
+-- behind them. The game lets a retinue hold 12 men, or 24 when the manor has one particular part (two fixed
+-- numbers in the game's code: knowledge\game\inside-retinue-hiring-and-the-12-or-24-limit.md). This mod's
+-- experience bonus tops out at 41 per man, so the largest retinue fully seasoned has 24 x 41 = 984, which is very
+-- nearly the designers' 1,000; a plain manor's 12 men reach 492.
 --
 -- What this module does with that:
 --   * POOL   The retinue's expertise is the game's own figure: the sum of its living retainers' experience.
 --            It is read fresh every tick, never stored, so it cannot stack or drift.
 --   * TIERS  Four tiers open at pool thresholds (CONFIG.tiers). They are far below 1,000 on purpose: a
---            starting retinue of five has 25, and a campaign rarely fields 24 champions.
+--            starting retinue of five has 25, most manors hold 12 men, and few campaigns field champions only.
 --   * SKILLS Each tier offers three skills; the player picks ONE per tier. A skill is a small percentage
 --            change for every retainer of that retinue, handed to the shared Bridge.setStatMod service
 --            (source "retinue_skills"), so it never stacks and disappears if this module is switched off.
@@ -24,7 +27,17 @@
 -- through Bridge.commands.retinue_skills_choose({ tier = 1, skill = "sword_drill" }).
 --
 -- Not done on purpose: no squad skill (shield wall, raiding, ...) is granted and morale/stamina are not
--- touched, because neither could be verified with the retinue stood down.
+-- touched, because neither could be verified with the retinue stood down. (The audit of 2026-12-13 adds, from the
+-- game's program and untested: morale is a squad number built again from named factors at every squad update, so a
+-- write to it does not last; stamina is a plain number on the soldier that the fight reads, and who else writes it
+-- was not read. Neither is touched here still.)
+--
+-- ARMOUR PIERCING: EFFECT UNPROVEN. The same audit found no fight code that reads a soldier's armorPierce: the game
+-- may not read this number at all (a second reading is under way; one live fight would settle it). The skill
+-- "Armour breakers" still hands its armour piercing share to the applier, nothing was taken away. But until it is
+-- proven, no text the player reads names that share (UNPROVEN below), the status lists it as unproven, and the skill's
+-- attack share, which the fight does read, was raised from 1% to 2% so that the choice is not an empty one
+-- (no more than the sure part of its sibling "Shock").
 
 local CONFIG = {
     enabled = true,           -- false: remove every skill effect and do nothing
@@ -47,10 +60,11 @@ local CONFIG = {
             { id = "hold",         name = "Hold the line",    mods = { def = 0.03, att = -0.01 } },
             { id = "close_order",  name = "Close order",      mods = { att = 0.01, def = 0.01, block = 0.03 } },
         } },
-        { numeral = "III", name = "Arms", pool = 150, skills = {     -- 150: more than 24 fresh men (120), so it must be earned ("veteran" is a quirk, so not used as a name here)
+        { numeral = "III", name = "Arms", pool = 150, skills = {     -- 150: more than the largest retinue of fresh men (24 x 5 = 120; a plain manor's 12 have 60), so it must be earned ("veteran" is a quirk, so not used as a name here)
             { id = "shock",        name = "Shock",            mods = { att = 0.02, charge = 0.04 } },
             { id = "guard",        name = "Guard",            mods = { def = 0.02, block = 0.03 } },
-            { id = "breakers",     name = "Armour breakers",  mods = { att = 0.01, armorPierce = 0.04 } },
+            -- armorPierce: effect unproven, the game may not read this number (see the top). The attack share is the sure part.
+            { id = "breakers",     name = "Armour breakers",  mods = { att = 0.02, armorPierce = 0.04 } },
         } },
         { numeral = "IV", name = "Household", pool = 300, skills = { -- 300: ten men at 30, or eight champions
             { id = "champions",    name = "Lord's champions", mods = { att = 0.03 } },
@@ -65,11 +79,40 @@ local SOURCE = "retinue_skills"
 local FILE = Bridge.data .. "retinue_skills.lua"
 local STATS = { "att", "def", "block", "charge", "rangedAtt", "armorPierce" }
 local LABEL = { att = "attack", def = "defence", block = "block", charge = "charge", rangedAtt = "ranged attack", armorPierce = "armour piercing" }
+-- Stats whose effect in a fight is unproven (2026-12-13: no fight code was found that reads armorPierce). A share of
+-- such a stat is still handed to the applier, but it is left out of every text the player reads and listed in the
+-- status instead. When a live fight proves the stat, take its line out of this table and the texts name it again.
+local UNPROVEN = { armorPierce = "effect unproven: the game may not read this number" }
+local RALLIED = 2                                        -- ERallyingStatus::Rallied (0 Disbanded, 1 Rallying)
+local SQUADS_CLASS = "/Script/ManorLords.SquadComponent"
 
 Bridge.G.retinue_skills = Bridge.G.retinue_skills or {}
 local S = Bridge.G.retinue_skills
 S.pending = S.pending or {}             -- key presses waiting for the retinue screen ("tier" / "skill")
 S.keysRegistered = S.keysRegistered or {}
+-- Key presses, counted. A key bind's callback runs on UE4SS's input thread, beside the game thread's Lua: there it
+-- only adds one to a number that is already in this table (no new table entry, nothing allocated). The game thread
+-- turns the counts into S.pending (drainKeys). (2026-12-13, after the Invasion Mod's finding that Lua touched from a
+-- second thread damaged its heap: knowledge/crash-rules/calls-that-crash.md.)
+S.keyHits = S.keyHits or { tier = 0, skill = 0 }
+S.keyTaken = S.keyTaken or { tier = 0, skill = 0 }
+local KEY_ACTIONS = { "tier", "skill" }
+-- game thread only: the presses counted since the last call, into S.pending (keep true) or thrown away (keep false)
+local function drainKeys(keep)
+    local h, d = S.keyHits, S.keyTaken
+    for _, a in ipairs(KEY_ACTIONS) do
+        local n = (h[a] or 0) - (d[a] or 0)
+        if n > 0 then
+            d[a] = (d[a] or 0) + n
+            if keep then
+                for _ = 1, n do
+                    if #S.pending >= 8 then break end
+                    S.pending[#S.pending + 1] = a
+                end
+            end
+        end
+    end
+end
 S.retinues = S.retinues or {}           -- retinue key -> what the last tick found (plain values only)
 S.squadKey = S.squadKey or {}           -- squad id -> retinue key
 S.cursor = S.cursor or {}               -- retinue key -> tier marked for the keyboard
@@ -150,12 +193,39 @@ local function pctText(v)
     return string.format("%+.1f%%", p)
 end
 
+-- What a set of shares gives, as the player reads it: only the stats whose effect is proven (see UNPROVEN).
 local function effectText(mods)
     local parts = {}
     for _, f in ipairs(STATS) do
-        if tonumber(mods[f]) and mods[f] ~= 0 then parts[#parts + 1] = pctText(mods[f]) .. " " .. tr(LABEL[f]) end
+        if tonumber(mods[f]) and mods[f] ~= 0 and not UNPROVEN[f] then parts[#parts + 1] = pctText(mods[f]) .. " " .. tr(LABEL[f]) end
     end
     return table.concat(parts, ", ")
+end
+
+-- The shares the player is NOT told of, for the status (English): "+4% armour piercing (effect unproven: ...)", or nil.
+local function unprovenText(mods)
+    local parts = {}
+    for _, f in ipairs(STATS) do
+        if type(mods) == "table" and tonumber(mods[f]) and mods[f] ~= 0 and UNPROVEN[f] then
+            parts[#parts + 1] = pctText(mods[f]) .. " " .. LABEL[f] .. " (" .. UNPROVEN[f] .. ")"
+        end
+    end
+    if #parts == 0 then return nil end
+    return table.concat(parts, ", ")
+end
+
+-- Is this squad called to arms? Report only: nothing in play hangs on it. FSquad.rallyingStatus is the truth
+-- (ERallyingStatus: 0 Disbanded, 1 Rallying, 2 Rallied); the bool FSquad.rallied read false on a rallied retinue in the
+-- live game (knowledge\game\squad-rallying-status.md). The status is read only from a squad that a real squad
+-- component handed out (scOk) and only when it is one of the three numbers; otherwise the old flag is read as before.
+-- Returns rallied, where it was read from, the status number (nil when it was not read).
+local function squadRallied(sq, scOk)
+    local st = nil
+    if scOk then pcall(function() st = tonumber(sq.rallyingStatus) end) end
+    if st ~= nil and st >= 0 and st <= 2 then return st == RALLIED, "rallyingStatus", st end
+    local old = false
+    pcall(function() old = sq.rallied == true end)
+    return old, "rallied (the old flag: rallyingStatus could not be read)", nil
 end
 
 -- the summed, capped effect of the chosen skills in the open tiers
@@ -183,6 +253,12 @@ local function survey()
     local squadKey, retinues, unitKey = {}, {}, {}
     local sc = FindFirstOf("SquadComponent")
     if not valid(sc) then return nil, "no SquadComponent" end
+    -- is it the game's squad component by class? (asked once a survey; only the "called to arms" read below hangs on it)
+    local scOk = false
+    pcall(function()
+        local c = StaticFindObject(SQUADS_CLASS)
+        scOk = c ~= nil and c:IsValid() and sc:IsA(c) == true
+    end)
     for _, r in ipairs(FindAllOf("BP_Region_C") or {}) do
         pcall(function()
             if not valid(r) then return end
@@ -195,7 +271,10 @@ local function survey()
             retinues[key] = rec
             local sq = sc:GetSquad({ Value = id })
             pcall(function() rec.engaged = sq.isEngaged == true end)
-            pcall(function() rec.rallied = sq.rallied == true end)
+            pcall(function()
+                local is, from, status = squadRallied(sq, scOk)
+                rec.rallied, rec.ralliedFrom, rec.rallyingStatus = is, from, status   -- plain values (a true/false, a text, a number)
+            end)
             pcall(function()
                 local arr = sq.unitArr
                 for i = 1, #arr do
@@ -243,6 +322,7 @@ local function tick()
             S.cleared = true
             S.retinues, S.squadKey = {}, {}
         end
+        drainKeys(false)
         S.pending = {}
         return
     end
@@ -267,6 +347,7 @@ local function tick()
     -- the keyboard marker is forgotten when the keys have not been used for a while
     if next(S.cursor) ~= nil and os.time() - (S.cursorAt or 0) > CONFIG.markerSeconds then S.cursor = {} end
     -- key presses made while no retinue screen is taking them are dropped, so they cannot fire later
+    drainKeys(true)
     if #S.pending > 0 then
         if S.pendingSeen then S.pending = {}; S.pendingSeen = nil else S.pendingSeen = true end
     else
@@ -310,7 +391,8 @@ local function view(squadId)
         for i, sk in ipairs(t.skills) do
             local idle = {}
             for _, f in ipairs(STATS) do
-                if tonumber(sk.mods[f]) and sk.mods[f] ~= 0 and not rec.live[f] then idle[#idle + 1] = tr(LABEL[f]) end
+                -- (a stat the player is not told of, UNPROVEN, is not named here either)
+                if tonumber(sk.mods[f]) and sk.mods[f] ~= 0 and not rec.live[f] and not UNPROVEN[f] then idle[#idle + 1] = tr(LABEL[f]) end
             end
             tv.skills[i] = { id = sk.id, name = tr(sk.name), effect = effectText(sk.mods), chosen = ci == i,
                 -- stats the game currently has at zero for every man of this retinue: a percentage of nothing
@@ -362,6 +444,7 @@ end
 -- The retinue screen calls this (about ten times a second while open) to act on Ctrl+letter presses.
 -- Returns a sentence if something happened.
 local function takeKeys(squadId)
+    drainKeys(true)
     if #S.pending == 0 then return nil end
     local list = S.pending
     S.pending = {}
@@ -409,6 +492,7 @@ end
 -- some seconds (tick drops it only at its second survey), and must not act on the screen that opens
 -- meanwhile. Plain Lua, no game object: safe to call from inside a hook.
 local function dropKeys()
+    drainKeys(false)
     S.pending = {}
     S.pendingSeen = nil
 end
@@ -424,10 +508,8 @@ local function registerKey(action, letter)
         if type(IsKeyBindRegistered) == "function" and IsKeyBindRegistered(k, { ModifierKey.CONTROL }) then
             error("Ctrl+" .. letter .. " is already used by another mod")
         end
-        RegisterKeyBind(k, { ModifierKey.CONTROL }, function()
-            local st = Bridge and Bridge.G and Bridge.G.retinue_skills
-            if st and type(st.pending) == "table" and #st.pending < 8 then st.pending[#st.pending + 1] = action end
-        end)
+        local hits = S.keyHits                           -- (S lives in Bridge.G: the same table after a reload of this file)
+        RegisterKeyBind(k, { ModifierKey.CONTROL }, function() hits[action] = hits[action] + 1 end)   -- input thread: count only
     end)
     if ok then S.keysRegistered[action] = letter else S.keyNote = tostring(e) end
 end
@@ -447,6 +529,7 @@ local function reloadRecords()
     S.dataNote = nil                     -- a complaint about the old file says nothing about the new one
     S.retinues, S.squadKey = {}, {}      -- what the last tick found, with the old choices' effect in it
     S.cursor = {}                        -- the keyboard marker belonged to the old game's retinue
+    drainKeys(false)
     S.pending, S.pendingSeen = {}, nil   -- key presses made before the load must not act on the new choices
     S.surveyNow = true                   -- read the retinues on the very next tick
 end
@@ -481,13 +564,33 @@ Bridge.commands.retinue_skills_status = function()
                 chosen[tier] = tv.chosen and tv.skills[tv.chosen].name or "none"
             end
         end
+        local shown = rec.mods and effectText(rec.mods) or ""
         list[#list + 1] = { retinue = key, squad = rec.squad, retainers = rec.retainers, pool = string.format("%.1f", rec.pool),
-            tiersOpen = open, chosen = chosen, effectNow = rec.mods and effectText(rec.mods) or "none",
-            engaged = rec.engaged, rallied = rec.rallied, nextTierAt = v and v.nextTier and CONFIG.tiers[v.nextTier].pool or "all open" }
+            tiersOpen = open, chosen = chosen, effectNow = shown ~= "" and shown or "none",
+            -- what is handed to the applier besides, and not told to the player (see `unproven` below)
+            effectUnproven = rec.mods and unprovenText(rec.mods) or "none",
+            engaged = rec.engaged, rallied = rec.rallied,
+            -- where "rallied" was read from, and the game's own number (0 disbanded, 1 rallying, 2 rallied) when it was read
+            ralliedReadFrom = rec.ralliedFrom or "not read", rallyingStatus = rec.rallyingStatus,
+            nextTierAt = v and v.nextTier and CONFIG.tiers[v.nextTier].pool or "all open" }
     end
     local thresholds = {}
     for i, t in ipairs(CONFIG.tiers) do thresholds[i] = t.numeral .. " " .. t.name .. " at " .. t.pool end
+    -- every skill with a share whose effect is unproven
+    local unproven = {}
+    for _, t in ipairs(CONFIG.tiers) do
+        for _, sk in ipairs(t.skills) do
+            local u = unprovenText(sk.mods)
+            if u then
+                local sure = effectText(sk.mods)
+                unproven[#unproven + 1] = t.numeral .. " " .. sk.name .. ": " .. u .. "; the player is told only: " .. (sure ~= "" and sure or "nothing")
+            end
+        end
+    end
     return {
+        unproven = unproven,
+        unprovenNote = "A share listed here is still handed to the shared stat changes, but no text the player reads names it. Armour piercing: the audit of 2026-12-13 found no fight code that reads it (read from the game's program, untested in play).",
+        retinueSizeNote = "The game lets a retinue hold 12 men, or 24 when the manor has one particular part; this plugin sets no limit of its own.",
         module = "retinue_skills", enabled = CONFIG.enabled,
         state = (not CONFIG.enabled and "switched off") or S.lastNote or ((S.ticks or 0) > 0 and "running") or "not run yet",
         lastTickMs = string.format("%.2f", S.lastMs or 0),
@@ -503,7 +606,8 @@ Bridge.commands.retinue_skills_status = function()
 end
 
 -- ---------------------------------------------------------------- the plugin (PLATFORM.md phase 5)
--- Everything above is the module mod_retinue_skills.lua as it was until 2026-12-01, unchanged. This part makes it a built-in
+-- Everything above is the module mod_retinue_skills.lua (as it was until 2026-12-01, corrected on 2026-12-13: the top of
+-- this file says how). This part makes it a built-in
 -- plugin: the plugin's timer runs the module's tick (so the plugin card measures it, and the game-update check still
 -- gates it), and the module entry Bridge.mods.retinue_skills stays under the feature's old name for its records (copied with every
 -- save), its settings, the game-update check and the other features that look it up.
@@ -514,8 +618,11 @@ return {
     version = "2.0.0",
     api = "1",
     feature = PLUGIN_FEATURE,
-    about = "The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer.",
+    about = "The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each.",
     author = "Domesday",
+
+    -- a number of the game's this plugin only reports with ("rallied" in its status), never acts on
+    enums = { { "ERallyingStatus", "Rallied", RALLIED, warn = true } },
 
     start = function(api)
         local m = Bridge.mods[PLUGIN_FEATURE]

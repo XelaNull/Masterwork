@@ -18,7 +18,7 @@ return {
     ["Core"] = "Kern",
     ["Fortifications"] = "Befestigungen",
     ["Add-ons"] = "Anbauten",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Liefert Worte, die das Spiel ausgelassen hat: Protokollzeilen, Namen und Beschreibungen, die es als bloßen Codenamen, als leere Zeile oder als Todo anzeigt.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Liefert Worte, wo das Spiel einen bloßen Codenamen anzeigt: Protokollzeilen, Namen und Beschreibungen.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Die spieleigenen Worte auf das Ankreuzfeld einer Tutorial-Meldung setzen, wo das Spiel einen Codenamen anzeigt.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Die drei Reiter des Burgplaners benennen, wo das Spiel Codenamen anzeigt.",
 }

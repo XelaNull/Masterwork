@@ -27,7 +27,7 @@ return {
     title = "Life journal",
     version = "2.1.0",
     api = "1",
-    about = "Keeps a life story for every villager (arrival, work, home, hunger, sickness, new ranks, who left) and a chronicle of the village's weather and events, for the villager card and the editor.",
+    about = "Keeps a life story for every villager (arrival, work, home, hunger, sickness, new ranks, who left), which the villager card shows.",
     author = "Domesday",
     storeFile = "villager.lua",        -- a built-in plugin's own file name (the saves' copies are under this name)
 

@@ -1,7 +1,7 @@
 -- German (de_DE): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Fertigkeiten des Gefolges",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Die gesperrten Fertigkeitsreihen im Gefolgefenster öffnen sich, wenn Eure Vasallen an Erfahrung gewinnen: vier Stufen, in jeder eine gewählte Fertigkeit (etwa Schwertdrill oder Die Reihe halten), ein kleiner Vorteil für jeden Vasallen.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Die gesperrten Fertigkeitsreihen im Gefolgefenster öffnen sich, wenn Eure Vasallen an Erfahrung gewinnen: vier Stufen, in jeder eine Fertigkeit Eurer Wahl.",
     ["Drill"] = "Drill",
     ["Sword drill"] = "Schwertdrill",
     ["Shield drill"] = "Schilddrill",

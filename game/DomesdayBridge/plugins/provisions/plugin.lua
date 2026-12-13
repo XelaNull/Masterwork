@@ -5,6 +5,16 @@
 --
 -- What the game does: nothing ties a squad in the field to food. ManorLords.hpp has no function or field for
 -- rations of a squad; a lord can keep any number of men under arms for as long and as far from home as he likes.
+-- CONFIRMED 2026-12-13 by a reading of the game's decompiled program (research\redundancy_audit_2026-12-13\
+-- C_lords_and_war.md section 5; untested in play): there is NO army food in the program. Its words for hunger and
+-- supply belong to villagers and to a settlement's supply warnings; the squad's morale has no food term (its terms:
+-- rain, home ground, a perk, combat experience, not equipped for melee, corpses near, recent losses, the balance of
+-- army strength, trees around) and nothing in the squad code reads a region's food. Two things to know beside it:
+--   * the game's own lever for "an army in a bad way" is morale, with a list of named effects per squad that its
+--     tooltip shows; the code offers no way to add a term from outside, so the malus here stays a stat write;
+--   * GOING HOME (5 below): by the same reading the Disband skill (skill 0) on a squad of a HIRED COMPANY is routed
+--     to the game's dismissal of the WHOLE company; on an own squad (militia, retinue) it is the plain disband. So a
+--     starving squad of a company the player hired would send the whole company home, not that one squad.
 --
 -- What this does:
 --   1. Only the player's RALLIED squads eat provisions (militia, retinue and companies the player hired alike; stood
@@ -78,11 +88,23 @@ local LEAD_BY_WALK = true        -- a run sets out early by the days its walk ta
                                  -- days than RESUPPLY_AT plus the walk from the home granary to the squad (people walk
                                  -- about 76 m a game day). false: at RESUPPLY_AT alone, as first specified
 local MAX_RUNS = 2               -- supply runs under way at once for the whole army
+local IDS_PROVEN = false         -- true once the step "names" has been read in the live game: only then does the first
+                                 -- look of a session compare the numbers below (27 goods, 4 buildings) with the rows of
+                                 -- the game's two tables and switch off the one that is no longer what this file takes
+                                 -- it for. Before setting it: where a row's name is not this file's word although the
+                                 -- good is the right one, write the row's name into K.ROW_NAME (the names of the rows
+                                 -- have never been read; knowledge/techniques/table-write-guarded-by-row-name-and-
+                                 -- expected-value.md). While false the tables are read by the step alone: this plugin's
+                                 -- look makes no table read of its own, and none is added to it unproven.
 
 local K = {
     -- what people eat: the list of the companies, events and traders plugins (DT_Items numbers)
     EDIBLE = { 170, 172, 171, 279, 330, 331, 220, 221, 30, 32, 323, 320, 332, 333, 334, 335, 336, 337, 338, 339, 45, 46, 296, 141, 348, 324, 326 },
     GRANARY = { [80] = true, [68] = true },     -- building numbers of the granaries (companies, events)
+    STOREHOUSE = { [72] = true, [99] = true },  -- and of the storehouses, which serve when a region has no granary
+    PANTRY = 2,                 -- EStorageType::Pantry: where the item table keeps food
+    ITEMS = "/Game/NotStronghold/Data/DT_Items.DT_Items",
+    STATS = "/Game/NotStronghold/Data/buildingStats.buildingStats",
     GOTO = 17,                  -- ETaskType::GoToLocation
     MILITIA = 1, HIRED = 2, RETINUE = 3,        -- ESquadType
     ENGAGED = 1, FLEEING = 3,   -- ESquadControl
@@ -128,6 +150,11 @@ local K = {
         [220] = "Eggs", [221] = "Milk", [30] = "Carp", [32] = "Eel", [323] = "Smoked Fish", [320] = "Sausages", [332] = "Mutton", [333] = "Chevon",
         [334] = "Pork", [335] = "Beef", [336] = "Chicken", [337] = "Carrots", [338] = "Cabbages", [339] = "Beetroots", [45] = "Pears",
         [46] = "Quinces", [296] = "Apples", [141] = "Honey", [348] = "Cheese", [326] = "Lebkuchen" },
+    -- For the check of the numbers only (checkIds), never shown: what a row of the item table is expected to be called
+    -- where FOOD_NAME has no word for it or (once read in play) another one, and the four buildings' rows. Guesses
+    -- from the game's English texts until the step "names" has been read.
+    ROW_NAME = { [324] = "Zwieback" },
+    BUILDING_NAME = { [80] = "Granary", [68] = "Large Granary", [72] = "Storehouse", [99] = "Large Storehouse" },
 }
 -- The army panel (CXXHeaderDump\W_HUD_ArmyPanelV2.hpp, W_HUD_ArmyUnitGrid.hpp, W_HUD_ArmyUnitCardV2.hpp; ManorLords.hpp
 -- UMLArmyUnitContainerWidget.Container and UMLArmyUnitWidget.squadID). The tooltip goes on the squad's card itself
@@ -154,6 +181,7 @@ S.granary = S.granary or {}       -- region path -> { path, x, y, z } of a finis
 S.granaryAt = S.granaryAt or {}   -- region path -> when it was last looked for
 S.vol = S.vol or {}               -- "s<id>" -> what is only for this session: walkM, walkDays, why, tryAt, homeFood
 S.cartSession = S.cartSession or ("run" .. os.time())   -- carriers: changes whenever the records are put back after a load
+S.off = S.off or { item = {}, kind = {} }   -- goods and building numbers switched off for this session: number -> why
 
 local API = nil
 local DOMAIN = "provisions"
@@ -427,11 +455,35 @@ end
 local function foodIn(region)
     local kinds, total = {}, 0
     for _, i in ipairs(K.EDIBLE) do
-        local n = stockOf(region, i)
+        local n = S.off.item[i] and 0 or stockOf(region, i)       -- (a good switched off by the check of the numbers)
         if n > 0 then kinds[#kinds + 1] = { item = i, n = n }; total = total + n end
     end
     table.sort(kinds, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.item < b.item end)
     return kinds, total
+end
+-- Is a standing building of one of our numbers still the kind of store this file takes it for? Its own three limits
+-- say (plain field reads on a building the look already holds; knowledge/game/storage-rows-of-the-building-table.md,
+-- from the header, never read in play): a granary has room for food (storageLimitPantry), a storehouse for other
+-- goods (storageLimitGeneric). Only a clear answer counts: the limit that should be there reads 0 while another one
+-- is above 0, so the building is a store of another kind (a game update moved the numbers). Limits that all read 0,
+-- or cannot be read, say nothing, and the building serves as before. A number found wrong is switched off for the
+-- session with one line in the log.
+local function storeKindOk(b, kind, isGranary)
+    if S.off.kind[kind] then return false end
+    local ok, pantry, generic, large = pcall(function() return tonumber(b.storageLimitPantry), tonumber(b.storageLimitGeneric), tonumber(b.storageLimitLarge) end)
+    if not ok or not pantry or not generic then return true end
+    local own, other = isGranary and pantry or generic, math.max(isGranary and generic or pantry, large or 0)
+    if own > 0 or other <= 0 then return true end
+    S.off.kind[kind] = "a building of this number has no room for " .. (isGranary and "food" or "common goods") .. " (limits: pantry " .. pantry .. ", generic " .. generic .. ", large " .. tostring(large) .. ")"
+    note("building number " .. kind .. " is not the " .. (isGranary and "granary" or "storehouse") .. " this plugin takes it for: " .. S.off.kind[kind] .. ". It is left out until the game is started again")
+    return false
+end
+-- how much more food a store has room for, by its own two numbers (plain field reads); nil when they do not say
+-- (no limit read, or none above 0: a storehouse has no pantry limit)
+local function pantryRoom(store)
+    local ok, lim, held = pcall(function() return tonumber(store.storageLimitPantry), tonumber(store.numStoredPantry) end)
+    if not ok or not lim or not held or lim <= 0 or held < 0 then return nil end
+    return math.max(0, math.floor(lim - held))
 end
 -- a finished granary of the player's in the region (object of this call only) and its place; nil when there is none.
 -- Found by one pass over the buildings (companies' storeFor), then remembered by its path.
@@ -439,7 +491,7 @@ local function granary(reg, ctx)
     local g = S.granary[reg.path]
     if g then
         local b = lookup(g.path)
-        if b and isA(b, BUILDING) then return b, g end
+        if b and isA(b, BUILDING) and not (g.kind and S.off.kind[g.kind]) then return b, g end
         S.granary[reg.path] = nil
     end
     if os.time() - num(S.granaryAt[reg.path]) < K.GRANARY_GAP_S then return nil, nil end
@@ -454,15 +506,17 @@ local function granary(reg, ctx)
             pcall(function()
                 local kind = int(b.Data.bType)
                 local isGranary = K.GRANARY[kind] == true
-                if not isGranary and not (kind == 72 or kind == 99) then return end
+                if not isGranary and not K.STOREHOUSE[kind] then return end
+                if S.off.kind[kind] then return end
                 if not isGranary and second then return end
                 local own = b.ownerPawn
                 if not (valid(own) and addr(own) == ctx.mine) then return end
                 if b.Data.constructed == false then return end
                 local r = b.Region
                 if not (valid(r) and addr(r) == reg.addr) then return end
+                if not storeKindOk(b, kind, isGranary) then return end
                 local l = b:K2_GetActorLocation()
-                local e = { path = (pathOf(b)), x = num(l.X), y = num(l.Y), z = num(l.Z), storehouse = (not isGranary) or nil }
+                local e = { path = (pathOf(b)), x = num(l.X), y = num(l.Y), z = num(l.Z), storehouse = (not isGranary) or nil, kind = kind }
                 if not e.path then return end
                 if isGranary then found, info = b, e else second, secondInfo = b, e end
             end)
@@ -806,6 +860,8 @@ local function standDownRefusal(f)
     if battleOn() then return "a battle of yours is on" end
     return nil
 end
+-- (2026-12-13, read from the game's code, untested in play: for a squad whose companyID is in the game's list of
+-- hired companies this skill dismisses the WHOLE company; for an own squad it is the plain disband.)
 -- NEW KIND: USquadComponent:SetSkillActive(FSquadHandle squadID, ESkillType Skill, bool bActive,
 -- bool bSkipAvailabilityCheck) with Skill = Disband (0), bActive = true and bSkipAvailabilityCheck = false: the skill
 -- behind the army panel's own Disband button (W_HUD_ArmyCommandList.Skill_Disband, a W_HUD_ArmySkillButtonV2 with a
@@ -969,13 +1025,31 @@ local function deliver(L, run, c, rec, how)
 end
 -- rations back into a granary of the home region, kind by kind (store:addToInventory, the recipe's drop). This only
 -- ever returns what one of this plugin's own runs took out, so it is done whatever LIVE_WRITES says.
-local function putBack(run, took, ctx)
+-- The store's room is asked first (2026-12-13; pantryRoom, the building's own numStoredPantry against its
+-- storageLimitPantry: field reads, from the header, never read in play). The store the rations came from is taken if
+-- it has room, else the region's granary if that has; when both are known to be too full, nothing is put anywhere and
+-- the answer is false, "full", so that the caller can keep the rations with the squad instead. With crowded = true
+-- (the caller has nowhere else) they go in as before the room was asked for: rather over a limit than lost. A store
+-- whose numbers say nothing is taken as before.
+local function putBack(run, took, ctx, crowded)
     local _, home = worldOf(run, ctx)
     if not home then return false end
-    local store = nil
-    if CartG and run.store then store = CartG.store(E, run.store) end
-    if not store then store = granary(home, ctx) end
-    if not store then return false end
+    local total = 0
+    for _, n in pairs(took or {}) do total = total + math.max(0, math.floor(num(n))) end
+    local store, full = nil, nil
+    local first = CartG and run.store and CartG.store(E, run.store) or nil
+    for pass = 1, 2 do
+        local b = first
+        if pass == 2 then b = nil; if not store then b = granary(home, ctx) end end
+        if b and not store then
+            local room = pantryRoom(b)
+            if crowded or room == nil or room >= total then store = b else full = full or (b == first and "the store they came from" or "the granary") .. " has room for " .. room .. " of " .. total end
+        end
+    end
+    if not store then
+        if full then note("rations not put back, " .. full .. ": they stay with the squad if it has a record") end
+        return false, full and "full" or nil
+    end
     local all = true
     for id, n in pairs(took or {}) do
         local item, amt = tonumber(id), math.floor(num(n))
@@ -995,7 +1069,7 @@ local function settleHeld(L, run, c, ctx)
     local sq = fieldSquad(run, ctx)
     local rec = sq and L.squads["s" .. sq.id] or nil
     if rec and rec.mark == run.mark then deliver(L, run, c, rec, "reachedAtOnce"); return "pack" end
-    local ok, back = pcall(putBack, run, c.took, ctx)
+    local ok, back, whyNot = pcall(putBack, run, c.took, ctx)
     if ok and back then
         c.hold = nil
         run.returned = num(run.returned) + n
@@ -1005,6 +1079,17 @@ local function settleHeld(L, run, c, ctx)
     end
     rec = L.squads["s" .. tostring(run.squad)]
     if type(rec) == "table" and rec.mark == run.mark then deliver(L, run, c, rec, "reachedAtOnce"); return "pack" end
+    if ok and whyNot == "full" then
+        -- no record to keep them with, and the stores are full by their own numbers: in they go all the same
+        ok, back = pcall(putBack, run, c.took, ctx, true)
+        if ok and back then
+            c.hold = nil
+            run.returned = num(run.returned) + n
+            tally(L, "returned", n)
+            S.dirty = true
+            return "stores"
+        end
+    end
     c.hold = nil
     run.lostFood = num(run.lostFood) + n
     tally(L, "lost", n)
@@ -1255,6 +1340,9 @@ local function runFrom(L, sq, rec, ctx, now, home, need, test)
     if not C then return nil, "norecipe" end
     local w = { region = home.obj, meName = ctx.meName, day = ctx.day }
     local stores = G.stores(E, w, true, kinds[1].item)       -- the granaries, with what each holds of the most plentiful kind
+    if type(stores) == "table" then
+        for i = #stores, 1, -1 do if S.off.kind[int(stores[i].bt)] then table.remove(stores, i) end end   -- (a number switched off)
+    end
     if type(stores) ~= "table" or #stores == 0 then return nil, "nogranary" end
     table.sort(stores, function(a, b)
         if num(a.holds) ~= num(b.holds) then return num(a.holds) > num(b.holds) end
@@ -1534,6 +1622,9 @@ local function runsPlain(L)
     end
     return out
 end
+-- (written further down, after the checks it runs; named here so that tickBody can call it. FOUND IN PLAY 2026-12-13:
+-- without this line the call below reached for a global of that name, and every tick ended there with an error)
+local idsOnce
 local function tickBody()
     S.ticks = (S.ticks or 0) + 1
     if S.rest.tick then return end
@@ -1543,6 +1634,7 @@ local function tickBody()
     if not pl then return end
     local sc = squadComp()
     if not sc then return end
+    idsOnce()
     local L = data()
     if not enabled then
         -- switched off: open runs are called off once (what is carried is settled by the rule) and no day is owed
@@ -1621,6 +1713,98 @@ local function onDay(cal)
     if not ok then bump("tick", e) end
 end
 
+-- ---------------------------------------------------------------- the numbers against the game's tables
+-- The lists at the top are bare numbers. After a game update, or under a mod that ships its own table, number 170
+-- may be something else than rye bread. checkIds reads, for each of the 27 goods, its row of the item table (its
+-- name and where it is stored) and, for the four buildings, their rows of the building table (name and limits), and
+-- says for each whether it still is what this file takes it for:
+--   a good:     the row is there, it is kept in a pantry (storageType 2), and its name is the expected one;
+--   a building: the row is there, it has room of its kind (pantry for a granary, generic for a storehouse), and its
+--               name is the expected one.
+-- Names are compared without regard to case, spaces and signs. Reads only (StaticFindObject, FindRow, fields: the
+-- reads of the carrying recipe's reachOf and of the companies, events and traders plugins). UNTESTED LIVE, and the
+-- rows' names have never been read: so this runs by itself only once IDS_PROVEN is true, and until then through the
+-- step "names" alone, which changes nothing.
+-- If the table is missing, or more than half of the numbers fail, the table is not what this check expects and
+-- nothing is judged (trusted = false).
+local function plainName(s) return (tostring(s or ""):lower():gsub("[^%a%d]", "")) end
+local function checkIds()
+    local rep = { goods = {}, buildings = {}, off = { item = {}, kind = {} }, trusted = false }
+    local items, stats = lookup(K.ITEMS), lookup(K.STATS)
+    if not items or not stats then rep.error = "the item table or the building table was not found"; return rep end
+    local bad, n = 0, 0
+    for _, id in ipairs(K.EDIBLE) do
+        local want = K.ROW_NAME[id] or K.FOOD_NAME[id]
+        local e = { id = id, expected = want }
+        local ok, err = pcall(function()
+            local row = items:FindRow(tostring(id))
+            if not row then e.why = "the item table has no row " .. id; return end
+            if type(row.Name) == "string" then e.name = row.Name else pcall(function() e.name = row.Name:ToString() end) end
+            e.storage = tonumber(row.storageType)
+            if e.storage and e.storage ~= K.PANTRY then e.why = "row " .. id .. " (\"" .. tostring(e.name) .. "\") is not kept in a pantry (storage kind " .. e.storage .. ")"
+            elseif want and e.name and plainName(e.name) ~= plainName(want) then e.why = "row " .. id .. " is called \"" .. e.name .. "\", not \"" .. want .. "\"" end
+        end)
+        if not ok then e.why = "row " .. id .. " could not be read: " .. tostring(err); e.unread = true end
+        n = n + 1
+        if e.why then bad = bad + 1; if not e.unread then rep.off.item[id] = e.why end end    -- (not read: not judged)
+        rep.goods[#rep.goods + 1] = e
+    end
+    for _, list in ipairs({ K.GRANARY, K.STOREHOUSE }) do
+        for kind in pairs(list) do
+            local isGranary = list == K.GRANARY
+            local want = K.BUILDING_NAME[kind]
+            local e = { id = kind, expected = want, granary = isGranary }
+            local ok, err = pcall(function()
+                local row = stats:FindRow(tostring(kind))
+                if not row then e.why = "the building table has no row " .. kind; return end
+                pcall(function() e.name = row.DisplayName:ToString() end)
+                e.pantry, e.generic = tonumber(row.storageLimitPantry), tonumber(row.storageLimitGeneric)
+                local own = isGranary and e.pantry or e.generic
+                if own and own <= 0 then e.why = "row " .. kind .. " (\"" .. tostring(e.name) .. "\") has no room for " .. (isGranary and "food" or "common goods")
+                elseif want and e.name and plainName(e.name) ~= plainName(want) then e.why = "row " .. kind .. " is called \"" .. e.name .. "\", not \"" .. want .. "\"" end
+            end)
+            if not ok then e.why = "row " .. kind .. " could not be read: " .. tostring(err); e.unread = true end
+            n = n + 1
+            if e.why then bad = bad + 1; if not e.unread then rep.off.kind[kind] = e.why end end
+            rep.buildings[#rep.buildings + 1] = e
+        end
+    end
+    table.sort(rep.buildings, function(a, b) return a.id < b.id end)
+    rep.checked, rep.failed = n, bad
+    rep.trusted = bad * 2 <= n
+    if not rep.trusted then rep.error = bad .. " of " .. n .. " numbers do not match their rows: the tables are not what this check expects, so nothing is judged" end
+    return rep
+end
+-- what the check found is put to use: each number that failed is switched off for the session, one line in the log
+-- each; a check that cannot be trusted switches nothing off and says so in one line
+local function applyIds(rep)
+    if not rep.trusted then note("the numbers of goods and buildings were not checked against the game's tables: " .. tostring(rep.error)); return 0 end
+    local n = 0
+    for id, why in pairs(rep.off.item) do
+        if not S.off.item[id] then S.off.item[id] = why; n = n + 1; note("food number " .. id .. " is left out of the rations until the game is started again: " .. why) end
+    end
+    for kind, why in pairs(rep.off.kind) do
+        if not S.off.kind[kind] then S.off.kind[kind] = why; n = n + 1; note("building number " .. kind .. " is left out as a store until the game is started again: " .. why) end
+    end
+    if n > 0 then S.granary, S.granaryAt = {}, {} end
+    return n
+end
+-- once a session, at the first look with a game running (only once IDS_PROVEN is true); tried again a few times
+-- while the tables are not there yet
+idsOnce = function()
+    if not IDS_PROVEN or S.idsDone then return end
+    S.idsTries = (S.idsTries or 0) + 1
+    local ok, rep = pcall(checkIds)
+    if ok and (rep.trusted or not (rep.error and rep.checked == nil)) then S.idsDone = true; applyIds(rep)
+    elseif S.idsTries >= 5 then S.idsDone = true; note("the numbers of goods and buildings could not be checked: " .. tostring(ok and rep.error or rep)) end
+end
+
+-- (the desk tests of tools\testkit run these rules on stand-ins; setProven is theirs alone)
+if Bridge.TESTKIT then
+    S.test = { K = K, checkIds = checkIds, applyIds = applyIds, idsOnce = idsOnce, foodIn = foodIn, granary = granary, pantryRoom = pantryRoom,
+        putBack = putBack, settleHeld = settleHeld, cartLib = cartLib, setProven = function(v) IDS_PROVEN = v end, liveWrites = LIVE_WRITES }
+end
+
 -- ---------------------------------------------------------------- commands
 local function cmdStatus()
     local out = { ok = true, enabled = setting("ENABLED", true) ~= false, liveWrites = LIVE_WRITES, standDownProven = STAND_DOWN_PROVEN,
@@ -1629,6 +1813,11 @@ local function cmdStatus()
         carryingRecipe = (Cart and "loaded") or S.cartError or "not needed yet", soldierMod = type(Bridge.soldierMod) == "function",
         battle = battleOn(), resting = S.rest, lastAction = S.last or "none", error = S.error or "none",
         tickMs = S.tickMs and (math.floor(S.tickMs * 100 + 0.5) / 100) or nil }
+    out.idsProven = IDS_PROVEN
+    out.switchedOff = {}
+    for id, why in pairs(S.off.item) do out.switchedOff[#out.switchedOff + 1] = "food " .. id .. ": " .. why end
+    for kind, why in pairs(S.off.kind) do out.switchedOff[#out.switchedOff + 1] = "building " .. kind .. ": " .. why end
+    table.sort(out.switchedOff)
     local men = 0
     for _ in pairs(S.malus) do men = men + 1 end
     out.menWithMalus = men
@@ -1653,6 +1842,7 @@ local STEPS = {
     { "hungry", "(go) register the hunger malus on the men of { squad = id }, once: retainers through Bridge.setStatMod, other soldiers through Bridge.soldierMod if fair_fight offers it. { off = true, go = true } takes it off again" },
     { "stand_down", "NEW GAME CALL (go): SquadComponent:SetSkillActive({ Value = id }, 0 (Disband), true, false) for { squad = id }. Refused for a squad that is not yours, not rallied, engaged or fleeing, and while a battle is on" },
     { "retry", "(go) let every part that rests after failures try again, and load the carrying recipe again (no game call)" },
+    { "names", "reads only (go), never run: the rows of the item table for the 27 food numbers (name, storage kind) and of the building table for granaries 80, 68 and storehouses 72, 99 (name, limits), set against what this plugin takes them for. Changes nothing and switches nothing off" },
 }
 local function cmdStep(args)
     args = type(args) == "table" and args or {}
@@ -1661,6 +1851,34 @@ local function cmdStep(args)
         local list = {}
         for _, s in ipairs(STEPS) do list[#list + 1] = s[1] .. ": " .. s[2] end
         return { ok = true, steps = list, note = "one step per request; without go = true a step only says what it would do" }
+    end
+    if step == "names" then
+        -- UNTESTED LIVE. The reads are of kinds proven elsewhere (FindRow on the two tables: companies, events,
+        -- traders, the carrying recipe), but this plugin's own look has never made them, and the rows' names have
+        -- never been read: that is what this step is for. What it shows decides K.ROW_NAME and IDS_PROVEN.
+        if args.go ~= true then
+            return { ok = true, would = "read " .. #K.EDIBLE .. " rows of " .. K.ITEMS .. " (Name, storageType) and 4 rows of " .. K.STATS
+                .. " (DisplayName, storageLimitPantry, storageLimitGeneric) and set them against this plugin's lists. Nothing is written and nothing is switched off",
+                idsProven = IDS_PROVEN, switchedOffNow = S.off }
+        end
+        Bridge.log("provisions step names: about to read the rows of the item table and the building table")
+        local okc, rep = pcall(checkIds)
+        if not okc then return { ok = false, error = tostring(rep) } end
+        local out = { ok = rep.error == nil, error = rep.error, checked = rep.checked, failed = rep.failed, trusted = rep.trusted, idsProven = IDS_PROVEN, goods = {}, buildings = {}, wouldSwitchOff = {} }
+        for _, e in ipairs(rep.goods) do
+            out.goods[#out.goods + 1] = e.id .. ": \"" .. tostring(e.name) .. "\", storage kind " .. tostring(e.storage) .. "; expected \"" .. tostring(e.expected) .. "\"" .. (e.why and "  <-- " .. e.why or "")
+        end
+        for _, e in ipairs(rep.buildings) do
+            out.buildings[#out.buildings + 1] = e.id .. ": \"" .. tostring(e.name) .. "\", pantry " .. tostring(e.pantry) .. ", generic " .. tostring(e.generic) .. "; expected \"" .. tostring(e.expected) .. "\" ("
+                .. (e.granary and "a granary" or "a storehouse") .. ")" .. (e.why and "  <-- " .. e.why or "")
+        end
+        if rep.trusted then
+            for id, why in pairs(rep.off.item) do out.wouldSwitchOff[#out.wouldSwitchOff + 1] = "food " .. id .. ": " .. why end
+            for kind, why in pairs(rep.off.kind) do out.wouldSwitchOff[#out.wouldSwitchOff + 1] = "building " .. kind .. ": " .. why end
+            table.sort(out.wouldSwitchOff)
+        end
+        out.reading = "a row whose name is only worded otherwise (the good is the right one) belongs into K.ROW_NAME or K.BUILDING_NAME; when nothing is left under wouldSwitchOff that should not be there, IDS_PROVEN may be set to true in plugins/provisions/plugin.lua"
+        return out
     end
     if step == "retry" then
         if args.go ~= true then return { ok = true, would = "forget what rests after failures", resting = S.rest, carryingRecipe = S.cartError or "no error" } end
@@ -1840,7 +2058,7 @@ return {
     title = "Provisions",
     version = "0.1.0",
     api = "1",
-    about = "Your rallied squads need rations: one unit of food a day for every 20 men, unless you set another number. In your own regions they eat from the stores there. Away they eat from a pack, and your own people carry more out to them from home. A squad that goes without fights worse. The squad's card on the army panel says how its rations stand.",
+    about = "Not in force yet: reckons the rations your rallied squads would need, one food a day for every 20 men, and makes nobody go hungry.",
     author = "Domesday",
 
     settings = {
@@ -1860,11 +2078,20 @@ return {
         S.fails, S.rest, S.error = {}, {}, nil
         S.vol, S.granary, S.granaryAt = {}, {}, {}
         S.cartError, S.cartTriedAt, S.offSeen = nil, nil, nil
+        S.off, S.idsDone, S.idsTries = { item = {}, kind = {} }, nil, nil     -- the numbers are judged anew in every session
         S.active, S.ticks = true, 0                 -- the first look reads the squads and picks up open runs
         api.every(3, tick, "tick")
         api.onDay(onDay)
         api.command("status", cmdStatus)
         api.command("step", cmdStep)
+        -- The rule numbers the player's own army lives under, for whoever asks (plain values, no game call). The
+        -- fair_fight plugin asks every game day and holds the other lords' armies to the same numbers: there is one
+        -- set, this one. live: whether this plugin's own writes to the game are switched on (LIVE_WRITES).
+        api.provide("provisions.rules", function()
+            local c = cfg()
+            return { enabled = setting("ENABLED", true) ~= false, menPerFood = c.men, hungryDays = c.hungry, hungryMalus = c.malus,
+                starveDays = c.starve, standDown = c.standDown, live = LIVE_WRITES }
+        end)
         api.log("started (LIVE_WRITES " .. tostring(LIVE_WRITES) .. ", STAND_DOWN_PROVEN " .. tostring(STAND_DOWN_PROVEN) .. ", CARD_PROVEN " .. tostring(CARD_PROVEN) .. ")")
     end,
 

@@ -1,7 +1,7 @@
 -- zh_CN: Domesday texts of breed_release.
 return {
     ["Breed and release"] = "繁育放归",
-    ["A hunting camp can buy breeding pens: an upgrade button on the camp's own panel, paid once in Regional Wealth. Hares are bred there and released in the woods nearby, so the herds near that camp regrow faster while a family works there."] = "狩猎营地可以购置繁育围栏：营地自身面板上的一个升级按钮，用地区财富一次付清。野兔在那里繁育，再放归附近的树林，因此只要有家庭在营地工作，营地附近的野兔群就恢复得更快。",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster."] = "狩猎营地可在自己的面板上购置繁育围栏；在那里繁育的野兔让营地附近的野兔群恢复得更快。",
     ["Hunting camps offer breeding pens on their panel (an upgrade, paid once). A camp with pens and a family assigned breeds hares and releases them nearby, so those herds regrow faster. Off: no button, and the game's own pace."] = "狩猎营地的面板上提供繁育围栏（一项升级，一次付清）。有围栏且分配了家庭的营地会繁育野兔并在附近放归，使这些野兔群恢复得更快。关闭：没有按钮，按游戏自身的速度。",
     ["Regional Wealth a hunting camp's breeding pens cost, paid once by the camp's region when you click the upgrade on its panel."] = "狩猎营地的繁育围栏所需的地区财富，在你点击其面板上的升级时由营地所在地区一次付清。",
     ["How much faster a herd near a camp with pens regrows, against the game's own pace (2: about twice as fast). Now and then a herd waits a little, so that herds elsewhere keep the game's own pace."] = "有围栏的营地附近的野兔群比游戏自身的速度恢复得快多少（2：约两倍）。野兔群偶尔会稍等片刻，好让别处的野兔群保持游戏自身的速度。",

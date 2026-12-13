@@ -69,7 +69,7 @@ return {
     ["Bought: {words}"] = "已購入：{words}",
     ["So far he has bought {sold} for {n} regional wealth."] = "至今他已收購 {sold}，付了 {n} 地區財富。",
     ["Open the trading post's Trade tab to sell to him or buy from him."] = "打開貿易站的「貿易」分頁，即可向他出售或向他購買。",
-    ["Now and then a trader from a neighbouring town brings his cart to your trading post for a few days: he buys the goods you mark for export, trade route or not, and sells goods you do not import. While he is there, deal with him on the trading post's Trade tab."] = "不時會有鄰近城鎮的商人推著車來到你的貿易站，停留數日：他收購你標記為出口的貨物（無論有無貿易路線），並出售你未進口的貨物。他在時，可在貿易站的「貿易」分頁與他交易。",
+    ["Now and then a trader brings his cart to your trading post for a few days, buys the goods you mark for export and sells goods you do not import."] = "不時會有商人推著車來到你的貿易站停留數日，收購你標記為出口的貨物，並出售你未進口的貨物。",
     ["While a trader is there, the trading post's Trade tab shows a line under each good he deals in: choose how many with - and +, then Sell or Buy"] = "商人在時，貿易站的「貿易」分頁會在他經營的每種貨物下方顯示一行：用 - 和 + 選擇數量，然後出售或購買",
     ["About how many days a trader stays at your trading post (a change counts from the next trader)"] = "商人在你的貿易站大約停留幾天（變更從下一位商人起生效）",
     ["The first trader comes about this many days after you first play the village with this mod"] = "你首次使用此模組遊玩該村子後，大約過這麼多天，第一位商人就會到來",

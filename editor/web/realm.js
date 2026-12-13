@@ -68,7 +68,7 @@ Object.assign(Views, {
     if (!groups.length) { box.append(UI.empty('users', 'No retinue yet', 'Build a manor in the game and its lord’s retinue appears here.')); return box; }
     const live = this._liveRetinue || {}, gl = GameLink.st, connected = !!(gl && gl.alive);
     box.append(UI.note(['The game does not store combat experience in the save: it sets every retainer back to 5 when a save loads. Domesday keeps the values you set here and applies them through its game link mod whenever the game is running with that mod. ',
-      h('a', { href: '#', onclick: e => { e.preventDefault(); GameLink.open(); } }, connected ? 'The game is connected now.' : gl && gl.modInstalled ? 'The mod is installed; the game is not running.' : 'Set up the game link.')]));
+      h('a', { href: '#', onclick: e => { e.preventDefault(); GameLink.open(); } }, connected ? 'The game is connected now.' : gl && gl.modInstalled ? 'The mod is installed; the game is not running.' : gl && gl.found ? 'The mod is not installed.' : 'Open the game link.')]));
     const send = (body, quiet) => D.op(body, { quiet });
     for (const g of groups) {
       const all = { melee: h('input', { type: 'number', min: 0, max: 100, placeholder: '0–100', 'aria-label': 'Melee training for all' }), archery: h('input', { type: 'number', min: 0, max: 100, placeholder: '0–100', 'aria-label': 'Archery training for all' }), xp: h('input', { type: 'number', min: 0, max: 1000, placeholder: '5', 'aria-label': 'Experience for all' }) };
@@ -98,7 +98,7 @@ Object.assign(Views, {
           h('button', { class: 'small', disabled: !connected, 'data-tip': connected ? 'Ask the running game what each retainer has right now' : 'Needs the game running with the game link mod', onclick: () => this.readLiveRetinue() }, icon('refresh', 14), 'Read from the game')),
         UI.table(['Name', 'Melee training', 'Archery training', 'Experience', 'In the game now', 'Served'], rows, 'compact retinue-table')));
     }
-    box.append(h('p', { class: 'help' }, 'Training runs from 0 to 100 and is stored in the save. Experience is what the retinue panel in the game shows as a soldier’s veterancy; leave it empty to keep the game’s default.'));
+    box.append(h('p', { class: 'help' }, 'Melee training is the game’s own base for attack and defence: 2 is a newly hired retainer, and each point adds 2 to both. Archery training is not used by the game. (Both read from the game’s code.) Training runs from 0 to 100 here and is stored in the save. Experience is what the retinue panel in the game shows as a soldier’s veterancy; leave it empty to keep the game’s default.'));
     return box;
   },
   async readLiveRetinue() {

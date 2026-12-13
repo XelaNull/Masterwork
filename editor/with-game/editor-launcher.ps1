@@ -283,7 +283,7 @@ if ($haveUi) {
                 "start"   { $a1 = "The editor is starting at"; $a1c = Get-Colour "Gray" }
                 "running" { $a1 = "The editor is already running at"; $a1c = Get-Colour "Gray" }
                 "busy"    { $a1 = "Another program uses port $Port, so the editor cannot start at"; $a1c = Get-Colour "Red" }
-                default   { $a1 = "The editor was not found (run Install.cmd again). Its address would be"; $a1c = Get-Colour "Red" }
+                default   { $a1 = "The editor was not found (see its Game link panel). Its address would be"; $a1c = Get-Colour "Red" }
             }
             $uw = (Get-TextWidth $Url $fText) + 14; $aw = (Get-TextWidth $a1 $fText) + 10 + $uw
             $x = [int](($W - $aw) / 2)

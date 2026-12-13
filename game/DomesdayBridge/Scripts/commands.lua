@@ -95,12 +95,47 @@ function Bridge.statusExtra()
     return "commands 3"
 end
 
+-- ---------------------------------------------------------------- two banks (domesday_banks.lua, 2026-12-13)
+-- Bridge.bankedWrite / Bridge.bankedRead keep a data file as two alternating complete copies, so that a hard stop
+-- of the PC in the middle of a write costs that one change and not the file. The file is loaded here, before the
+-- settings are first read, and looked at again by Bridge.loadModules (a changed text is loaded again). Should it
+-- be missing or broken, a copy loaded before stays in use; with none, readOwn / writeOwn work on the single file
+-- as before. Either way it is said once in the log.
+local function loadBanks()
+    local text = Bridge.readFile(Bridge.dir .. "Scripts/domesday_banks.lua") or false
+    if text == Bridge.G.banksText then return end
+    Bridge.G.banksText = text
+    local ok, e = false, "the file is missing"
+    if text then
+        local chunk, err = load(text, "=domesday_banks", "t", _ENV)
+        if chunk then ok, e = pcall(chunk) else e = err end
+    end
+    if ok then Bridge.log("two-bank files loaded")
+    else
+        Bridge.log("domesday_banks.lua could not be loaded (" .. tostring(e) .. "): " ..
+            (Bridge.bankedRead and "the copy loaded before stays in use" or "the settings are read and written as one file, as before"))
+    end
+end
+loadBanks()
+-- one of the mod's own data files, in two banks where they can be had
+local function readOwn(path)
+    if Bridge.bankedRead then return (Bridge.bankedRead(path)) end
+    return Bridge.readFile(path)
+end
+local function writeOwn(path, text)
+    if Bridge.bankedWrite then return Bridge.bankedWrite(path, text) end
+    return Bridge.atomicWrite(path, text)
+end
+
 -- ---------------------------------------------------------------- settings
 -- data/settings.lua holds the player's own values for the simple (number, true/false, text) settings of any
 -- module, for example:  return { workshop_expertise = { XP_RATE = 1.5 }, stewardship = { ENABLED = false } }
 -- A module calls Bridge.applySettings("<name>", CONFIG) right after defining its CONFIG table; the values it
 -- shipped with are remembered as the defaults. The Domesday editor reads and writes them with the two
 -- commands below; changing one reloads that module so it takes effect at once.
+-- Since 2026-12-13 the file is kept in two banks (above): data/settings.bankA.lua and data/settings.bankB.lua
+-- hold the same text between two mark lines, and the newer good one is what is read. data/settings.lua itself is
+-- read only while there is no good bank (the first run after that day), and is not written any more.
 local SETTINGS_FILE = Bridge.data .. "settings.lua"
 Bridge.G.defaults = Bridge.G.defaults or {}
 local function simpleValue(v) local t = type(v) return t == "number" or t == "boolean" or t == "string" end
@@ -108,7 +143,7 @@ local function simpleValue(v) local t = type(v) return t == "number" or t == "bo
 -- it is then never written over (settings_set, settings_reset)
 local function readSettings()
     local broken = "data\\settings.lua cannot be read (a slip in it?) and is not written over: mend or delete the file"
-    local text = Bridge.readFile(SETTINGS_FILE)
+    local text = readOwn(SETTINGS_FILE)
     if not text or not text:find("%S") then return {} end
     local chunk = load(text, "=settings", "t", {})
     if not chunk then return {}, broken end
@@ -206,7 +241,7 @@ function Bridge.writeSettings(saved)
         end
     end
     table.sort(parts)
-    Bridge.atomicWrite(SETTINGS_FILE, "-- your own settings for the mod (written by the Domesday editor; safe to edit by hand)\nreturn {\n" .. table.concat(parts, "\n") .. "\n}\n")
+    writeOwn(SETTINGS_FILE, "-- your own settings for the mod (written by the Domesday editor; safe to edit by hand)\nreturn {\n" .. table.concat(parts, "\n") .. "\n}\n")
 end
 -- Everything the editor's Mod page shows, in one answer (one request instead of a dozen).
 function Bridge.commands.overview()
@@ -453,12 +488,14 @@ function Bridge.commands.survey(args)
     return { started = true, level = level, job = "survey" }
 end
 -- ---------------------------------------------------------------- retinue experience
--- The game raises a retainer's combatExperience in battle but never saves it and never uses it.
+-- The game raises a retainer's combatExperience in battle (+0.1 to both men at every blow) but does not save it, and
+-- uses it for one thing only: a squad morale factor capped at +0.25, which every retinue has in full from the day it
+-- is hired (read from the game's code 2026-12-13, untested in play).
 -- This part (1) remembers it in data/retinue_ledger.lua and puts it back after a load, and
 -- (2) turns it into a capped attack and defence bonus.
 -- Domesday can override values through data/retinue_xp.lua: return { byName = { ["Fritz"] = 12.5 } }
 
-local BASE_XP = 5.0          -- what the game gives every retainer on load
+local BASE_XP = 5.0          -- what the game gives a retainer when he is made (a fixed number in the routine that creates a hired man)
 local FULL_XP = 41.0         -- experience at which the bonus is at its cap
 local MAX_BONUS = 0.30       -- +30% attack and defence at the cap
 -- Share of the experience the game awards in battle that is kept. 1.0 = the game's own pace (about 3 to 6
@@ -745,7 +782,7 @@ function Bridge.commands.retinue()
             local st = (Bridge.G.bonus or {})[u:GetFullName()] or { att = 0, def = 0 }
             list[#list + 1] = { name = u.DisplayName:ToString(), xp = u.combatExperience, dead = u.dead and true or false,
                 bonusPct = Bridge.xpBonus(u.combatExperience) * 100, att = u.att, def = u.def, attBonus = st.att, defBonus = st.def,
-                melee = u.meleeTraining, archery = u.archeryTraining }
+                melee = u.meleeTraining, archery = u.archeryTraining }   -- the GAME's own fields (the base of attack and defence), not the training plugin's count
         end)
     end
     return { level = Bridge.levelName(), units = list }
@@ -768,6 +805,7 @@ local function modError(name, what, err)
     end
 end
 function Bridge.loadModules()
+    loadBanks()                          -- the two-bank file functions, when their text has changed (see "two banks" above)
     -- the platform core first (domesday_core.lua, PLATFORM.md phase 1), so features can use `Domesday` as they load
     local coreText = Bridge.readFile(Bridge.dir .. "Scripts/domesday_core.lua")
     if coreText and coreText ~= Bridge.G.modText["@core"] then

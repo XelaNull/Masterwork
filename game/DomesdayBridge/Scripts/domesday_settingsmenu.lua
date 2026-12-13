@@ -61,14 +61,15 @@ local DIM = { SpecifiedColor = { R = 0.78, G = 0.74, B = 0.66, A = 1.0 }, ColorU
 local GOLD = { SpecifiedColor = { R = 0.95, G = 0.72, B = 0.28, A = 1.0 }, ColorUseRule = 0 }
 
 -- ---------------------------------------------------------------- the in-game settings (research\settings_menu.md)
--- Labels, ranges and help are the editor's own (web\modcatalog.js), so both say the same. Only what a player would
+-- Labels, ranges and help are the editor's own (editor\web\modcatalog.js), so both say the same. Only what a player would
 -- tweak mid-play is here: switches, strengths, how often, how many messages. The rest stays in the editor.
 -- A row: { key, label, help, min, max, step, unit, scale } (a number: shown = value x scale), { key, label, help }
 -- (on/off), { key, label, help, choices = { { value, label }, ... } }, or { group = "heading" }.
 -- help = nil: the setting's meaning from the platform's settings meaning service (the comment in the mod's file).
 -- help = false: no meaning under the label (the label IS the mod's own text for the setting, already translated in
 -- the mod's language files; T finds it there).
--- A plugin with settings that has no entry here still shows: its rows are made from its own settings (S.autoEntry).
+-- A plugin with settings that has no entry here still shows: its rows are made from its own settings (S.autoEntry),
+-- and since 2026-12-13 the plugin can say there all a row here says (label, step, unit, scale, choices, group).
 local CATALOG = {
   { module = "weather", title = "Weather",
     about = "Harsher weather and the calamities the game lacks, each with an omen, a toll and an aftermath.",
@@ -76,7 +77,7 @@ local CATALOG = {
       { key = "ENABLED", label = "Active", help = "Off: every pause, change of pace and spoilage the weather made is put back, and nothing more happens." },
       { key = "LEVEL", label = "How hard the weather is", help = "Harsh: one or two calamities a year, light. Brutal: three or four, severe, and the weather itself can kill. Extreme: something every season. Off: the game's own weather only.",
         choices = { { "off", "Off" }, { "harsh", "Harsh" }, { "brutal", "Brutal" }, { "extreme", "Extreme" } } },
-      { key = "TELL", label = "Omens and tolls as messages", help = "Shown through the village events, which must be on. Off: the weather still comes, unannounced." },
+      { key = "TELL", label = "Warnings and damage reports as messages", help = "Shown through the village events, which must be on. Off: the weather still comes, unannounced." },
       { key = "FREQUENCY", label = "How often", help = "Multiplies how often calamities come, within the limits of the level.", unit = "×", min = 0.1, max = 5, step = 0.1 },
       { group = "The calamities" },
       { key = "THUNDERSTORM", label = "Great thunderstorms", help = "Spring and summer. Lightning, fires (most often where the wells cannot reach), and at brutal and above people struck in the open." },
@@ -86,13 +87,13 @@ local CATALOG = {
       { key = "DROUGHT", label = "Drought and wildfire", help = "Summer. The game's own drought withers crops and shrinks ponds; dry thatch catches fire." },
       { key = "GREAT_FROST", label = "The great frost", help = "Winter. Snow and bitter cold; firewood burns fast, and houses without it freeze." },
       { key = "LATE_FROST", label = "Late frost", help = "Spring. Kills the young shoots in fields sown too early; in a year without a summer, grown crops as well." },
-      { key = "YEARS_OF_WRATH", label = "Years of wrath", help = "Now and then at brutal, most years at extreme." },
-      { group = "Limits on one calamity (-1: the level decides)" },
+      { key = "YEARS_OF_WRATH", label = "Bad years", help = "A year in which calamities come thicker. Now and then at Brutal, most years at Extreme." },
+      { group = "Most one calamity may take (-1: as the level sets it)" },
       { key = "MAX_BUILDINGS", label = "Buildings", help = "Set alight or brought down by the calamity. The level's own: 1, 2, 5. Fire that spreads, or that the game's own lightning starts, is not held to this; it is named in the toll.", min = -1, max = 20, step = 1 },
       { key = "MAX_DEATHS", label = "Lives", help = "The level's own: 1, 3, 8. Those the weather kills and those crushed under a falling roof. The retinue and soldiers are never touched, nor the last adult of a household. The game's own cold in a great frost is not held to this; its dead are named in the toll.", min = -1, max = 30, step = 1 },
       { key = "MAX_FIELDS", label = "Fields", help = "The level's own: 1, 2, 4.", min = -1, max = 20, step = 1 },
       { key = "MAX_STORE_PCT", label = "Share of a store", help = "Firewood burned in the frost, grain soaked in the flood. The level's own: 10%, 20%, 40%.", unit = "%", min = -1, max = 100, step = 1 },
-      { group = "What the weather may do" },
+      { group = "What the weather may do (an effect not yet tried on this install does nothing)" },
       { key = "USE_PAUSE", label = "Outdoor work stops", help = "Workplaces in the open are paused while a storm lasts, and woken after." },
       { key = "USE_PACE", label = "Walking pace changes", help = "People hurry through a thunderstorm and trudge through mud and snow." },
       { key = "USE_SHELTER", label = "People run home", help = "People caught out of doors in a storm of severity 2 or more make for home." },
@@ -101,13 +102,13 @@ local CATALOG = {
       { key = "USE_FIRE", label = "Fires", help = "The game's own fire, fire fighting and spread." },
       { key = "USE_STORES", label = "Stores lost", help = "Firewood burned in the cold, grain soaked in the flood." },
       { key = "USE_SPOIL", label = "Damp stores", help = "Food spoils faster while a deluge lasts." },
-      { key = "USE_DROUGHT", label = "The game's drought", help = "Sets the game's own drought, which withers crops and shrinks ponds itself." },
+      { key = "USE_DROUGHT", label = "Drought withers crops and shrinks ponds", help = "Sets the game's own drought, which withers crops and shrinks ponds itself." },
       { key = "USE_CROPS", label = "Crops lost", help = "A field's standing crop is lost; the ploughing is kept." },
       { key = "USE_DEMOLISH", label = "Scaffolding blown down", help = "Unfinished building work is taken down by the game's own demolish, with the game's own refund." },
       { key = "USE_COLLAPSE", label = "Roofs fall in", help = "Brutal and above. A roof can fall in and crush a worker, but never beyond the limit on lives above; anyone crushed is named in the toll." },
       { key = "USE_DEATH", label = "Deaths", help = "Brutal and above: people struck by lightning, frozen, drowned, or under a falling tree." },
-      { key = "USE_LOG", label = "Lines in the game's log", help = "The calamity, and each death with its cause, in the game's own log." },
-      { key = "USE_GAME_SETTING", label = "Raise the game's Weather Events", help = "At brutal and extreme the game's own Weather Events setting is set to Difficult, and put back after." },
+      { key = "USE_LOG", label = "Write calamities and deaths in the game's log", help = "The calamity, and each death with its cause, in the game's own log." },
+      { key = "USE_GAME_SETTING", label = "Set the game's own Weather Events to Difficult", help = "At brutal and extreme the game's own Weather Events setting is set to Difficult, and put back after." },
       { key = "USE_WINDFALL", label = "Windfall wood", help = "The trees a gale brings down end up as firewood in the storehouse." },
     } },
   { module = "events", title = "Village events",
@@ -121,7 +122,7 @@ local CATALOG = {
       { key = "ANSWER_WITHIN_DAYS", label = "Days to answer", help = "An event left unanswered this long is settled by silence; each event says in advance what silence will bring.", unit = "days", min = 5, max = 120, step = 5 },
       { group = "How much" },
       { key = "SCALE", label = "Size of the amounts", help = "100% is as designed for a settlement of 40; amounts also grow with the settlement.", unit = "%", scale = 100, min = 10, max = 500, step = 10 },
-      { key = "RESCUE_ENABLED", label = "Rescue a town with no timber", help = "When nothing can ever be built again for want of timber, the event \"Deadwood\" comes to get logs in. Off: no rescue." },
+      { key = "RESCUE_ENABLED", label = "Deadwood: a rescue for a town with no timber", help = "When nothing can ever be built again for want of timber, the event \"Deadwood\" comes to get logs in. Off: no rescue." },
     } },
   { module = "diplomacy", title = "Lords and letters",
     about = "Lords read your letters, answer a few days later, and now and then write first.",
@@ -178,7 +179,7 @@ local CATALOG = {
   { module = "workshop_expertise", title = "Worker experience",
     about = "Workers earn experience in their trade and rise from Novice to Master; higher ranks work better.",
     rows = {
-      { key = "ENABLE_WORKED_DAYS", label = "People earn experience", help = "Off: nobody earns anything. What was earned is kept." },
+      { key = "ENABLE_WORKED_DAYS", label = "Active", help = "Off: nobody earns anything. What was earned is kept." },
       { key = "XP_RATE", label = "Pace of learning", help = "Multiplies everything anybody earns: 2 doubles the pace, 0.5 halves it.", unit = "×", min = 0, max = 10, step = 0.1 },
       { group = "What a rank gives" },
       { key = "ENABLE_SPEED_BONUS", label = "Faster crafting", help = "Ranked workers in workshops finish a craft with less work." },
@@ -203,10 +204,11 @@ local CATALOG = {
       { key = "XP_RATE", label = "Pace of learning", help = "Plough-days earned for each day spent driving: 2 doubles the pace, 0.5 halves it.", unit = "×", min = 0, max = 10, step = 0.1 },
     } },
   { module = "stewardship", title = "Sustainable hunting and fishing",
-    about = "Hunting camps and fishing huts rest when the herd or the pond runs low, and go back to work once it has recovered.",
+    -- (2026-12-13) the wording of version 3: nobody is paused any more; the mod keeps the game's own reserve
+    about = "Keeps the game's own hunting and fishing reserve sensible for the size of your town. Nobody is paused: hunters and fishers stop at the reserve, as the game has them do.",
     rows = {
-      { key = "ENABLED", label = "Active", help = "Off: everything the mod put to rest is woken, and nothing more is done." },
-      { key = "ENFORCE", label = "Rest workplaces automatically", help = "Off: the mod only works out when it would rest a workplace and never pauses one." },
+      { key = "ENABLED", label = "Active", help = "Off: nothing is read, shown or set. Reserves already set stay as they are; change them on the workplace's limits tab." },
+      { key = "ENFORCE", label = "Set the game's reserve automatically", help = "Off: the mod only shows the reserve it would set and never changes the game's." },
     } },
   { module = "farm_fields", title = "Farmhouse fields",
     about = "Lets a farmhouse work only the fields you pick for it.",
@@ -216,11 +218,6 @@ local CATALOG = {
       { key = "SHOW_ON_PANEL", label = "Show \"Own fields\" on the farmhouse" },
       { key = "IDLE_DAYS", label = "Days before moving to the next fields", help = "The farmhouse moves on when nobody has worked the current fields for this long.", unit = "days", min = 1, max = 30, step = 1 },
       { key = "UNWORKED_DAYS", label = "Days before the limit is eased", help = "If own fields need work and nobody has been on them this long, the mod widens the area. 0: never.", unit = "days", min = 0, max = 30, step = 1 },
-    } },
-  { module = "buildings_wip", title = "Unfinished buildings",
-    about = "Shows one of the three buildings the game hides as unfinished only when nothing is missing from it.",
-    rows = {
-      { key = "SHOW_IF_COMPLETE", label = "Show a building once it is complete", help = "Off: the three stay hidden whatever the check finds." },
     } },
   { module = "villager", title = "Villager card",
     about = "Click a villager with the magnifying glass: a card with their name, family, home, work and rank; the camera follows them.",
@@ -235,7 +232,7 @@ local CATALOG = {
   { module = "plugin_journal", title = "Life journal",
     about = "Keeps a life story for every villager and a chronicle of the village, for the villager card and the editor.",
     rows = {
-      { key = "ENABLED", label = "Active", help = "Births, marriages, jobs, ranks, illness and storms, per villager; it only reads the game." },
+      { key = "ENABLED", label = "Active", help = "Off: nothing more is written down. What was written is kept." },
     } },
   { module = "retinue", title = "Retinue experience",
     about = "Retainers keep the experience they earn in battle, and it gives them a bonus to attack and defence.",
@@ -263,7 +260,7 @@ local CATALOG = {
     rows = {
       { key = "enabled", label = "Active", help = "Off: nothing is counted, no quirk changes, and no record is shown on the retinue screen." },
       { key = "earnQuirks", label = "Service can change a quirk", help = "Off: the records are still kept, but nobody's quirk changes." },
-      { key = "countRouts", label = "Men can break", help = "A man has broken when his retinue squad is seen fleeing in a battle. Off: nobody ever breaks." },
+      { key = "countRouts", label = "Count it when a man flees", help = "A man has broken when his retinue squad is seen fleeing in a battle. Off: nobody ever breaks." },
     } },
   { module = "retinue_skills", title = "Retinue skill tree",
     about = "As the retinue's experience grows, four tiers open on the retinue screen and you pick one small bonus in each.",
@@ -283,7 +280,7 @@ local CATALOG = {
       { key = "showHeadingRank", label = "Show his rank in the heading", help = "Recruit, Seasoned, Hardened or Champion." },
       { key = "noticeSeconds", label = "How long an answer stays on screen", unit = "s", min = 2, max = 60, step = 1 },
     } },
-  { module = "keys", title = "A key for ALT",
+  { module = "keys", title = "ALT on another key",
     about = "Gives ALT a second key: hold it wherever the game asks for ALT. The key itself is chosen in the Domesday editor.",
     rows = {
       { key = "ENABLED", label = "Active", help = "Off: the extra key is taken away and only ALT itself works." },
@@ -292,11 +289,6 @@ local CATALOG = {
   -- never listed them. about = nil: the plugin's own "about" (already in its language files) is shown; help = nil:
   -- the setting's own text from the plugin's file, in the plugin's language files. New words: research\i18n\source\new\
   -- settings_round4.txt. (editor.EDITOR_EXE is a text setting: this tab has no text box, so it stays in the editor.)
-  { module = "plugin_keep_speed", title = "Keep my game speed",
-    rows = {
-      { key = "ENABLED", label = "Active" },
-      { key = "WAIT_PAUSED_SECONDS", label = "Longest pause the speed survives", unit = "s", min = 5, max = 3600, step = 5 },
-    } },
   { module = "plugin_weather_pace", title = "Weather and pace",
     rows = {
       { key = "ENABLED", label = "Active" },
@@ -312,11 +304,6 @@ local CATALOG = {
       { key = "ENABLED", label = "Active" },
       { key = "BOOST", label = "How much faster a planting hole is dug", unit = "×", min = 1, max = 5, step = 0.1 },
       { key = "WATCH", label = "Count the trees planted" },
-    } },
-  { module = "plugin_herd_growth", title = "Herd regrowth",
-    rows = {
-      { key = "ENABLED", label = "Active" },
-      { key = "STRENGTH", label = "Regrowth pace of a half-full herd", unit = "×", min = 0.25, max = 4, step = 0.05 },
     } },
   -- breed_release (2026-12-06, helper): the hunting camps' breeding pens. help = nil: the plugin's own setting texts.
   -- New words: research\i18n\source\new\breed_release.txt.
@@ -338,14 +325,6 @@ local CATALOG = {
       { key = "HERD_FULL", label = "Hares in a full herd", min = 4, max = 40, step = 1 },
       { key = "YOUNG_DAYS", label = "How long the village counts as young", unit = "days", min = 30, max = 1000, step = 5 },
     } },
-  { module = "plugin_tales", title = "Tales",
-    rows = {
-      { key = "ENABLED", label = "Active", help = "Keeps the tales' record and brings follow-ups when they come due. Nothing of it shows in the game yet." },
-      { key = "BEGIN_BY_ITSELF", label = "Tales begin by themselves", help = "A tale may begin when one fits the village. Best left off until tales can be seen and answered in the game." },
-      { key = "MAX_OPEN", label = "Most tales under way at once", help = "No new tale begins while this many are in hand.", min = 1, max = 6, step = 1 },
-      { key = "GAP_DAYS", label = "Shortest wait between two tales", help = "Game days between two tales beginning, at least.", unit = "days", min = 5, max = 365, step = 5 },
-      { key = "FIRST_DAY", label = "First day a tale may begin", help = "No tale begins earlier than this many days into a game.", unit = "days", min = 0, max = 720, step = 10 },
-    } },
   { module = "editor", title = "Editor at start-up",
     rows = {
       { key = "ENABLED", label = "Active", help = "Off: the game no longer starts the Domesday editor; you can still start it yourself." },
@@ -366,41 +345,85 @@ local CATALOG = {
   { module = "plugin_rainwatch", title = "Rain watch",
     rows = {
       { key = "ENABLED", label = "Active", help = "Off: rainy days are no longer counted. The longest run so far is kept." },
-      { key = "RAIN_AT", label = "Rain that counts", help = "A day counts as rainy when the game's rain strength (0 to 1) is at or above this at the start of the day.", min = 0, max = 1, step = 0.05 },
+      { key = "RAIN_AT", label = "How hard it must rain to count (0 to 1)", help = "A day counts as rainy when the game's rain strength (0 to 1) is at or above this at the start of the day.", min = 0, max = 1, step = 0.05 },
     } },
-  -- traders and game_texts (2026-12-06): they had settings but no entry. The traders rows with help = false take the
-  -- plugin's own setting text as their label; the other labels are new (research\i18n\source\new\polish__platform.txt).
-  -- Left to the editor: FIRST_AFTER_DAYS, FOOD_SHORT_PER_HEAD, EARLY_PEOPLE (tuning). SELL_MAX's own minimum is 3.
-  { module = "plugin_traders", title = "Travelling traders",
-    rows = {
-      { key = "ENABLED", label = "Active" },
-      { group = "How often they come" },
-      { key = "EVERY_DAYS", label = "Days between two visits", unit = "days", min = 10, max = 120, step = 5 },
-      { key = "STAY_DAYS", label = "Days a trader stays at your trading post", help = false, unit = "days", min = 2, max = 20, step = 1 },
-      { key = "MIN_PEOPLE", label = "No traders come to a village smaller than this", help = false, min = 0, max = 200, step = 5 },
-      { key = "ARRIVE_WITH_MERCHANT", label = "He walks in with one of the game's merchants" },
-      { key = "MERCHANT_WAIT_DAYS", label = "Longest wait for a merchant", unit = "days", min = 0, max = 30, step = 1 },
-      { group = "What he buys" },
-      { key = "SELL_SHARE", label = "Share of your spare export goods he buys a day", unit = "%", scale = 100, min = 5, max = 100, step = 5 },
-      { key = "SELL_MAX", label = "Most of one good he buys in a day", help = false, min = 5, max = 500, step = 5 },
-      { key = "PURSE_PER_DAY", label = "Regional wealth he can spend on your export goods each day", help = false, min = 5, max = 1000, step = 5 },
-      { key = "EXPORT_PRICE", label = "What he pays for your exports", unit = "×", min = 0.3, max = 2, step = 0.05 },
-      { key = "KEEP_UNSET", label = "Share of an export good he always leaves you", unit = "%", scale = 100, min = 0, max = 100, step = 5 },
-      { group = "What he sells" },
-      { key = "OFFERS", label = "He sells goods too" },
-      { key = "OFFER_COUNT", label = "How many kinds of goods he offers", help = false, min = 1, max = 6, step = 1 },
-      { key = "OFFER_FEE_SHARE", label = "His mark-up", min = 0, max = 1, step = 0.05 },
-      { key = "GARDEN_SEEDS", label = "He sells garden vegetables for seed" },
-      { key = "GARDEN_LOT", label = "How many of one vegetable kind he sells as garden seed", help = false, min = 1, max = 20, step = 1 },
-      { key = "READ_HUNGER", label = "Food first, and cheaper, for a hungry village" },
-      { group = "On the building panel" },
-      { key = "TAB_BUTTONS", label = "Sell and Buy lines on the Trade tab" },
-      { key = "HOVER_CARD", label = "A card when the mouse rests on the trading post" },
-      { key = "SIGN", label = "His cart and flag beside the trading post" },
-    } },
+  -- game_texts (2026-12-06): it had a setting but no entry.
+  -- Three hand-written entries were taken out on 2026-12-13, so that the rows made from the plugins' own settings
+  -- are used (S.autoEntry; tools\testkit\tests\settings_own_rows_test.lua holds them as they stood): plugin_traders
+  -- and plugin_tales, whose plugins now declare label, help, unit, step, group and order themselves, and buildings_wip,
+  -- a settings module that no longer exists (the plugin keeps its switches under plugin_buildings_wip).
   { module = "plugin_game_texts", title = "Missing game texts",
     rows = {
       { key = "ENABLED", label = "Active" },
+      -- (2026-12-13) what a building's Yield line is of; the plugin's own explanation stands under the label
+      { key = "YIELD_GOODS", label = "Name the goods after Yield" },
+    } },
+  -- Menu texts (2026-12-13, research\settings_menu_inventory_2026-12-13.md, 6b): the five mods whose rows were made
+  -- automatically (S.autoEntry), with each setting's whole explanation as its label. Now a short label here (new words,
+  -- in plugins\_platform\lang) and, help = nil, the plugin's own explanation under it. The same settings as before, in
+  -- the plugin's own order, with the plugin's own ranges and the step the automatic row had.
+  { module = "plugin_fair_fight", title = "A fair fight",
+    rows = {
+      { key = "OUTNUMBERED", label = "Your men fight harder when outnumbered" },
+      { key = "OUTNUMBERED_MAX", label = "Most that being outnumbered adds (percent)", min = 0, max = 100, step = 1 },
+      { key = "BUY_OFF", label = "A \"Buy off his hired men\" button on the map" },
+      { key = "PRICE_FACTOR", label = "Price of buying a company off (times its monthly hire)", min = 0.25, max = 5, step = 0.05 },
+      { key = "INFLUENCE_PER_SILVER", label = "Influence taken instead, for each silver of the price", min = 0, max = 20, step = 1 },
+      { key = "BOUGHT_DAYS", label = "Days a bought company holds back", min = 5, max = 120, step = 1 },
+      { key = "HOLD_BACK", label = "How much a bought company holds back (percent)", min = 0, max = 90, step = 1 },
+      { key = "HONEST_COIN", label = "Other lords pay their companies from coin they earned" },
+      { key = "INCOME_PER_REGION", label = "Silver a lord earns a month for each region", min = 0, max = 300, step = 1 },
+      { key = "PRICE_PER_MAN", label = "A company's hire where the game gives none (silver a man)", min = 0, max = 20, step = 1 },
+      { key = "CLAMP_TREASURY", label = "A lord's silver never exceeds what he earned" },
+      { key = "FEED_HIS_ARMY", label = "Other lords' armies need food" },
+      { key = "FOOD_PER_EMPTY_REGION", label = "Food a day from a region without a village", min = 0, max = 20, step = 1 },
+      { key = "UNPAID_HOLD_BACK", label = "How much an unpaid company holds back (percent)", min = 0, max = 90, step = 1 },
+      { key = "SEND_HOME_UNPAID", label = "An unpaid company leaves its lord" },
+    } },
+  { module = "plugin_claims", title = "Claims",
+    rows = {
+      { key = "WIRE_BUTTONS", label = "The two buttons on a claim card work" },
+      { key = "PRICE", label = "Silver to have a lord withdraw his claims", min = 0, max = 1000, step = 1 },
+      { key = "PRICE_STEP", label = "Silver more each time you pay the same lord", min = 0, max = 500, step = 1 },
+      { key = "MARCH_CLAIM", label = "A \"By the sword\" button on the map" },
+      { key = "MARCH_MEN", label = "Men a squad needs to claim by the sword", min = 1, max = 200, step = 1 },
+    } },
+  { module = "plugin_alerts", title = "Warning when families leave",
+    rows = {
+      { key = "ENABLED", label = "Active" },
+      { key = "WARN_AT_LOW_APPROVAL", label = "Alarm when approval falls under 20%" },
+      { key = "ALERT_WHEN_FAMILY_LEAVES", label = "Alarm each time a family leaves" },
+    } },
+  { module = "plugin_provisions", title = "Provisions",
+    rows = {
+      { key = "ENABLED", label = "Active" },
+      { key = "MEN_PER_FOOD", label = "Men one food feeds for a day", min = 5, max = 100, step = 1 },
+      { key = "PACK_DAYS", label = "Days of rations in a squad's pack", min = 0, max = 14, step = 1 },
+      { key = "RESUPPLY_AT", label = "Send more when the pack is down to (days)", min = 0, max = 14, step = 1 },
+      { key = "RUN_DAYS", label = "Days of rations one supply run brings", min = 1, max = 14, step = 1 },
+      { key = "HUNGRY_DAYS", label = "Days without rations before men fight worse", min = 1, max = 30, step = 1 },
+      { key = "HUNGRY_MALUS", label = "What hungry men lose (percent)", min = 0, max = 75, step = 1 },
+      { key = "STARVE_DAYS", label = "Days without rations before a squad goes home", min = 1, max = 60, step = 1 },
+      { key = "STAND_DOWN_WHEN_STARVING", label = "Starving squads go home" },
+    } },
+  { module = "plugin_windfall", title = "Windfall",
+    rows = {
+      { key = "ENABLED", label = "Active" },
+      { key = "PER_SEVERITY", label = "Firewood for each step of the storm's severity", min = 1, max = 50, step = 1 },
+    } },
+  -- the platform's own native service (Scripts\domesday_native.lua): one switch, off unless the player turns it on.
+  -- It is in no themed group, so it stands last, under no heading. Its present state is the line under its title.
+  { module = "native", title = "Native helper",
+    about = "For the few things a mod cannot reach otherwise: a small helper program that may change single numbers inside the running game, each checked first and put back afterwards. Off: nothing of the game's program is ever touched.",
+    rows = {
+      { key = "ENABLED", label = "Native helper", help = "On: mods that ask for it may use the helper. It starts with the game, hidden, and ends with it. Where something does not fit this game version, that part stays off and the mod carries on without it." },
+    } },
+  -- the platform's own spare copy (Scripts\domesday_mirror.lua): one switch, on unless the player turns it off. In no
+  -- themed group either. Its present state is the line under its title.
+  { module = "mirror", title = "Spare copy of settings and records",
+    about = "Keeps a second copy of the mod's settings, its records and your choice of mods beside the game's saves, in the folder ManorLords\\Saved\\Domesday, where a mod manager does not delete them.",
+    rows = {
+      { key = "ENABLED", label = "Spare copy", help = "On: copied every few minutes, and after the game saves. Map pictures and the history log are not copied. That folder is not among the game's cloud saves. Deleting it loses only the spare." },
     } },
 }
 -- in alphabetical order of their titles (the user asked, 2026-12-05)
@@ -503,7 +526,8 @@ local function toRaw(shown, e)
 end
 local function fmtValue(v, e)
     if type(v) == "boolean" then return v and T("on") or T("off") end
-    if e and e.choices then for _, c in ipairs(e.choices) do if c[1] == v then return T(c[2]) end end end
+    -- (e.domain: a row made from a plugin's own settings has its words in that plugin's language files)
+    if e and e.choices then for _, c in ipairs(e.choices) do if c[1] == v then return T(c[2], nil, e.domain) end end end
     if type(v) == "number" then
         local shown = v * (e and e.scale or 1)
         local s = string.format("%.6g", shown)
@@ -718,6 +742,8 @@ local function helpFor(e, s, module)
     -- (help = false: the label is the mod's own text for the setting already, so it is not said twice)
     if (not h or h == "") and e.help ~= false and s and type(s.text) == "string" then h = T(s.text, nil, S.domainOf(module)) end
     h = h or ""
+    -- (a plugin's setting that came with the plugin's present version, `since`: said first)
+    if e.since then h = T("New in {version}.", { version = e.since }) .. (h ~= "" and " " or "") .. h end
     if s and s.default ~= nil then
         -- a setting that is no longer at its default says so
         local d = { value = fmtValue(s.default, e) }
@@ -736,32 +762,97 @@ local function labelFor(e, module)
     return label .. " (" .. unitText(u) .. ")"
 end
 -- A plugin with settings that the list above does not name (a new plugin, an added one): an entry made from the
--- plugin's own settings (what domesday_plugins.lua hands to D.settings: type, default, min, max, text, hide), so it
--- shows on the tab without an edit here. "Active" first, then by key; on/off and numbers with a range only (a text
--- has no control here); a setting with hide = true stays in the editor.
+-- plugin's own settings (what domesday_plugins.lua hands to D.settings, P.settingsSchema there), so it shows on the
+-- tab without an edit here. On/off, numbers with a range, and a text with choices (a free text has no control
+-- here); a setting with hide = true stays in the editor.
+-- A plugin that gives a setting no more than type, default, min, max and text gets the row it always had: "Active"
+-- first, then by key; the text as the label; the step 1 for whole numbers and 0.05 otherwise. Since 2026-12-13 the
+-- plugin may say more of its row, each with the meaning the rows of the list above give it (PLUGINS.md, "Settings"):
+--   label    the row's short label; the text then stands under it as the row's help
+--   step, unit, scale    as in the list; min and max are the value's own, and are shown x scale; the unit "x" is the
+--            list's multiple sign
+--   choices  { { value, label }, ... }: a row of buttons
+--   group    the gold heading the row stands under: rows with no group first, then each group, in the order of its
+--            first row
+--   order    the row's place: "Active" (ENABLED with no order of its own), then the rows with an order (lower
+--            first), then the rest by key
+--   since    while it equals the plugin's present version, the row's help begins "New in <version>."
+-- Labels, group headings and choice labels are the plugin's own words: shown through its language files (e.auto,
+-- e.domain), as its text always was.
+local function shownNumber(v, scale)
+    if not scale then return v end
+    return tonumber(string.format("%.6g", v * scale))
+end
 function S.autoEntry(module)
     local schema = Bridge.G.core and Bridge.G.core.schema and Bridge.G.core.schema[module]
     if type(schema) ~= "table" then return nil end
-    local keys, rows = {}, {}
+    local domain = S.domainOf(module)
+    local version = nil                       -- the plugin's present version (its record in the plugin loader)
+    pcall(function() version = Bridge.G.plug.list[domain].def.version end)
+    local keys = {}
     for k, s in pairs(schema) do if type(k) == "string" and type(s) == "table" and s.hide ~= true then keys[#keys + 1] = k end end
+    local function place(k)
+        local o = schema[k].order
+        if type(o) == "number" then return 1, o end
+        if k == "ENABLED" then return 0, 0 end
+        return 2, 0
+    end
     table.sort(keys, function(a, b)
-        if (a == "ENABLED") ~= (b == "ENABLED") then return a == "ENABLED" end
+        local pa, oa = place(a)
+        local pb, ob = place(b)
+        if pa ~= pb then return pa < pb end
+        if oa ~= ob then return oa < ob end
         return a < b
     end)
+    local plain, groups, byGroup = {}, {}, {}
     for _, k in ipairs(keys) do
         local s = schema[k]
         local words = (type(s.text) == "string" and s.text ~= "") and s.text or k
+        local label = (type(s.label) == "string" and s.label ~= "") and s.label or nil
+        local e = nil
         if type(s.default) == "boolean" then
-            if k == "ENABLED" then rows[#rows + 1] = { key = k, label = "Active" }
-            else rows[#rows + 1] = { key = k, label = words, help = false, auto = true } end
+            if k == "ENABLED" and not label then e = { key = k, label = "Active" }
+            else e = { key = k, auto = true } end
         elseif type(s.default) == "number" and type(s.min) == "number" and type(s.max) == "number" and s.max > s.min then
-            local whole = s.default % 1 == 0 and s.min % 1 == 0 and s.max % 1 == 0
-            rows[#rows + 1] = { key = k, label = words, help = false, auto = true, min = s.min, max = s.max, step = whole and 1 or 0.05 }
+            local scale = (type(s.scale) == "number" and s.scale > 0 and s.scale ~= 1) and s.scale or nil
+            local lo, hi, def = shownNumber(s.min, scale), shownNumber(s.max, scale), shownNumber(s.default, scale)
+            local step = (type(s.step) == "number" and s.step > 0 and s.step <= hi - lo) and s.step or nil
+            if not step then step = (def % 1 == 0 and lo % 1 == 0 and hi % 1 == 0) and 1 or 0.05 end
+            -- (a plain "x" stands for the multiple sign, so a plugin's file can stay plain ASCII)
+            local unit = (type(s.unit) == "string" and s.unit ~= "") and s.unit or nil
+            if unit == "x" then unit = "×" end
+            e = { key = k, auto = true, min = lo, max = hi, step = step, scale = scale, unit = unit }
+        elseif type(s.default) == "string" and type(s.choices) == "table" then
+            local list = {}
+            for _, c in ipairs(s.choices) do
+                if type(c) == "table" and type(c[1]) == "string" and type(c[2]) == "string" then list[#list + 1] = { c[1], c[2] } end
+            end
+            if #list > 0 then e = { key = k, auto = true, choices = list } end
         end
+        if e then
+            if e.auto then
+                e.domain = domain
+                -- (no label of its own: the text is the label, as before, and is not said twice)
+                if label then e.label = label else e.label, e.help = words, false end
+            end
+            if s.since ~= nil and version ~= nil and tostring(s.since) == tostring(version) then e.since = tostring(s.since) end
+            local g = (type(s.group) == "string" and s.group ~= "") and s.group or nil
+            if not g then plain[#plain + 1] = e
+            else
+                if not byGroup[g] then byGroup[g] = {}; groups[#groups + 1] = g end
+                byGroup[g][#byGroup[g] + 1] = e
+            end
+        end
+    end
+    local rows = plain
+    for _, g in ipairs(groups) do
+        rows[#rows + 1] = { group = g, domain = domain }
+        for _, e in ipairs(byGroup[g]) do rows[#rows + 1] = e end
     end
     if #rows == 0 then return nil end
     return { module = module, title = (module:gsub("^plugin_", "")), rows = rows, auto = true }
 end
+S.test.labelFor, S.test.helpFor, S.test.kindOf = labelFor, helpFor, kindOf
 
 -- one setting's row
 local function settingRow(q, parent, m, e, s)
@@ -798,7 +889,7 @@ local function settingRow(q, parent, m, e, s)
         control(hb, box)
         local boxFull = box:GetFullName()
         for _, c in ipairs(e.choices) do
-            local label = T(c[2])
+            local label = T(c[2], nil, e.domain)
             local b = radioButton(label, s.value == c[1])
             if b then
                 box:AddChild(b)
@@ -808,6 +899,44 @@ local function settingRow(q, parent, m, e, s)
     end
 end
 
+-- The quiet lines of a mod's native parts (domesday_native.lua; design 3.4): one for each of its groups, such as
+-- "Roads matter more in snow: not available (the helper is not running)." They stand in the mod's note under its
+-- title, in the lettering a switched-off mod's note has. No popup, no letter, no message. The pattern is the
+-- platform's (plugins\_platform\lang), the group's name and its "instead" sentence are the plugin's own words.
+-- For the native service's own entry: its present state, and after it the one line about sessions that ended while a
+-- change was in place (domesday_native.lua, N.sessionLine: information only, the service goes on).
+local function nativeLines(plain, module)
+    local out = {}
+    pcall(function()
+        if module == "native" then
+            local text, args = Bridge.Native.ownLine()
+            if text then out[#out + 1] = T(text, args) end
+            local said = Bridge.Native.sessionLine and Bridge.Native.sessionLine()
+            if said then out[#out + 1] = T(said) end
+            return
+        end
+        if module == "mirror" then                    -- the spare copy's own state (domesday_mirror.lua, Mi.lines)
+            for _, l in ipairs(Bridge.Mirror.lines()) do out[#out + 1] = T(l[1], l[2]) end
+            return
+        end
+        for _, line in ipairs(Bridge.Plugins.nativeText(plain)) do out[#out + 1] = line end
+    end)
+    return out
+end
+S.test.nativeLines = nativeLines
+-- A mod with native parts and nothing a player can set here (no settings at all, or only hidden ones) had no place on
+-- this tab, so its native line showed on the Mods page only. It gets a place too: its title, what it does and its
+-- quiet native lines; no Show button, since there are no rows to show (2026-12-13).
+-- catalog: Bridge.Plugins.catalog(); have: plain name -> true for the mods the tab lists already. Returns the names.
+local function nativeOnlyMods(catalog, have)
+    local out = {}
+    for _, e in ipairs(type(catalog) == "table" and catalog or {}) do
+        if type(e) == "table" and type(e.native) == "table" and #e.native > 0 and not have[e.name] then out[#out + 1] = e.name end
+    end
+    return out
+end
+S.test.nativeOnlyMods = nativeOnlyMods
+
 -- the whole page: a line about it, then each mod (title, what it does, Show/Hide), the open one's settings below it
 local function fill(q, page)
     -- forget what the old rows were
@@ -816,12 +945,13 @@ local function fill(q, page)
     page:ClearChildren()
     local by = current()
     local qfull = q:GetFullName()
-    local intro = row(q, page, 0, T("Domesday mods"), T("Changes are saved and take effect at once. The Domesday editor shows the same settings, and more of them."), 20)
+    local intro = row(q, page, 0, T("Domesday mods"), T("Changes are saved and take effect at once. To switch a whole mod on or off, use Mods in the game's menu. The Domesday editor shows the same settings, and more of them."), 20)
     local rows = 0
     -- each mod under the title the Mods page shows (the plugin's own, in the player's language)
-    local named, abouts, plugOff = {}, {}, {}
+    local named, abouts, plugOff, cat = {}, {}, {}, {}
     pcall(function()
-        for _, e in ipairs(Bridge.Plugins.catalog() or {}) do
+        cat = Bridge.Plugins.catalog() or {}
+        for _, e in ipairs(cat) do
             if e.title then named[e.name] = T(e.title, nil, e.name) end
             -- (the plugin's own about, the one the Mods page shows; a plugin off on the Mods page says so)
             if type(e.about) == "string" and e.about ~= "" then abouts[e.name] = T(e.about, nil, e.name) end
@@ -834,11 +964,12 @@ local function fill(q, page)
         pcall(function() g, rank = Bridge.Plugins.groupOf(plain) end)
         return g, tonumber(rank) or 99
     end
-    local list, listed = {}, {}
+    local list, listed, have = {}, {}, {}
     for _, m in ipairs(CATALOG) do
         local plain = tostring(m.module):gsub("^plugin_", "")
         local g, rank = groupOf(plain)
         listed[m.module] = true
+        if by[m.module] or plugOff[plain] then have[plain] = true end          -- (shown below: see "if vals or gone")
         list[#list + 1] = { m = m, title = named[m.module] or named[plain] or T(m.title), plain = plain, group = g, rank = rank }
     end
     -- a plugin with settings that the list does not name: rows made from its own settings (S.autoEntry)
@@ -848,9 +979,15 @@ local function fill(q, page)
             if okm and m then
                 local plain = module:gsub("^plugin_", "")
                 local g, rank = groupOf(plain)
+                have[plain] = true
                 list[#list + 1] = { m = m, title = named[plain] or plain, plain = plain, group = g, rank = rank }
             end
         end
+    end
+    -- a mod with native parts that is not in the list so far: its title, its about and its native lines, no rows
+    for _, plain in ipairs(nativeOnlyMods(cat, have)) do
+        local g, rank = groupOf(plain)
+        list[#list + 1] = { m = { module = "plugin_" .. plain, title = plain, rows = {}, nativeOnly = true }, title = named[plain] or plain, plain = plain, group = g, rank = rank }
     end
     -- by group, and in alphabetical order of the titles within one
     table.sort(list, function(a, b)
@@ -865,7 +1002,7 @@ local function fill(q, page)
         -- switched off by the player on the Mods page: the title and the note only, whether or not the mod was ever
         -- loaded in this run of the game (a mod that failed keeps its settings: one of them may be why it failed)
         local gone = plugOff[it.plain] == true
-        if vals or gone then
+        if vals or gone or m.nativeOnly then
             vals = vals or {}
             if it.group and it.group ~= lastGroup then row(q, page, 0, T(it.group), nil, 18, GOLD) end
             lastGroup = it.group
@@ -875,9 +1012,10 @@ local function fill(q, page)
             local nch = 0
             for _, s in pairs(vals) do if s.changed then nch = nch + 1 end end
             if nch > 0 then about = about .. (about ~= "" and "  " or "") .. T("Changed from the defaults: {n}", { n = nch }) .. "." end
+            for _, line in ipairs(nativeLines(it.plain, m.module)) do about = about .. (about ~= "" and "  " or "") .. line end
             local hb = row(q, page, 0, it.title, about, 18)
             if hb then
-                local b = (not gone) and radioButton(open and T("Hide") or T("Show"), open)
+                local b = (not gone) and (not m.nativeOnly) and radioButton(open and T("Hide") or T("Show"), open)
                 if b then
                     control(hb, b)
                     S.mine[b:GetFullName()] = { kind = "expand", module = m.module, screen = qfull }
@@ -886,7 +1024,7 @@ local function fill(q, page)
             if open then
                 for _, e in ipairs(m.rows) do
                     if e.group then
-                        row(q, page, 28, T(e.group), nil, 16, GOLD)
+                        row(q, page, 28, T(e.group, nil, e.domain), nil, 16, GOLD)
                     elseif vals[e.key] then
                         local ok, err = pcall(settingRow, q, page, m, e, vals[e.key])
                         if not ok then note("row " .. m.module .. "." .. tostring(e.key) .. ": " .. tostring(err)) else rows = rows + 1 end

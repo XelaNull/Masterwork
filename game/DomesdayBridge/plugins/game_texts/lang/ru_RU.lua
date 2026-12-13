@@ -18,7 +18,7 @@ return {
     ["Core"] = "Основа",
     ["Fortifications"] = "Укрепления",
     ["Add-ons"] = "Пристройки",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Добавляет слова, которые игра пропустила: строки журнала, названия и описания, которые она показывает в виде голого кодового имени, пустой строки или слова Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Добавляет слова там, где игра показывает голое кодовое имя: строки журнала, названия и описания.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Подписывать флажок в обучающем сообщении собственными словами игры — там, где игра показывает кодовое имя.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Давать названия трем вкладкам планировщика замка там, где игра показывает кодовые имена.",
 }

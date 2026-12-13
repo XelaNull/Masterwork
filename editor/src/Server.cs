@@ -29,8 +29,8 @@ namespace Domesday
             Console.WriteLine("Domesday is running at " + url); Console.WriteLine("Saves: " + saves); Console.WriteLine(oodle ? "Oodle: " + Oodle.LoadedFrom : "Oodle: NOT FOUND - " + Oodle.Error); Console.WriteLine("Close this window to stop.");
             if (browser) { try { System.Diagnostics.Process.Start(url); } catch { } }
             // One request at a time on this thread: the open save (S) is not shared between threads. Only the calls that wait
-            // on the game (/api/game/run, /api/game/install) go to worker threads; they touch no save state, and GameLink
-            // queues them itself, so a slow game no longer holds up the map, the undo or the page itself.
+            // on the game (/api/game/run and the /api/v1 calls built on it) go to worker threads; they touch no save state,
+            // and GameLink queues them itself, so a slow game no longer holds up the map, the undo or the page itself.
             while (true)
             {
                 HttpListenerContext ctx; try { ctx = l.GetContext(); } catch { break; }
@@ -101,7 +101,7 @@ namespace Domesday
         {
             Session s = Need(); s.Begin(desc, kind); string msg;
             try { msg = work(); } catch { s.Abort(); throw; }
-            bool changed = s.Commit(); Ok(c, changed ? (msg ?? desc) : "Nothing changed");
+            bool changed = s.Commit(); Ok(c, changed ? s.WithReserveNote(msg ?? desc) : "Nothing changed");
         }
 
         // ---- the public local API, v1 (PLATFORM.md phase 3; game\PLUGINS.md "The HTTP API") ----
@@ -220,6 +220,8 @@ namespace Domesday
                 case "/api/tree": Json(c, Need().TreeJson(qs["path"] ?? "", ParseInt(qs["offset"], 0), ParseInt(qs["limit"], 200))); return;
                 case "/api/search": Json(c, Need().SearchJson(qs["q"], 300)); return;
                 case "/api/journal": Json(c, Need().JournalJson()); return;
+                // read only: each region's hunting and fishing reserve against the game's own default for the present herds and ponds
+                case "/api/reserves": Json(c, Need().ReserveJson()); return;
                 case "/api/schema": { string f = Path.Combine(AppDir, "data", "schema_main.txt"); Send(c, 200, "text/plain; charset=utf-8", File.Exists(f) ? File.ReadAllBytes(f) : Enc("")); return; }
                 case "/api/labels":
                     {
@@ -255,7 +257,7 @@ namespace Domesday
                     {
                         Req r = JsonBody(c); string tpl = Safe(r.Str("template", "")); GuardUnsaved(r, "making a new start"); S = Session.Open(Library.Dir, tpl); S.Slot = Library.NextFreeSlot();
                         List<double[]> atlas = Library.SitesFor(Session.S(S.Doc.Root, "LevelName")); StringBuilder msg = new StringBuilder();
-                        if (r.Bool("reshuffle", false)) { S.Begin("Re-roll resource sites (seed " + r.Int("seed", 1) + ")", "foundry"); try { msg.Append(S.Reshuffle(atlas, r.Int("seed", 1), r.Bool("crowns", false))).Append(". "); } catch { S.Abort(); throw; } S.Commit(); }
+                        if (r.Bool("reshuffle", false)) { S.Begin("Re-roll resource sites (seed " + r.Int("seed", 1) + ")", "foundry"); try { msg.Append(S.Reshuffle(atlas, r.Int("seed", 1), r.Bool("crowns", false))).Append(". "); } catch { S.Abort(); throw; } S.Commit(); if (S.ReserveNote.Length > 0) msg.Append(S.ReserveNote).Append(' '); }
                         // soil first, so that composing sees the land as it will be
                         string soil = r.Str("soil", "none");
                         if (soil != "none" && S.HomeRegion() >= 0)
@@ -268,7 +270,7 @@ namespace Domesday
                         {
                             Req cq = r.Sub("compose"); S.Begin("Compose home region", "compose"); bool failed = false;
                             try { msg.Append(S.Compose(cq, atlas)).Append(' '); } catch (UserError ue) { S.Abort(); failed = true; msg.Append("Compose skipped: " + ue.Message + " "); } catch { S.Abort(); throw; }
-                            if (!failed) S.Commit();
+                            if (!failed) { S.Commit(); if (S.ReserveNote.Length > 0) msg.Append(S.ReserveNote).Append(' '); }
                         }
                         S.Unwritten = true; S.Dirty = true; Ok(c, "New charter from " + tpl + " → " + S.Slot + ". " + msg.ToString().Trim()); return;
                     }
@@ -301,7 +303,9 @@ namespace Domesday
                     }
                 // ---- the game itself ----
                 case "/api/game/status": Json(c, GameLink.StatusJson()); return;
-                case "/api/game/install": NeedPost(method); OnWorker(c, delegate { Json(c, GameLink.Install()); }); return;
+                // "Start with the game": writes or removes editor_location.txt in the mod's folder and nothing else. The editor
+                // does not install the mod (there was an /api/game/install until 2026-12-13): the mod has its own Install.cmd.
+                case "/api/game/startwithgame": { NeedPost(method); Req r = JsonBody(c); if (!r.Has("on")) throw new UserError("say \"on\": true or false"); Json(c, GameLink.SetWithGame(r.Bool("on", false))); return; }
                 case "/api/game/run": NeedPost(method); OnWorker(c, delegate { Req r = JsonBody(c); Json(c, GameLink.Run(r.Str("cmd", null), r.Obj("args"), r.Int("timeoutMs", 15000))); }); return;
                 case "/api/game/job": Json(c, GameLink.Job(qs["name"])); return;
                 case "/api/game/import":
@@ -345,6 +349,7 @@ namespace Domesday
                 case "setSquadSize": Txn(c, "Resize " + s.SquadLabel(r.Int("i", -1)) + " to " + r.Int("size", 1), "army", delegate { return s.SetSquadSize(r.Int("i", -1), r.Int("size", 1)); }); return;
                 case "resizePond": Txn(c, "Resize pond of " + NodeName(s, r.Int("i", -1)), "node", delegate { return s.ResizePond(r.Int("i", -1), r.Num("radius", 3000)); }); return;
                 case "setUnit": Txn(c, "Edit unit " + r.Int("i", -1), "army", delegate { return s.SetUnit(r.Int("i", -1), r); }); return;
+                case "setReserveDefault": Txn(c, "Set the " + s.ReserveLabel(r.Int("region", -1), r.Int("product", 0), r.Int("key", 0)) + " to the game's default", "region", delegate { return s.SetReserveDefault(r.Int("region", -1), r.Int("product", 0), r.Int("key", 0)); }); return;
                 case "setRetinueXp": Ok(c, s.SetRetinueXp(r)); return;   // kept beside the save, not in it: no undo entry
             }
             throw new UserError("unknown operation '" + t + "'");

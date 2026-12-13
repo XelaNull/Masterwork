@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Saját földek",
     ["None chosen"] = "Nincs kiválasztva",
     ["Place a small work area on a field to choose it"] = "Kiválasztás: kis munkaterület egy földre",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Válaszd ki, mely termőföldeket művelje egy-egy parasztház. Helyezd a parasztház kicsire vett munkaterületét egy termőföldre, hogy hozzáadd; ugyanígy veheted le újra. A parasztház ezután a saját földjeihez tartja magát, és sorjában veszi őket, ha messze esnek egymástól.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Válaszd ki, mely termőföldeket művelje egy-egy parasztház: helyezd a kicsire vett munkaterületét egy termőföldre, hogy hozzáadd, és még egyszer, hogy levedd.",
 }

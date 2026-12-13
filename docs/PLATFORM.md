@@ -270,8 +270,8 @@ Built and tested in the developer's running game:
   plugins, plugins/run (POST, plugin commands only, checked against plugins_status each time), warehouse,
   saves, history, people, buildings). Refusals tested: a non-plugin command, a GET to run, a foreign Origin.
 - `game\PLUGINS.md`: the guide and reference (first plugin, the file, the api, events with their data, levers,
-  services, rules, how to see it work, the HTTP API, versions). `install.ps1` installs the samples and makes
-  plugins.txt once (all off); `make-release.ps1` ships the guide and the plugins folder.
+  services, rules, how to see it work, the HTTP API, versions). `game\installer\install.ps1` installs the samples and makes
+  plugins.txt once (all off); `game\installer\make-release.ps1` ships the guide and the plugins folder.
 
 The closing test, done 2026-12-01: a fresh agent given only PLUGINS.md, the plugins folder and the HTTP API (no
 source, no other docs) wrote `rainwatch` (rainy days in a row, longest run kept in its store, an event on a new
@@ -318,7 +318,7 @@ Phase 3 is done, but for the licence (deferred by the user).
 
 The first feature moved: the **life journal** is the built-in plugin `plugins\journal` (v2.0.0).
 - The loader gained built-in plugins (`Scripts\plugins_builtin.txt`: they run unless plugins.txt has `-<name>`;
-  shipped by install.ps1 and make-release.ps1) and, for them only, `storeFile`: the journal keeps
+  shipped by game\installer\install.ps1 and game\installer\make-release.ps1) and, for them only, `storeFile`: the journal keeps
   `data\villager.lua`, so every save's copy of the mod's records still fits. It runs under the villager feature's
   game-update check (`Bridge.featureOn("villager")`), as before. Its settings (ENABLED, FAMILIES_PER_TICK,
   SAVE_SECONDS, MAX_ENTRIES, MAX_VILLAGE) are its own now; a player's old values under "villager" are not carried.
@@ -493,13 +493,13 @@ watchdog note 17 s after start while the game loaded, and no crash dump (the las
 
 Installer, uninstaller and release, checked against the plugin layout (2026-12-01, late), in a throwaway copy of a
 game folder (UE4SS's two files and an empty game exe; the real game untouched; -WhatIf against the real game first):
-- install.ps1 installs Scripts (the platform), the 20 features and 3 samples as plugin folders, makes plugins.txt
+- game\installer\install.ps1 installs Scripts (the platform), the 20 features and 3 samples as plugin folders, makes plugins.txt
   once, switches the mod on, and makes the data folders. As an upgrade over an older install it now takes out the old
   modules that are built-in plugins now (mod_<feature>.lua, company_camp.lua, weather_hail.lua) and keeps a module of
   the player's own listed in modules.txt (before, modules.txt was simply replaced, unlisting it).
 - the uninstaller now also removes the plugin folders the installer brought, keeping plugins.txt and any plugin of the
   player's own (and the data folder, as before).
-- make-release.ps1 builds a release with the platform, the plugins and PLUGINS.md; its privacy check caught a personal
+- game\installer\make-release.ps1 builds a release with the platform, the plugins and PLUGINS.md; its privacy check caught a personal
   path in two developer notes of the camp file (carried over in the move), now relative; it passes clean.
 Still never done: the installer on a player's own computer with a fresh game.
 
@@ -527,10 +527,10 @@ The live half is running (`Scripts/domesday_warehouse.lua`, loaded after the cor
   - The Annals page words them and filters the list by kind (people, families, buildings, weather, saves).
 
 The editor's first half is built and checked in the browser against the live files:
-- `src\Warehouse.cs` reads `index.json` and stitches a timeline (its parent's records up to the branch point,
+- `editor\src\Warehouse.cs` reads `index.json` and stitches a timeline (its parent's records up to the branch point,
   then its own). Endpoints `/api/warehouse/timelines`, `/days?timeline=`, `/events?timeline=`, `/days.csv?timeline=`
   (every recorded day, abandoned ones included, one column per building number).
-- `web\annals.js`, the **Annals** page (on the rail under Mod): small multiples of the town (people, families,
+- `editor\web\annals.js`, the **Annals** page (on the rail under Mod): small multiples of the town (people, families,
   silver, influence, regional wealth, firewood, buildings finished, sites) and the weather, one hover shared by
   every chart; the buildings by kind, first day against latest; the events, newest first (month/season turns
   hidden by default); the timeline tree (click one to read it); every day as a table; a CSV button.
@@ -539,7 +539,7 @@ The editor's first half is built and checked in the browser against the live fil
 - The day snapshot's 70 people are the player's own (65 family members + 5 retainers, checked against the
   save); `game.saved`'s 206 counts every person on the map, AI lords' villagers included.
 
-The backfill from saves is built (the Annals page's "From a save" tab; `src\SaveHistory.cs`, `/api/history/saves`,
+The backfill from saves is built (the Annals page's "From a save" tab; `editor\src\SaveHistory.cs`, `/api/history/saves`,
 `/api/history?slot=`). It parses a private copy of the save's bytes (shared read, one retry if caught mid-write),
 never the editor's open session; about 1 s and 400 KB for a year-5 autosave, cached until the file changes.
 - Each region's 365 daily entries (end-of-day stock, made, used), chartable per region or "yours" together.
@@ -555,7 +555,7 @@ never the editor's open session; about 1 s and 400 KB for a year-5 autosave, cac
   the page took buildings "in your region" by the nearest region centre (`Session.RegionAt`), which put the AI
   lord's Schwarzholz workshops in Mistlitz. Filter buildings by `ownerPawnID`, never by the nearest centre.
 - The arrival day of each of the player's living people (`DaysTotalWhenBorn`; no births in the game).
-- `web\gamenames.js`: every goods and building number named, generated from the UE4SS header dump
+- `editor\web\gamenames.js`: every goods and building number named, generated from the UE4SS header dump
   (`CXXHeaderDump\ManorLords_enums.hpp`, EItemType 213 and EBuildingType 101 names). A label marked "(?)" yields
   to it. The editor's guess that building 30 is a camp disagrees: the enum calls 30 "HitchingPost".
 
@@ -570,7 +570,7 @@ Proven on the test game: Autosave (game days 869-1233), Spare_Slot (484-848) and
 1,093 days from 28 January year 2, linked by their trades (their day windows do not overlap); the charts show the
 two gaps no save covers and a dashed line where the source changes.
 
-The people register is built (Annals, "People" tab; `/api/people?slot=`; `src\LuaLit.cs` reads the mod's Lua data
+The people register is built (Annals, "People" tab; `/api/people?slot=`; `editor\src\LuaLit.cs` reads the mod's Lua data
 files as literals, no code run). It joins, by family number and name:
 - from the save: each of the player's people (husband, wife, son, daughter, retainer, soldier): name, role, family
   (`workerFamilyID`), the day they came, hp, hungry, cold, quirks, melee training; each family's home and
@@ -582,7 +582,7 @@ files as literals, no code run). It joins, by family number and name:
 People in the journal but not in the save are listed as "no longer in the village" with their last journal line;
 the game does not say whether they died, left or married out. Tested on the autosave: 71 people, 22 families,
 5 retainers; 70 in the journal; 4 gone ("Gone from the household").
-`web\gamenames.js` now also names EJobType (trades) and EUnitRole.
+`editor\web\gamenames.js` now also names EJobType (trades) and EUnitRole.
 
 The building ledger is built (Annals, "Buildings" tab; `/api/buildings?slot=`): each of the player's buildings from
 the save, sorted as workplaces, homes, stores and stalls, others. Per building: kind and extension, the day it was
@@ -594,7 +594,7 @@ game's expertise figure. The trading post also shows its trade by good (sold and
 Tested on the autosave: 45 buildings (10 workplaces, 14 homes, 6 stores and stalls, 15 others).
 
 Phase 2's editor half is complete: the warehouse reader, history from saves (joined across saves of one game),
-the people register and the building ledger. Open: the watcher's fallback to run.ps1 in a real game
+the people register and the building ledger. Open: the watcher's fallback to editor\run.ps1 in a real game
 start.
 
 Region lookup fixed everywhere (2026-12-01). `Session.RegionAt` no longer takes the nearest region centre: it

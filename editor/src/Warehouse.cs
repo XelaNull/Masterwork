@@ -24,7 +24,7 @@ namespace Domesday
         {
             string d = Dir(); if (d == null) throw new UserError("the game was not found, so neither was the mod's warehouse");
             string f = Path.Combine(d, "index.json");
-            if (!File.Exists(f)) throw new UserError("the mod has not written its warehouse yet (no index.json in " + d + "): start the game with the mod");
+            if (!File.Exists(f)) throw new UserError(!GameLink.ModInstalled() ? GameLink.NoModHelp : "the mod has not written its warehouse yet (no index.json in " + d + "): start the game with the mod");
             JavaScriptSerializer js = new JavaScriptSerializer(); js.MaxJsonLength = int.MaxValue;
             Dictionary<string, object> ix = js.DeserializeObject(ReadShared(f)) as Dictionary<string, object>;
             if (ix == null) throw new UserError("the warehouse's index.json could not be read");
@@ -83,7 +83,7 @@ namespace Domesday
         public static string TimelinesJson()
         {
             string d = Dir(); string f = d == null ? null : Path.Combine(d, "index.json");
-            if (f == null || !File.Exists(f)) { JW w = new JW(); w.Obj().P("ok", false).P("folder", d).P("why", d == null ? "the game was not found" : "the mod has not written its warehouse yet: start the game with the mod").End(); return w.ToString(); }
+            if (f == null || !File.Exists(f)) { JW w = new JW(); w.Obj().P("ok", false).P("folder", d).P("why", d == null ? "the game was not found" : !GameLink.ModInstalled() ? GameLink.NoModHelp : "the mod has not written its warehouse yet: start the game with the mod").End(); return w.ToString(); }
             return "{\"ok\":true,\"folder\":" + Q(d) + ",\"index\":" + ReadShared(f) + "}";
         }
         public static string LinesJson(string kind, string tid)

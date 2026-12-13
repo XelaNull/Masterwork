@@ -1,7 +1,7 @@
 -- Simplified Chinese (zh_CN): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "服役履历",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "每名家仆都有一份履历，记录服役天数、战斗、阵亡的战友与敌人。服役可能改变他的癖性：打过 5 仗成为老兵，惨败之后留下创伤，两次逃跑便成了懦夫。",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "每名家仆都有一份履历，记录服役天数、战斗和阵亡的战友；长期服役可能改变他的癖性：老兵、创伤或懦夫。",
     ["broke a second time"] = "第二次溃逃",
     ["broke a third time"] = "第三次溃逃",
     ["broke a {n}th time"] = "第 {n} 次溃逃",

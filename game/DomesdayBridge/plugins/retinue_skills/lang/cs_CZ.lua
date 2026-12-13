@@ -1,7 +1,7 @@
 -- Czech (cs_CZ): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Dovednosti družiny",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Zamčené řádky dovedností na obrazovce družiny se otevírají, jak členové družiny získávají zkušenosti: čtyři stupně, v každém jedna zvolená dovednost (třeba Dril s mečem nebo Držet šik), malý bonus pro každého člena družiny.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Zamčené řádky dovedností na obrazovce družiny se otevírají, jak členové družiny získávají zkušenosti: čtyři stupně, v každém jedna dovednost podle vaší volby.",
     ["Drill"] = "Dril",
     ["Sword drill"] = "Dril s mečem",
     ["Shield drill"] = "Dril se štítem",

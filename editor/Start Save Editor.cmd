@@ -1,5 +1,6 @@
 @echo off
-rem Starts Domesday and opens it in your browser. Builds the program first if needed.
+rem Starts the save editor (Domesday.exe, in this folder) and opens it in your browser. Builds the program first if
+rem needed.
 cd /d "%~dp0"
 if not exist "Domesday.exe" call "%~dp0build.cmd"
 if not exist "Domesday.exe" ( echo Build failed. & pause & exit /b 1 )

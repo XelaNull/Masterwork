@@ -27,7 +27,7 @@ local M = Bridge.ModsMenu or {}
 Bridge.ModsMenu = M
 M.buttons = M.buttons or {}            -- full names of the menu buttons we made
 M.pages = M.pages or {}                -- menu full name -> our page's full name
-M.rowInfo = M.rowInfo or {}            -- row full name -> { kind = "mod" | "platform" | "template", name, index }
+M.rowInfo = M.rowInfo or {}            -- row full name -> { kind = "mod" | "platform" | "template" | "foot", name, index }
 M.actions = M.actions or {}            -- button full name -> { kind = "save" | "load" | "delete", index }
 M.state = M.state or { clickHooked = false, menuHooked = false, rowHooked = false, opened = 0, made = 0 }
 
@@ -42,6 +42,17 @@ local CLICK = BUTTON_BASE .. ":HandleClicked"
 local ROW_DOWN = ROW_CLASS .. ":On_BG_MouseButtonDown"
 local LABEL = "Mods"
 local CHECK_WIDTH = 72                 -- the picture box narrowed to hold the checkbox
+
+-- What of this page is proven in play, and what is not yet. A flag is set true by hand, here, only after its watched
+-- test in the live game.
+--   navi   The menu's own RebuildNaviGrid() after our button was put in, so that the arrow keys and a gamepad reach
+--          "Mods" (the Co-op mod calls it after adding its button: knowledge\mods\manor-lords-coop.md and
+--          knowledge\techniques\a-button-and-sub-menu-in-the-game-menu-column.md; we never did). A NEW KIND OF CALL
+--          for us: not made once so far. While this is false nothing calls it by itself; the only way to it is the
+--          manual step  mods_menu_step { step = "navi", go = true }  (the foot of this file). Once true, M.ensure
+--          asks for it each time our button was added (queued, never inside the menu's Construct hook).
+local PROVEN = { navi = false }
+M.PROVEN = PROVEN
 
 local function valid(x) return x ~= nil and x:IsValid() end
 local function pathOf(o) return (o:GetFullName():gsub("^%S+%s+", "")) end
@@ -130,6 +141,8 @@ function M.ensure(m)
     end
     b:SetButtonText(FText(T(LABEL)))
     M.state.made = M.state.made + 1
+    -- the arrow keys and a gamepad: only once the call is proven (PROVEN.navi), and only queued here
+    if PROVEN.navi and M.queueNavi then pcall(M.queueNavi, m, "our button was added") end
     return true
 end
 
@@ -334,10 +347,38 @@ local function stateText(e, vals)
     return T("On ({state})", { state = T(tostring(e.state)) })
 end
 -- the line under the title: what the mod does; for a mod that failed to start, the error instead (it is too long
--- for the state's small slot, where it stood before)
+-- for the state's small slot, where it stood before).
+-- A mod with native parts (PLUGINS.md, "Native needs") has one quiet line for each of its groups after that, such as
+-- "Roads matter more in snow: not available (the helper is not running).": the words the Settings tab shows
+-- (Bridge.Plugins.nativeText, in the player's language), in the row's own plain lettering, as the state of a mod
+-- whose contract switched it off is. No colour, no popup. A mod that declares nothing gets no line.
 function M.aboutText(e)
     if e.on and (e.state == "failed" or e.state == "refused") and e.error then return tostring(e.error) end
-    return T(e.about or "", nil, e.name)
+    local s = T(e.about or "", nil, e.name)
+    if type(s) ~= "string" then s = "" end
+    local ok, lines = pcall(function() return PL().nativeText(e.name) end)
+    if ok and type(lines) == "table" then
+        for _, line in ipairs(lines) do
+            if type(line) == "string" and line ~= "" then s = s .. (s ~= "" and "  " or "") .. line end
+        end
+    end
+    return s
+end
+-- The foot of the page: one quiet line of versions, for a bug report and for "which game is this": the framework's
+-- version, and the game's version and Steam build as the update check already holds them (Bridge.G.compat.version,
+-- read once per game run by commands.lua through compat.lua's gameVersion; nothing of the game is read here). A part
+-- that is not known is left out. The loader's version is not in it: UE4SS hands nothing of it to a mod but through a
+-- function of its own (UE4SS.GetVersion), which this mod has never called.
+function M.versionLine()
+    local parts = {}
+    local D = Bridge.Domesday
+    if D and D.version ~= nil then parts[#parts + 1] = T("Domesday {version}", { version = tostring(D.version) }) end
+    local v = Bridge.G and Bridge.G.compat and Bridge.G.compat.version
+    if type(v) == "table" then
+        if type(v.project) == "string" and v.project ~= "" then parts[#parts + 1] = T("Manor Lords {version}", { version = v.project }) end
+        if v.build ~= nil and tostring(v.build) ~= "" then parts[#parts + 1] = T("Steam build {build}", { build = tostring(v.build) }) end
+    end
+    return table.concat(parts, "  ·  ")
 end
 -- (group: the mod's themed group, shown for a built-in mod in place of "built in")
 local function versionText(e, group)
@@ -473,6 +514,20 @@ local function fill(page)
             checkbox(row, e.on)
             M.rowInfo[row:GetFullName()] = { kind = "mod", name = e.name }
             n = n + 1
+        end
+    end
+    -- the foot: the versions (M.versionLine), in the lettering of a mod's "about" line. A row of the page's own kind
+    -- with only that line in it: no checkbox, no buttons, its other texts collapsed; a press on it does nothing
+    -- (M.onRowDown acts on a mod's row only). Not counted in the page's rows.
+    local foot = M.versionLine()
+    if foot ~= "" then
+        local fr = addRow(vb, margin)
+        if fr then
+            fr.SlotTitleText:SetText(FText("")); fr.SlotMapText:SetText(FText(foot))
+            fr.SlotVersionText:SetText(FText("")); fr.SlotDateText:SetText(FText(""))
+            pcall(function() pictureBox(fr):SetVisibility(1) end)
+            pcall(function() fr.SlotTitleText:SetVisibility(1); fr.SlotVersionText:SetVisibility(1); fr.SlotDateText:SetVisibility(1) end)
+            M.rowInfo[fr:GetFullName()] = { kind = "foot" }
         end
     end
     return n
@@ -624,6 +679,29 @@ local function menuByName(full)
         if valid(m) and m:GetFullName() == full then return m end
     end
     return nil
+end
+
+-- Ask one menu to build its navigation grid again (PROVEN.navi, the head of this file). The call is never made where
+-- it is asked for: it is queued (later), so it runs from the mod's own pass, outside any hook and any click. There
+-- the menu is looked up again by its name among the live mainMenu_widget_C objects (so it is valid, and of the class
+-- that has the function: mainMenu_widget.hpp in the header dump lists "RebuildNaviGrid()" with no parameters; the
+-- header prints every function as void, so whether it gives something back is not known, and nothing it gives back
+-- is used), a line goes to the log BEFORE the call, and the call sits in a pcall. What came of it: mods_menu_status
+-- (navi...).
+function M.queueNavi(m, why)
+    if not valid(m) then return false end
+    local full = m:GetFullName()
+    M.state.naviQueued = (M.state.naviQueued or 0) + 1
+    later("navi", function()
+        local mm = menuByName(full)
+        if not mm then M.state.naviLast = "not called: the menu was gone"; return end
+        Bridge.log("mods menu: calling RebuildNaviGrid on " .. full .. " (" .. tostring(why) .. ")")
+        local ok, e = pcall(function() mm:RebuildNaviGrid() end)
+        M.state.naviCalls = (M.state.naviCalls or 0) + 1
+        M.state.naviLast = ok and "called, no error" or ("failed: " .. tostring(e))
+        Bridge.log("mods menu: RebuildNaviGrid " .. M.state.naviLast)
+    end)
+    return true
 end
 
 -- one press is one action, even if a hook was made twice (a class reloaded under a live hook, a file reloaded)
@@ -824,4 +902,48 @@ function Bridge.commands.mods_menu_open()
     local m = FindFirstOf("mainMenu_widget_C")
     local ok, r = M.open(m)
     return { ok = ok, result = r }
+end
+-- The manual steps of this page. One step per request; without go = true a step only says what it would do.
+--   navi   one call of the menu's own RebuildNaviGrid() on the menu that is on show and holds our button (M.queueNavi:
+--          queued, the menu looked up again and checked, a log line before, inside pcall). A NEW KIND OF CALL: OFF
+--          unless go = true is given by hand, with the game's menu open, for a watched test. If it does no harm and
+--          the arrow keys then reach "Mods", PROVEN.navi at the head of this file is set true.
+--          "On show" is the menu's own IsVisible, which is also true of a menu the game has closed and not yet thrown
+--          away (it builds a new one at every press of Escape). So with more than one such menu the step does not
+--          choose: it lists them, and wants menu = <number in that list>. On the title screen there is one.
+function Bridge.commands.mods_menu_step(args)
+    args = args or {}
+    local step = tostring(args.step or "")
+    if step == "" then
+        return { ok = true, steps = { "navi" }, proven = { navi = PROVEN.navi == true },
+                 note = "one step per request; without go = true a step only says what it would do" }
+    end
+    if step ~= "navi" then return { ok = false, error = "no step " .. step } end
+    local found = {}
+    for _, m in ipairs(FindAllOf("mainMenu_widget_C") or {}) do
+        if valid(m) then
+            local vb = m.main_buttons_vb
+            if valid(vb) and ourButtonIn(vb) and m:IsVisible() then found[#found + 1] = m end
+        end
+    end
+    if #found == 0 then return { ok = false, error = "no menu on show holds the Mods button: open the game's menu first" } end
+    local pick = found[1]
+    if #found > 1 then
+        local listed = {}
+        for i, m in ipairs(found) do listed[i] = m:GetFullName() end
+        pick = found[math.tointeger(tonumber(args.menu) or 0) or 0]
+        if not pick then
+            return { ok = false, menus = listed, error = #found .. " menus hold the Mods button and count as on show (the game keeps closed ones for a while): "
+                .. "give menu = 1 to " .. #found .. ", or try on the title screen, where there is one" }
+        end
+    end
+    local full = pick:GetFullName()
+    if args.go ~= true then
+        return { ok = true, would = "queue ONE call of RebuildNaviGrid() on " .. full .. ": looked up again and checked, a log line before, inside pcall",
+                 menus = #found, proven = PROVEN.navi == true,
+                 note = "a new kind of call: this mod has never called RebuildNaviGrid. Save first; add go = true to do it" }
+    end
+    local queued = M.queueNavi(pick, "the manual step")
+    return { ok = queued == true, queued = queued == true, menu = full, menus = #found,
+             note = "it runs a moment from now; what came of it is in mods_menu_status (naviCalls, naviLast)" }
 end

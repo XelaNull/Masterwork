@@ -19,7 +19,7 @@ return {
     ["Snow lying this deep or deeper also slows people, even when none is falling (0 to 1; 0: only falling snow counts)."] = "积雪达到或超过此深度时，即便没在下雪，也会让人走得更慢（0 到 1；0：只计正在下的雪）。",
     ["Weather and pace"] = "天气与步速",
     ["When a fire breaks out in one of your buildings while it rains (most likely lightning), people near it hurry for a while."] = "下雨时你的某座建筑起火（多半是雷击），附近的人会加快脚步一阵子。",
-    ["Your people react to the weather: in rain and storms they hurry about their work, in heavy snow or thick fog they walk slowly, and those near a fire that breaks out in a storm hurry for a while. Ordinary weather, ordinary pace."] = "你的百姓会对天气作出反应：雨天和风暴中干活脚步匆匆，大雪或浓雾中走得缓慢，风暴中起火时，附近的人会加快脚步一阵子。天气寻常，步速也寻常。",
+    ["People hurry through rain and storms and walk slowly through heavy snow and thick fog."] = "人们在雨天和风暴中脚步匆匆，在大雪和浓雾中走得缓慢。",
     ["Rain this hard or harder counts as a storm (about 0.8 to 1 in play). Rain with the game's thunder counts as a storm as soon as it counts as rain."] = "雨达到或超过此强度即算作风暴（游戏中约 0.8 到 1）。伴有游戏雷声的雨，只要算作下雨，就算作风暴。",
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "雾达到或超过此浓度即算作浓雾（游戏的雾级，0 到 1）。游戏本身始终将其保持为 0，所以这多半是天气模组的风暴阴霾。",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "天气带来的步速也适用于正在干活跑腿的人（搬运、取物、下地）。关闭：只适用于没有工作任务的人。",

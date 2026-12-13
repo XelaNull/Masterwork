@@ -6,6 +6,10 @@
 -- the director with startQuestFromPreset. "Spoils of war" is one: a title, a text, and two answers ("send the
 -- goods to town" / "this belongs to my treasury"); the first answer accepts the quest, the second refuses it.
 -- The texts are looked up by name in the game's event text tables. There are about five such events in all.
+-- (MADE EXACT 2026-12-13, read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+-- E_screens_messages_people.md section 7, untested in play: the game has no deck of events. Its director raises by
+-- name spoils_of_war, restoring_the_peace, the three victory rows, weapons_delivery_schedule, the raider tracking
+-- quest and techQuest_<branch>; other rows come only through a row's trigger lists or from blueprints.)
 --
 -- What this adds: a deck of village events (a pedlar, pilgrims, a poacher, wolves, a pot of old coin ...).
 -- Every month or two one of them comes up, fitted to the season and the size of the settlement. Each has two
@@ -14,6 +18,14 @@
 -- gamble, and their outcome is told in a second message.
 -- And the game's own "Spoils of war", which nothing in the game ever raises: here it comes a few days after a
 -- battle you have won against a real force, in the game's own words, sized by the battle (see HQ.prepareSpoils).
+-- (CORRECTED 2026-12-13, the same reading, untested in play: "nothing in the game ever raises" is WRONG. The game
+-- raises spoils_of_war itself when soldiers dismantle a bandit camp: it asks first, with two extra rewards built from
+-- the camp's goods, and the answer runs the row's own triggers spoils_of_war_resources or spoils_of_war_money. What
+-- is new here is the occasion: a won field battle, through a row of our own, dd_ev_spoils. A player may so meet
+-- the same words twice: the game's after a camp, ours after a battle.)
+-- And a service for other plugins, "events.choice" (2026-12-13, for the Tales): a choice of theirs shown on this same
+-- card. It takes a turn of the deck's and never adds a message; its answer is told on the bus ("events.answered") and
+-- nothing is applied here (see Bridge.eventsChoice and the HQ.choice... functions).
 --
 -- How it is built: each event is a copy of one of the game's own two-answer rows (see T_CHOICE) with its names
 -- changed (plain fields set, list entries changed in place, never a list assigned), raised by the game's own director. The
@@ -30,8 +42,11 @@ local CONFIG = {
     MIN_PEOPLE = 15,       -- no events in a settlement smaller than this
     SCALE = 1.0,           -- multiplies every amount of silver, wealth and goods
     -- guests who stay a while (an answer's `guests`; the user, 2026-12-05: housed pilgrims need a home each for their
-    -- whole stay, and lacking one should hurt as homelessness does). Real villagers cannot be made by a mod (see
-    -- research\real_pilgrims.md), so the stay is kept by this plugin: each game day it counts the free family places
+    -- whole stay, and lacking one should hurt as homelessness does). This plugin does not make real villagers (see
+    -- research\real_pilgrims.md, which found no way. On 2026-12-13 other mods showed two: Region:growPopulation() on
+    -- day 1 of a month, and a unit put into a new family. Neither is tested by us yet: see the knowledge store,
+    -- techniques\growpopulation-at-month-start.md and creating-villagers.md. NEVER CALL growPopulation: an armed call on
+    -- day 1 of a month FROZE THE GAME on 2026-12-13), so the stay is kept by this plugin: each game day it counts the free family places
     -- in your finished homes; every guest family without one costs influence that day; they eat from your stores.
     GUEST_INFLUENCE_PER_FAMILY_DAY = 1,  -- influence lost each day for each guest family without a free home
     GUEST_FOOD_PER_FAMILY_DAY = 0.5,     -- portions each guest family eats a day from your stores
@@ -86,7 +101,8 @@ local CONFIG = {
     PARTY_RICH_CUT = 0.2,    -- the richest start's party brings this much less
     PARTY_POOR_SOONER = 1.0, -- on the poorest start the party counts food as short this much sooner (1.0: below twice the usual line); in proportion
     PARTY_RICH_FROM = 0.67,  -- from this start richness on, the first year alone is no reason for a party: only real shortage is
-    -- "Spoils of war" (the game's own choice that nothing in the game raises; the audit of 2026-12-12): after a battle you have won.
+    -- "Spoils of war" (the game's own choice, which the game itself raises only for a dismantled bandit camp; corrected 2026-12-13,
+    -- read from the game's code, untested in play: the audit of 2026-12-12 said nothing raises it): here after a battle you have won.
     SPOILS_ENABLED = true,   -- "Spoils of war": after a battle you have won against a real force, a stash is found among the enemy's belongings: send it to your people, or keep it for the treasury
     SPOILS_MIN_ENEMY = 20,   -- a real force: at least this many of the enemy fell in the battle (fewer is a skirmish or a handful of bandits: nothing is found)
     SPOILS_AFTER_DAYS = 2,   -- the field is searched this many game days after the last fighting ended (fights that end sooner after one another are counted as one battle)
@@ -99,7 +115,7 @@ if Bridge.applySettings then Bridge.applySettings("events", CONFIG) end   -- the
 local FILE = Bridge.data .. "events.lua"
 Bridge.G.events = Bridge.G.events or {}
 local S = Bridge.G.events
-if S.rowsVersion ~= 6 then S.rowsVersion = 6; S.rowsOk = false end     -- 2: the aftermath events and the weather news rows (dd_ev_wx1-3); 3: the rescue row (dd_ev_rescue); 4: the hunger quests (dd_ev_lean, dd_ev_party); 5: seed_corn, bridgewright; 6: "Spoils of war" (dd_ev_spoils)
+if S.rowsVersion ~= 7 then S.rowsVersion = 7; S.rowsOk = false end     -- 2: the aftermath events and the weather news rows (dd_ev_wx1-3); 3: the rescue row (dd_ev_rescue); 4: the hunger quests (dd_ev_lean, dd_ev_party); 5: seed_corn, bridgewright; 6: "Spoils of war" (dd_ev_spoils); 7: the card another plugin asks for (dd_ev_choice)
 
 -- The row an event is copied from. Two answers, the first accepts and the second refuses, and nothing else:
 -- no objectives (a row with one, such as "spoils of war", shows a "New Objectives" tooltip on the first
@@ -713,6 +729,7 @@ local RESCUE_TAG = "dd_ev_rescue"
 local LEAN_TAG, PARTY_TAG = "dd_ev_lean", "dd_ev_party"
 local HQ = {}
 HQ.SPOILS_TAG = "dd_ev_spoils"  -- the row of "Spoils of war" (two answers, made like the deck's; its parts are in HQ too, further down)
+HQ.CHOICE_TAG = "dd_ev_choice"  -- the row of a two-answer card another plugin asks for (made like the deck's; "events.choice", further down)
 local RESCUE_GOODS = { { item = 16, name = "Timber", producers = { 4 }, producerName = "logging camp", fallbackCost = 2 } }
 local RESCUE_DEADEND_DAYS = 2   -- a dead end must last this many game days before the rescue is offered
 local RESCUE_AGAIN_DAYS = 10    -- after an answer or a lapse, the offer comes again this many days later while the dead end lasts
@@ -1095,6 +1112,7 @@ local function ensureRows()
     tags[#tags + 1] = LEAN_TAG                                   -- and so are the two hunger quests
     tags[#tags + 1] = PARTY_TAG
     tags[#tags + 1] = HQ.SPOILS_TAG                              -- and "Spoils of war" (raised after a battle won)
+    tags[#tags + 1] = HQ.CHOICE_TAG                              -- and the card another plugin asks for ("events.choice")
     for _, tag in ipairs(tags) do
         if fresh or not have[tag] then
             dt:AddRow(tag, dt:FindRow(T_CHOICE))                 -- (adding under a name already there replaces that row)
@@ -1144,6 +1162,10 @@ local function ensureRows()
             local okS, prS = pcall(HQ.prepareSpoils, HQ.SPOILS_STANDIN)
             if okS then for _, w in ipairs(eventWords(prS)) do words = words + setWords(tt, haveW, w[1], w[2]) end
             else S.spoilsError = tostring(prS) end
+        end
+        -- (the card another plugin asks for carries its asker's words once raised; until then the news row's own)
+        if not haveW[HQ.CHOICE_TAG] then
+            for _, w in ipairs(eventWords({ tag = HQ.CHOICE_TAG, title = wordsAll("News"), text = wordsAll("Word has come."), la = wordsAll("So be it"), lb = wordsAll("So be it") })) do words = words + setWords(tt, haveW, w[1], w[2]) end
         end
         if not haveW[NOTE] then for _, w in ipairs(noteWords(wordsAll("News"), wordsAll("Word has come."))) do words = words + setWords(tt, haveW, w[1], w[2]) end end
         for _, tag in ipairs(WX) do
@@ -1870,10 +1892,17 @@ function Walk.nextSpot(spot, walkers, nspots)
 end
 local function pathTarget(x, y, z) return { Pos = { X = x, Y = y, Z = z }, floor = 0, Rotation = { Pitch = 0, Yaw = 0, Roll = 0 } } end
 -- a task to a point, built like the game's own GoToLocation (and, untested, Delaying) seen live
+-- Read from the decompiled game code on 2026-12-13 (knowledge/game/inside-settask.md, untested live), and kept to
+-- here: ID is -1 (it is a work-slot number, for field work only); executed and bPaidInAdvance stay false; a task to
+-- (0, 0, 0) is ended by the game at once, so none is ever given to a place that reads as zeros (Walk.nowhere). The
+-- walks of this plugin set no label on a villager; should one ever be wanted, it must be set AFTER setTask (a
+-- setTask over a task the person already has clears taskLabelOverride).
 function Walk.pointTask(kind, x, y, z)
     return { Type = kind, TargetLocation = pathTarget(x, y, z), finalLocation = pathTarget(x, y, z), targetEntityLocation = { X = x, Y = y, Z = z },
         resourceType = 0, resourceAmt = 0, executed = false, ID = -1, bPaidInAdvance = false }
 end
+-- no place at all (a position that could not be read comes out as zeros)
+function Walk.nowhere(x, y, z) return type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0 and (tonumber(z) or 0) == 0) end
 
 -- Game parts. Every object is looked up afresh and its class checked before a field is read.
 local function classOf(path) local ok, c = pcall(StaticFindObject, path); if ok and valid(c) then return c end return nil end
@@ -1939,6 +1968,9 @@ function Walk.forest(w, T)
     return F
 end
 local function heldElsewhere(key, u)
+    -- (a person another feature has marked as taken, e.g. sheltering from a storm, 2026-12-13)
+    local tk = Bridge.G.taken
+    if type(tk) == "table" and tk[key] ~= nil then return true end
     if type(S.partyHeld) == "table" and S.partyHeld[key] then return true end      -- out with the hunting party (HQ below)
     local ah = Bridge.G.animal_handling
     if type(ah) == "table" and type(ah.mem) == "table" and ah.mem[key] then return true end
@@ -2006,9 +2038,10 @@ function Walk.now(rec, UNIT, session)
 end
 function Walk.send(u, rec, s)
     rec.sends, rec.at = (tonumber(rec.sends) or 0) + 1, os.time()
-    local ok = pcall(function() u:setTask(Walk.pointTask(T_GOTO, s.x, s.y, s.z)) end)
+    -- (never to a place that reads as (0, 0, 0): counted as an order that failed, so the caps on orders still end it)
+    local ok = type(s) == "table" and not Walk.nowhere(s.x, s.y, s.z) and pcall(function() u:setTask(Walk.pointTask(T_GOTO, s.x, s.y, s.z)) end)
     if not ok then rec.failed = (tonumber(rec.failed) or 0) + 1 end
-    return ok
+    return ok == true
 end
 -- On "Every household to the woods": find the wood, choose the walkers, send each to a tree. Returns how many went.
 function Walk.start(w, T, W)
@@ -2054,7 +2087,7 @@ function Walk.tick(W)
                         rec.arrived = (tonumber(rec.arrived) or 0) + 1
                         if CONFIG.RESCUE_LINGER and rec.lingerSpot ~= rec.spot then
                             rec.lingerSpot, rec.sends, rec.at = rec.spot, (tonumber(rec.sends) or 0) + 1, now
-                            pcall(function() u:setTask(Walk.pointTask(T_DELAY, x, y, z)) end)
+                            if not Walk.nowhere(x, y, z) then pcall(function() u:setTask(Walk.pointTask(T_DELAY, x, y, z)) end) end
                         else
                             rec.spot = Walk.nextSpot(rec.spot, nw, ns)
                             Walk.send(u, rec, walk.spots[rec.spot])
@@ -2104,7 +2137,8 @@ function Walk.home(w, H)
                     local t = isA(home, BM) and byHome[pathOf(home) or ""] or nil
                     if t then
                         local okc, task2 = pcall(Walk.homeCopy, t, BM)
-                        if okc and pcall(function() u:setTask(task2) end) then rec.homed = "sent"; H.sent = (tonumber(H.sent) or 0) + 1 else left = left + 1 end
+                        local tp = okc and task2.TargetLocation.Pos or nil
+                        if tp and not Walk.nowhere(tp.X, tp.Y, tp.Z) and pcall(function() u:setTask(task2) end) then rec.homed = "sent"; H.sent = (tonumber(H.sent) or 0) + 1 else left = left + 1 end
                     else left = left + 1 end
                 else rec.homed = "back at work" end
             end
@@ -2336,6 +2370,24 @@ function Bridge.eventsTell(title, text, urgent)
     if not (CONFIG.RAISE and CONFIG.BUILD_ROWS) then return false, "kept, but village events are not shown (\"Add the events\" or \"Events happen\" is off)" end
     return true
 end
+-- For another plugin (the Tales): a choice of its own on the village events' card ("events.choice"; its parts are
+-- HQ.choice..., further down, where the whole of it is told).
+--   req = { id = who asks, key = which card, title, text, a = the first button's words, b = the second's (none: a card
+--           of news with one button, a its words or the news row's own), follows = true (it continues the matter the
+--           player has just answered: shown as soon as nothing waits; otherwise it waits for the deck's next turn and
+--           takes it), days = left unanswered this long it is put away }
+--   { id, key, cancel = true } takes it back.
+-- Returns true, "queued" | true, "shown" (it is the message that waits now, and the game has it on the player's
+-- screen) | false, why. Asked again with the same id and key it changes nothing and tells how it stands. One card per
+-- asker at a time.
+-- Nothing in the game is touched from here: the request is written down, and the tick does the rest.
+function Bridge.eventsChoice(req)
+    if type(req) ~= "table" or req.id == nil or req.key == nil then return false, "no id or key" end
+    local ok, yes, state = pcall(HQ.choiceAsk, req)
+    if not ok then return false, tostring(yes) end
+    return yes, state
+end
+HQ.choice = Bridge.eventsChoice      -- the real answer, for start() to provide
 -- For the weather feature: a calamity has struck. info: { kind, what, day, sev, dead, deadNames, burned }. The
 -- events only a calamity brings may come for CALAMITY_DAYS, and the next event comes within a few days.
 function Bridge.eventsCalamity(info)
@@ -3532,9 +3584,11 @@ function HQ.words(L, day)
 end
 Bridge.eventsHunger = HQ
 
--- ---------------------------------------------------------------- "Spoils of war" (the game's own unused choice)
+-- ---------------------------------------------------------------- "Spoils of war" (the game's own choice, on a new occasion)
 -- What the game has (the audit of 2026-12-12, research\audit): the quest rows spoils_of_war, spoils_of_war_resources
--- and spoils_of_war_money, hidden, which nothing ever raises; and their words in every language in its event texts
+-- and spoils_of_war_money, hidden, which nothing ever raises (CORRECTED 2026-12-13, read from the game's code,
+-- untested in play: a dismantled bandit camp raises spoils_of_war, and its answer runs the other two as the row's own
+-- triggers, handled in native code); and their words in every language in its event texts
 -- (rows spoils_of_war, spoils_of_war_descr, return_resources_to_town, keep_spoils_for_yourself).
 -- What this does: a few game days after a battle you have won against a real force, the event comes up as one more
 -- event of this plugin: a row of its own (dd_ev_spoils), made, raised, answered and settled exactly like the deck's
@@ -3728,10 +3782,165 @@ function HQ.spoilsWords(L, day, people)
     return out
 end
 
+-- ---------------------------------------------------------------- a card another plugin asks for ("events.choice")
+-- Another plugin (the Tales) has a choice of its own shown on the village events' card: the same message of the game,
+-- raised the same way, one at a time with everything else here. No new kind of message: two answers go on a row made
+-- like the deck's (HQ.CHOICE_TAG), one answer goes on the news row (NOTE). What an answer means is the asker's
+-- business: NOTHING IS APPLIED HERE. The tick tells it on the bus (never the accept/refuse hook, which only notes the
+-- click in S.answers as for every other message):
+--   "events.answered" { id, key, choice = "a" | "b" | "silent" | "unshown", day }
+--   "a", "b": the buttons (a card of news: always "a"); "silent": left unanswered for its days; "unshown": the game
+--   would not show it (the director refused, or it was not in the player's lists two days later).
+-- The owner's rule (2026-12-13): the player already gets too many messages, so a card asked for REPLACES a village
+-- event and never adds one. It waits for the deck's own next turn and takes it: L.next moves on exactly as when the
+-- deck draws, and no event of the deck is drawn that turn (a settlement too small for the deck has no turns, so the
+-- card waits there too). Only a card that follows the player's own click (follows = true: the next page of the matter
+-- they have just answered) comes at once, as soon as nothing waits for an answer.
+-- Records (events.lua, per map, copied with every save like the rest): L.asked = the requests not yet shown, one per
+-- asker, absent while there are none; L.pending = { kind = "choice", asker, key, days, one } while one is shown.
+-- A card taken back while it is shown is marked (back) and put away by the next tick.
+-- (Fields of HQ and not locals: this file is near Lua's limit of 200 locals.)
+function HQ.choiceQueued(L, id)
+    if type(L.asked) ~= "table" then return nil end
+    for i, q in ipairs(L.asked) do if type(q) == "table" and tostring(q.id) == id then return q, i end end
+    return nil
+end
+function HQ.choiceDrop(L, i)
+    table.remove(L.asked, i)
+    if #L.asked == 0 then L.asked = nil end
+    S.dirty = true
+end
+function HQ.choiceAsk(req)
+    local ti, tk = type(req.id), type(req.key)
+    if (ti ~= "string" and ti ~= "number") or (tk ~= "string" and tk ~= "number") then return false, "no id or key" end
+    local id, key = tostring(req.id), tostring(req.key)
+    local L = levelData(Bridge.levelName())
+    local p = L.pending
+    local up = type(p) == "table" and p.kind == "choice" and not p.back and tostring(p.asker) == id     -- this asker's card is the message that waits
+    local q, at = HQ.choiceQueued(L, id)
+    if req.cancel then
+        local n = 0
+        if q and tostring(q.key) == key then HQ.choiceDrop(L, at); n = n + 1 end
+        if up and tostring(p.key) == key then p.back = true; S.dirty = true; n = n + 1 end     -- put away by the next tick
+        return true, n > 0 and "taken back" or "nothing to take back"
+    end
+    -- ("shown" only once the game has it in the player's lists: an asker that counts days from then loses none on a card the
+    -- director took and the game never showed, which is told "unshown" two days later)
+    if up and tostring(p.key) == key then return true, p.seen and "shown" or "queued" end
+    if q and tostring(q.key) == key then return true, "queued" end
+    if up or q then return false, "one at a time" end
+    if not CONFIG.ENABLED then return false, "village events are switched off" end
+    if not (CONFIG.RAISE and CONFIG.BUILD_ROWS) then return false, "village events are not shown (\"Add the events\" or \"Events happen\" is off)" end
+    if not S.rowsOk then return false, "the village events are not ready (" .. tostring(S.rowError or "their rows are not in the game's tables yet") .. ")" end
+    if type(req.title) ~= "string" or req.title == "" or type(req.text) ~= "string" or req.text == "" then return false, "no title or text" end
+    local two = type(req.b) == "string" and req.b ~= ""
+    local a = (type(req.a) == "string" and req.a ~= "") and req.a or nil
+    if two and not a then return false, "no words for the first button" end
+    local days = math.max(1, math.floor(tonumber(req.days) or (two and CONFIG.ANSWER_WITHIN_DAYS or NOTE_DAYS)))
+    L.asked = type(L.asked) == "table" and L.asked or {}
+    L.asked[#L.asked + 1] = { id = req.id, key = req.key, title = req.title, text = req.text, a = a, b = two and req.b or nil, follows = req.follows == true, days = days }
+    S.dirty = true
+    return true, "queued"
+end
+-- told to the asker, from the tick only
+function HQ.choiceTold(id, key, choice, day)
+    S.dirty = true
+    if API and API.emit then pcall(API.emit, "events.answered", { id = id, key = key, choice = choice, day = day }) end
+end
+-- one request raised the deck's way (its words written, the director's raise, L.pending). The asker's words are
+-- already in the player's language, so they go into every column, as a raised event's do.
+function HQ.choiceRaise(w, L, day, q)
+    local two = type(q.b) == "string" and q.b ~= ""
+    local tag = two and HQ.CHOICE_TAG or NOTE
+    local title, text = tostring(q.title), tostring(q.text)
+    local words = nil
+    if two then words = eventWords({ tag = tag, title = title, text = text, la = tostring(q.a), lb = q.b })
+    else words = { { NOTE, title }, { NOTE .. "_descr", text }, { NOTE .. "_ok", (type(q.a) == "string" and q.a ~= "") and q.a or wordsAll("So be it") } } end
+    pcall(writeWords, words)
+    if S.answers then S.answers[tag] = nil end
+    S.dirty = true
+    if raise(w, tag) then
+        L.pending = { kind = "choice", tag = tag, day = day, title = title, words = words, asker = q.id, key = q.key,
+            days = math.max(1, math.floor(tonumber(q.days) or (two and CONFIG.ANSWER_WITHIN_DAYS or NOTE_DAYS))), one = (not two) or nil }
+        S.raised = (S.raised or 0) + 1
+        return true
+    end
+    logEvent(L, day, "the director would not raise the card " .. tostring(q.id) .. " asked for (" .. title .. ")")
+    HQ.choiceTold(q.id, q.key, "unshown", day)
+    return false
+end
+-- The first request that waits of the kind wanted (one that follows a click, or one that waits for a turn), taken out
+-- of the list. An entry that is no request (a damaged record) is thrown out on the way and never shown.
+function HQ.choiceTake(L, follows)
+    local i = 1
+    while type(L.asked) == "table" and i <= #L.asked do
+        local q = L.asked[i]
+        if not (type(q) == "table" and q.id ~= nil and q.key ~= nil and type(q.title) == "string" and type(q.text) == "string") then HQ.choiceDrop(L, i)
+        elseif (q.follows == true) == follows then HQ.choiceDrop(L, i); return q
+        else i = i + 1 end
+    end
+    return nil
+end
+-- From the tick, while no message waits: the first request that follows the player's own click. True when raised.
+function HQ.choiceFollow(w, L, day)
+    local q = HQ.choiceTake(L, true)
+    if not q then return false end
+    return HQ.choiceRaise(w, L, day, q)
+end
+-- From the tick, when the deck's own turn has come: the first request that waits for it takes the turn. The deck's
+-- next day is set as the deck sets it, and the deck draws nothing. True when the turn was taken (raised or not: a
+-- card the director would not raise has had the turn, as an event of the deck has).
+function HQ.choiceTurn(w, L, day, level)
+    local q = HQ.choiceTake(L, false)
+    if not q then return false end
+    L.next = nextDay(level .. day, day)
+    S.dirty = true
+    HQ.choiceRaise(w, L, day, q)
+    return true
+end
+-- From the tick, before anything else is settled: a card its asker took back while it was shown is put away (nothing
+-- is told: the asker knows).
+function HQ.choiceBack(w, L, day)
+    local p = L.pending
+    if not (type(p) == "table" and p.kind == "choice" and p.back) then return end
+    L.pending = nil
+    HQ.rec(L).calm = day
+    retire(w, p.tag)
+    if S.answers then S.answers[p.tag] = nil end
+    S.dirty = true
+end
+-- The three above as the tick calls them: guarded, as the hunger quests are, because a failure here must never stop
+-- the village events' own tick. Whatever was asked for is then dropped (never tried again every tick; an asker that
+-- still wants its card asks again) and the failure is kept in words for the status.
+function HQ.choiceTry(what, w, L, day, level)
+    local ok, r = pcall(HQ[what], w, L, day, level)
+    if ok then return r end
+    S.choiceError = "day " .. tostring(day) .. ": " .. tostring(r)
+    L.asked = nil
+    S.dirty = true
+    return false
+end
+-- for the status: plain words
+function HQ.choiceWords(L)
+    local bits = {}
+    local p = L.pending
+    if type(p) == "table" and p.kind == "choice" then
+        bits[#bits + 1] = tostring(p.asker) .. " (" .. tostring(p.key) .. "): " .. (p.back and "taken back, put away at the next look" or ((p.seen and "shown since day " or "raised, not on the screen yet, on day ") .. tostring(p.day)))
+    end
+    for _, q in ipairs(type(L.asked) == "table" and L.asked or {}) do
+        if type(q) == "table" then
+            bits[#bits + 1] = tostring(q.id) .. " (" .. tostring(q.key) .. "): " .. (q.follows and "follows your answer, shown as soon as nothing waits" or "waits for the events' next turn and takes it")
+        end
+    end
+    if S.choiceError then bits[#bits + 1] = "last failure: " .. tostring(S.choiceError) end
+    return #bits > 0 and table.concat(bits, "; ") or "none"
+end
+
 -- ---------------------------------------------------------------- every few seconds
 local function windowOf(p)
     if p.kind == "note" then return NOTE_DAYS elseif p.kind == "rescue" then return RESCUE_ANSWER_DAYS
-    elseif p.kind == "lean" then return LEAN_ANSWER_DAYS elseif p.kind == "party" then return PARTY_ANSWER_DAYS end
+    elseif p.kind == "lean" then return LEAN_ANSWER_DAYS elseif p.kind == "party" then return PARTY_ANSWER_DAYS
+    elseif p.kind == "choice" then return math.max(1, tonumber(p.days) or (p.one and NOTE_DAYS or CONFIG.ANSWER_WITHIN_DAYS)) end
     return CONFIG.ANSWER_WITHIN_DAYS
 end
 local function tick()
@@ -3772,6 +3981,7 @@ local function tick()
     if not okd then S.hungerError = tostring(ed) end
     local okg, eg = pcall(guestsDaily, w, L, day)
     if not okg then S.guestError = tostring(eg) end
+    HQ.choiceTry("choiceBack", w, L, day)     -- a card another plugin asked for and took back while it was shown: put away
 
     local p = L.pending
     if p then
@@ -3779,9 +3989,13 @@ local function tick()
         pcall(sweepMessages)
         local shown, accepted = questState(w, p.tag)
         local heard = S.answers and S.answers[p.tag] or nil
+        if shown and p.kind == "choice" and not p.seen then S.dirty = true end     -- (written down at once: its asker is told "shown" from this, also after a load)
         if shown then p.seen = true end
         if not p.seen then
-            if day - (p.day or day) >= 2 then L.pending = nil; HQ.rec(L).calm = day; S.dirty = true; logEvent(L, day, "an event could not be shown (" .. tostring(p.tag) .. ")") end
+            if day - (p.day or day) >= 2 then
+                L.pending = nil; HQ.rec(L).calm = day; S.dirty = true; logEvent(L, day, "an event could not be shown (" .. tostring(p.tag) .. ")")
+                if p.kind == "choice" then HQ.choiceTold(p.asker, p.key, "unshown", day) end     -- its asker is told (it may ask again)
+            end
         elseif not (accepted or heard) and day - (p.day or day) > windowOf(p) then
             -- never answered: silence settles it (its text said what silence would bring)
             L.pending = nil; S.dirty = true
@@ -3794,6 +4008,8 @@ local function tick()
                 rescueLapsed(L, day, p)
             elseif p.kind == "lean" or p.kind == "party" then
                 logEvent(L, day, tostring(p.title) .. ": no answer was given; " .. tostring(p.silentWords) .. ".")
+            elseif p.kind == "choice" then
+                HQ.choiceTold(p.asker, p.key, "silent", day)      -- another plugin's card: what silence brings is its asker's to settle
             elseif type(p.silent) == "table" and next(p.silent) ~= nil then
                 local o, text, how = p.silent, p.silentText, ""
                 if o.chance then
@@ -3829,6 +4045,10 @@ local function tick()
                 local okq, eq = pcall(HQ.answer, w, L, p, first, day)
                 if not okq then S.hungerError = tostring(eq); logEvent(L, day, tostring(p.title) .. ": your answer could not be carried out (" .. tostring(eq) .. ").") end
                 S.settled = (S.settled or 0) + 1
+            elseif p.kind == "choice" then
+                -- another plugin's card: nothing is applied here, its asker is told which button it was (news: the one)
+                HQ.choiceTold(p.asker, p.key, (p.one or first) and "a" or "b", day)
+                S.settled = (S.settled or 0) + 1
             else
                 local o = first and p.a or p.b
                 local label = first and p.la or p.lb
@@ -3857,6 +4077,8 @@ local function tick()
                 S.settled = (S.settled or 0) + 1
             end
         end
+    elseif HQ.choiceTry("choiceFollow", w, L, day) then
+        -- a card another plugin asked for, the next page of the matter the player has just answered: shown at once
     elseif rescueDue(L, day) then
         -- a dead end: the rescue comes before anything else, whatever the spacing, season or size
         local ok, er = pcall(rescueRaise, w, L, day)
@@ -3880,7 +4102,8 @@ local function tick()
         -- a hunger quest ("Lean times" or "The hunting party") was raised: checked once a game day, before the deck
     else
         if not L.next then L.next = nextDay(level .. "first", day); S.dirty = true end
-        if day >= L.next and w.people >= CONFIG.MIN_PEOPLE then
+        -- (a card another plugin asked for takes the deck's turn when one waits: HQ.choiceTurn; the deck then draws nothing)
+        if day >= L.next and w.people >= CONFIG.MIN_PEOPLE and not HQ.choiceTry("choiceTurn", w, L, day, level) then
             local s = clamp(w.people / 40, 0.5, 4) * CONFIG.SCALE
             local hasRetinue = Bridge.retinueUnits ~= nil and #(Bridge.retinueUnits() or {}) > 0
             local hasLords = #lordsOf(w) > 0
@@ -3974,6 +4197,7 @@ local function cmd_status()
                 ", settled by silence in " .. left .. " days" .. (L.pending.silentWords and (": " .. L.pending.silentWords) or "")
         end
         if L.next then out.nextInDays = math.max(0, L.next - w.day) end
+        out.cardsAskedForByOthers = HQ.choiceWords(L)
         out.weatherNews = type(L.wx) == "table" and tostring(L.wx.title) or "nothing"
         out.weatherNewsWaiting = type(L.wxq) == "table" and #L.wxq or 0
         if type(L.calamity) == "table" and w.day - (tonumber(L.calamity.day) or 0) <= CALAMITY_DAYS then
@@ -4477,6 +4701,7 @@ function Walk.step(w, T, step, args)
     if step == "walk" then
         if not F or #F.spots == 0 then return { ok = false, error = "no wood found: " .. tostring(why) } end
         local s = F.spots[1]
+        if Walk.nowhere(s.x, s.y, s.z) then return { ok = false, error = "the wood's first spot reads as (0, 0, 0), where the game ends a walk at once: nothing was called" } end
         local plan = "setTask(GoToLocation " .. s.x .. ", " .. s.y .. ", " .. s.z .. ") on " .. who.name .. " (task " .. who.task .. ", " .. who.d .. " m from the wood)"
         if args.go ~= true then return { ok = true, wouldDo = plan, done = "nothing: pass go = true (a NEW call; right after a save)" } end
         Bridge.log("events: rescue_step walk about to " .. plan)
@@ -4487,6 +4712,7 @@ function Walk.step(w, T, step, args)
         Walk.watch("walk", who, s)
         return { ok = ok, error = ok and "none" or tostring(err), did = plan, taskRightAfter = now, next = "rescue_step { step = \"watch\" } in 10 s (task 17 and metres to target falling = walking)" }
     elseif step == "linger" then
+        if Walk.nowhere(who.x, who.y, who.z) then return { ok = false, error = "where " .. who.name .. " stands could not be read: nothing was called" } end
         local plan = "setTask(Delaying where " .. who.name .. " stands) (task " .. who.task .. ")"
         if args.go ~= true then return { ok = true, wouldDo = plan, done = "nothing: pass go = true (a NEW call; right after a save)" } end
         Bridge.log("events: rescue_step linger about to " .. plan)
@@ -4549,6 +4775,7 @@ return {
         -- the answers others ask for, under the platform's names and the old Bridge.* names; the shared walk helper
         api.provide("news.tell", realTell, "eventsTell")
         api.provide("events.scrollStale", realScrollStale, "eventScrollStale")
+        api.provide("events.choice", HQ.choice)       -- a choice of another plugin's on the events' card (Bridge.eventsChoice)
         if Bridge.Domesday then Bridge.Domesday.share("walk", "events", Walk) end
         -- "Spoils of war": the watchers tell of a battle of the player's that is over (this plugin's only handler of
         -- that event; it remembers plain numbers and calls nothing in the game)

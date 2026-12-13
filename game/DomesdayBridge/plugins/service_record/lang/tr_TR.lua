@@ -1,7 +1,7 @@
 -- Turkish (tr_TR): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Hizmet kaydı",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Her vasal, hizmet ettiği günlerin, savaşların, düşen silah arkadaşlarının ve düşmanların kaydını tutar. Hizmet huyunu değiştirebilir: 5 savaştan sonra kıdemli, ağır bir yenilgiden sonra yara izli, iki kez kaçtıktan sonra korkak.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Her vasal, hizmet ettiği günlerin, savaşların ve düşen silah arkadaşlarının kaydını tutar; uzun hizmet huyunu değiştirebilir: kıdemli, yaralı ya da korkak.",
     ["broke a second time"] = "ikinci kez cesareti kırıldı",
     ["broke a third time"] = "üçüncü kez cesareti kırıldı",
     ["broke a {n}th time"] = "{n}. kez cesareti kırıldı",

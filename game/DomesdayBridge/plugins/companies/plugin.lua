@@ -14,6 +14,23 @@
 --     companyID; the squad's ownerPawn says which lord hired it. "If one unit is disbanded, the whole company is."
 --   * Travelling merchants are 1-man squads of type 6 that the game sends between tradepoints; they cannot be
 --     steered from here. Nothing in the game hires single persons.
+--   MADE EXACT 2026-12-13, read from the game's decompiled program (research\redundancy_audit_2026-12-13\
+--   C_lords_and_war.md section 2), untested in play:
+--   * The offer's roll: the list is emptied, then up to three rows are drawn at random from the company table,
+--     leaving out rows with the trait wip or questOnly and (as far as the reading could follow) companies hired at
+--     the moment. Each offer gets a RANDOM REGION OF THE WHOLE MAP as its arrivalRegion (any lord's land or
+--     nobody's: it is not chosen for the player) and arrivesIn = 10 plus a random 0 to 30 days: a number rolled on
+--     the offer, not the row's value. The monthly step makes the roll on day 1 of the month; one large set-up
+--     routine makes it too (a new game or a load: a guess).
+--   * "cost (silver a month, paid up front)" is right but not the whole of it: the hire takes the cost at once, and
+--     the same sum falls due every 30 days through the company's pay quest. One price function serves every lord
+--     and gives the company's cost unchanged; the game keeps no memory of a company (the regard, the old friend's
+--     price and the rebate here are this plugin's own).
+--   * The other lords hire from the same three offers by the same routine; an offer one of them takes is gone for
+--     the player. A company left unpaid: the game's own path breaks its squads (log mercenary_company_unpaid).
+--   * engine:refillMercenaries() is an EMPTY routine in this game build (it can never do anything): the manual
+--     step "refill" that called it was removed on 2026-12-13. engine:rerollMercenaries() is the roll above; each
+--     call costs the player one "New Mercenary Companies available" notice (step reroll, by hand only).
 --
 -- What this adds:
 --   * Each company in the offer is a band that has made camp in its arrival region until the offer turns over
@@ -29,6 +46,12 @@
 --     regional wealth at prices shaped by their regard and by what your stores lack. Buying your goods needs a
 --     lever that is not proven yet (see companies_step take_goods) and is off until then.
 --   * Camp life: brawls, fever, deserters asking to settle, weddings, thefts, dice.
+--   * A service for other plugins (2026-12-13, for the Tales): "companies.goodwill"(company, delta [, why]) adds to a
+--     band's goodwill, the number h.goodwill of its memory that camp life's answers already move (`regard` in the
+--     answers above) and that regardOf counts in. So it leans on everything their regard does, with no new game
+--     call: what they ask for their goods and their followers (priceFactor), the part of a hire handed back
+--     (rebateShare), whether an old acquaintance walks up unasked (regard 4 and more), their mood in camp, and the
+--     words "They are old friends". Records only: no message. It is in start() at the end, where it is told in full.
 --
 -- How it is built: everything that changes the game goes through calls and writes already proven by the
 -- village events module (quest rows copied from the game's own two-answer row, raised by the director; silver,
@@ -1812,6 +1835,18 @@ local function observe(w, L)
     local now = {}
     for _, c in ipairs(offer) do now[c.name] = c end
     local first = type(L.lastOffer) ~= "table"                -- the first look at this map: what is already hired is not a new hire
+    -- An offer that is gone BEFORE the month turned (2026-12-13; records only, no message). The game takes an offer
+    -- off its list when somebody hires it, and by what was read in the game's code that day (untested) the other
+    -- lords hire from this same list. So: which names were on the list at the last look and are not now. A new entry
+    -- of that name in the game's list of hired companies is that hire (marked offerTaken on its service below); who
+    -- hired it shows as soon as its squads stand (the scan further down: the entry itself is read for its name and
+    -- cost only), and the log line then says that it came off your offer list. gone: name -> true, later "taken".
+    local gone = nil
+    if not first and not monthTurn then
+        for _, name in ipairs(L.lastOffer) do
+            if type(name) == "string" and not now[name] then gone = gone or {}; gone[name] = true end
+        end
+    end
 
     -- camps from before the visit schedule (they stayed until the turn of the month): kept, but for at most
     -- STAY_DAYS_MAX more days
@@ -1838,6 +1873,7 @@ local function observe(w, L)
                 -- (termsShown / backShown: the hire's terms as the camp's price line last told them, kept for the hire)
                 L.service[id] = { name = name, day = day, cost = cp.cost, owner = "?", silverBefore = L.lastSilver, menStart = 0, alive = 0, kills = 0, months = 0,
                     termsShown = cp.termsShown, backShown = cp.backShown }
+                if gone and gone[name] then L.service[id].offerTaken = day; gone[name] = "taken" end
                 if L.ended then L.ended[id] = nil end
                 S.needScan = true
             else
@@ -1913,7 +1949,15 @@ local function observe(w, L)
     for id, c in pairs(hired) do
         if not L.service[id] and not (L.ended and L.ended[id] == c.name) then
             L.service[id] = { name = c.name, day = day, cost = c.cost, owner = "?", early = first, menStart = 0, alive = 0, kills = 0, months = 0 }
+            if gone and gone[c.name] then L.service[id].offerTaken = day; gone[c.name] = "taken" end
             S.needScan = true
+        end
+    end
+    -- (an offer gone before the month turned with no new hire of that name in the game's list: said once in the
+    -- records, so that a look at them shows whether that ever happens. It is in L.lastOffer no longer after this look.)
+    if gone then
+        for name, v in pairs(gone) do
+            if v == true then logLine(L, day, bandTitle(name) .. " are off the offer list before the month turned; no new hire of them shows in the game's list") end
         end
     end
     -- a service no longer in the game's list: it has ended
@@ -2000,7 +2044,11 @@ local function observe(w, L)
                         h.lords[f.owner] = h.lords[f.owner] or { times = 0 }
                         h.lords[f.owner].times = (h.lords[f.owner].times or 0) + 1
                         h.lords[f.owner].last = day
-                        logLine(L, day, f.owner .. " hired " .. bandTitle(sv.name))
+                        -- (offerTaken: this hire took the band off the offer list in the middle of a month; the
+                        -- records say who it was. Records only: no note, nothing queued.)
+                        if sv.offerTaken then h.lords[f.owner].offTheOffer = (h.lords[f.owner].offTheOffer or 0) + 1 end
+                        logLine(L, day, f.owner .. " hired " .. bandTitle(sv.name) ..
+                            (sv.offerTaken and (" (they came off your offer list on day " .. tostring(sv.offerTaken) .. ", before the month turned)") or ""))
                     end
                     S.dirty = true
                 end
@@ -3113,7 +3161,10 @@ local function cmdStatus()
             local r = regardOf(h, w.day)
             local lords = {}
             for lord, e in pairs(h.lords or {}) do lords[#lords + 1] = lord .. " x" .. tostring(type(e) == "table" and e.times or 0) end
-            out.bands[#out.bands + 1] = { company = name, regard = r, mood = regardWords(r), visits = h.visits, hired = h.hired, months = h.months,
+            -- goodwill: the part of their regard that answers and tales gave (before the years fade it);
+            -- goodwillAsked: how much of it other plugins added through the service "companies.goodwill"
+            out.bands[#out.bands + 1] = { company = name, regard = r, mood = regardWords(r), goodwill = tonumber(h.goodwill) or 0,
+                goodwillAsked = h.goodwillAsked, goodwillAskedOnDay = h.goodwillAskedDay, visits = h.visits, hired = h.hired, months = h.months,
                 fights = h.fights, won = h.won, lost = h.lost, menLost = h.menLost, unpaid = h.unpaid, dismissedEarly = h.dismissedEarly,
                 barred = h.barred, welcomed = h.welcomed, traded = h.traded, followers = h.followers, servedLords = lords,
                 stole = h.stole, stolen = h.stolen }
@@ -3206,6 +3257,25 @@ end
 -- ---------------------------------------------------------------- the untested native levers, one per request
 -- Each step makes exactly ONE game call or write that has never been run in this game, after logging it to
 -- UE4SS.log. Run them with the player, right after a save, safest first. args: { step = "...", ... }.
+--
+-- TWO RULES FOR WHOEVER ADDS A STEP OR A LEVER HERE (2026-12-13; nothing in this file breaks them today):
+--   * UNIT NAMES. No step here writes a company's list of units: row_cost and offer_cost write `cost` alone, and
+--     every `units` this file holds is a plain Lua copy for the records. NEVER write a unit name into a company's
+--     `units` (a row of DT_MercenaryCompanies, an entry of availableMercs or of hiredMercs) without first finding
+--     its row in the unit table (engine.DT_Units: go through the row names, write only when the name is met). For
+--     a unit name with no row the game's squad maker gives back an invalid squad and the hire goes on to use it
+--     (knowledge\game\inside-hiremercs.md; knowledge\crash-rules\old-table-paks-on-a-newer-game.md, case 4). The
+--     check stands ready in the fair_fight plugin: EQUAL.unitNameOk.
+--   * SQUADS. This file makes, orders and removes no squad: it reads them (scanCompanySquads, squadState). Should
+--     that change, the rules another mod's author measured on this game version hold (knowledge\techniques\
+--     acting-for-another-lords-pawn.md; kept as code in fair_fight: EQUAL.mayMake, gameSendHome): never company
+--     number 0 (the game numbers its own hires from 0: use 1000 and up); never an order for a squad with no men;
+--     never an empty squad that is not militia; remove a squad only when none of its torches is in the air (halt,
+--     wait 4 seconds of running game time); orders for another lord's squad go through that lord's own pawn; and
+--     removeSquad on a hired squad leaves the company's record and its pay contract behind (the Disband skill,
+--     SquadComponent:SetSkillActive(handle, 0, true, true), ends a company properly).
+--   * row_cost has NEVER been run. The fair_fight plugin's step "baron_price" is the same write, guarded (the row
+--     by its name, the cost the game is known to have there, read back, put back): prove it there first.
 local STEPS = {
     { "visits", "read only: the camp schedule: who is camped and until which day, when each band in the offer may camp by you (away, due, no room), and the odds of 0, 1 or 2 camps" },
     { "row_cost", "write one Int field on a DT_MercenaryCompanies row: { company = 'crazy_goose', cost = 80 } (the price of that company's future offers; read back at once)" },
@@ -3216,8 +3286,7 @@ local STEPS = {
     { "offer_cost_back", "put back the cost offer_cost changed" },
     { "take_goods", "region:consumeGood(item, amt, store, false, true, false): { item = 216, amt = 1 } (taking goods, needed for BUY_FROM_YOU)" },
     { "add_log", "pawn:addLog(FName('dd_co'), text, '', 0, location, region): a line in the game's own log instead of a full message" },
-    { "spawn_merchant", "engine:spawnFreeMerchant(your region): a travelling merchant set off toward your lands (a sutler with the camp)" },
-    { "refill", "engine:refillMercenaries() (what does it add, and does it log a notice?)" },
+    { "spawn_merchant", "engine:spawnFreeMerchant(your region): by the reading of the game's code (2026-12-13, untested in play) not 'a merchant set off toward your lands' but one more trade ROUTE merchant for that region; the game calls it itself every day and keeps two travelling merchants a trade point, and on a map with no trade points the call divides by zero. It makes a unit: save first" },
     { "reroll", "engine:rerollMercenaries() (a new offer now; it logs the game's notice)" },
     -- deliveries (deliveries.lua; research\company_deliveries.md has the ladder with what to look at). Without go = true each says what it would do.
     { "cart_dry", "no game call: the delivery rules on stand-ins, every scenario (buy, sell, swap, deaths, re-tasking, stuck, a struck camp, a load ...)" },
@@ -3490,11 +3559,12 @@ local function cmdStep(args)
         local before = #eng.freeMerchants
         local ok, e = pcall(function() eng:spawnFreeMerchant(w.region) end)
         return record(ok, ok and ("free merchants " .. before .. " -> " .. #eng.freeMerchants) or tostring(e))
-    elseif step == "refill" or step == "reroll" then
+    elseif step == "reroll" then
+        -- (the step "refill" stood here until 2026-12-13: engine:refillMercenaries() is an empty routine in this game build)
         local function names() local t = {}; for _, c in ipairs(readOffer() or {}) do t[#t + 1] = c.name end; return table.concat(t, ",") end
         local before = names()
-        Bridge.log("companies step " .. step .. ": engine:" .. (step == "refill" and "refillMercenaries" or "rerollMercenaries") .. "()")
-        local ok, e = pcall(function() if step == "refill" then eng:refillMercenaries() else eng:rerollMercenaries() end end)
+        Bridge.log("companies step reroll: engine:rerollMercenaries()")
+        local ok, e = pcall(function() eng:rerollMercenaries() end)
         return record(ok, ok and (before .. " -> " .. names()) or tostring(e))
     end
     return { ok = false, error = "unknown step; try { step = 'list' }" }
@@ -3558,6 +3628,49 @@ return {
         end, "tick")
         api.provide("companies.scrollStale", companiesScrollStale, "companiesScrollStale")
         api.provide("companies.camped", companiesCamped)
+        -- A band's goodwill, for other plugins (the Tales' { "band", n }): companies.goodwill(company, delta [, why]).
+        --   company: the band's name as the offer and the records carry it ("crazy_goose"; what companies.camped
+        --            gives as `key`). A name that is neither in the records nor one of the nine bands is refused, so
+        --            no record is made for a company that does not exist.
+        --   delta:   whole points, as the `regard` of a camp-life answer (the Tales' book: -8 to 8).
+        --   why:     a few words for the record (optional).
+        -- The number is h.goodwill of the band's memory (L.bands, per map, in companies.lua, which is copied with
+        -- every save and put back on a load). Bounded: this service never moves it past -50 or 50 (the range of the
+        -- regard it counts in), and never pulls back a number that already lies beyond. A dealing: lastDealt is
+        -- today, as after an answer to one of the band's messages.
+        -- Returns true and { company, goodwill, change, asked, regard }, or false and why. Never raises.
+        -- Records only: a line in the plugin's own log (companies_status: lately) and the band's line there
+        -- (goodwill, goodwillAsked). No message, no game write; the only reads are world()'s (the day).
+        -- (An inline function and no local: this file's main chunk is near Lua's limit of 200 locals.)
+        api.provide("companies.goodwill", function(key, delta, why)
+            local ok, done, what = pcall(function()
+                if type(key) ~= "string" or key == "" then return false, "no company named" end
+                local n = tonumber(delta)
+                if not n or n ~= n then return false, "no amount given" end
+                n = n >= 0 and math.floor(n + 0.5) or -math.floor(-n + 0.5)
+                if not CONFIG.ENABLED then return false, "the travelling companies are switched off" end
+                local w = world()
+                if not w then return false, "no settlement of yours in a running game" end
+                local L = levelData(Bridge.levelName())
+                if type(L.bands[key]) ~= "table" and not BANDS[key] then return false, "the companies know no company called " .. key end
+                local h = history(L, key)
+                local was = tonumber(h.goodwill) or 0
+                local now = was
+                if n > 0 then now = math.max(was, math.min(50, was + n)) elseif n < 0 then now = math.min(was, math.max(-50, was + n)) end
+                local moved = now - was
+                if n ~= 0 then h.lastDealt = w.day; S.dirty = true end
+                if moved ~= 0 then
+                    h.goodwill = now
+                    h.goodwillAsked = (tonumber(h.goodwillAsked) or 0) + moved
+                    h.goodwillAskedDay = w.day
+                    logLine(L, w.day, key .. ": goodwill " .. signed(moved) .. " through companies.goodwill (now " .. now .. ", regard " .. regardOf(h, w.day) .. ")" ..
+                        ((type(why) == "string" and why ~= "") and (": " .. why) or ""))
+                end
+                return true, { company = key, goodwill = now, change = moved, asked = n, regard = regardOf(h, w.day) }
+            end)
+            if not ok then return false, tostring(done) end
+            return done, what
+        end)
         -- the same command names as before: companies_status, companies_dry, companies_step
         api.command("status", cmdStatus)
         api.command("dry", cmdDry)

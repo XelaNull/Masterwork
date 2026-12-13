@@ -1,7 +1,7 @@
 -- Hungarian (hu_HU): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Háznépi képességek",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "A háznép képernyőjének zárolt képességsorai megnyílnak, ahogy csatlósaid tapasztalatot szereznek: négy szint, mindegyikben egy választott képesség (például Kardgyakorlat vagy Tartsátok a vonalat), kis erősítés minden csatlósnak.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "A háznép képernyőjének zárolt képességsorai megnyílnak, ahogy csatlósaid tapasztalatot szereznek: négy szint, mindegyikben egy általad választott képesség.",
     ["Drill"] = "Gyakorlat",
     ["Sword drill"] = "Kardgyakorlat",
     ["Shield drill"] = "Pajzsgyakorlat",

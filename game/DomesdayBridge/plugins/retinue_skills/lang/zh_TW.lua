@@ -1,7 +1,7 @@
 -- Traditional Chinese (zh_TW): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "隨從技能",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "隨著家僕累積經驗，隨從畫面上鎖著的技能欄會逐層開放：共四層，每層選一項技能（如「劍術操練」或「堅守陣線」），為每名家僕帶來小幅提升。",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "隨著家僕累積經驗，隨從畫面上鎖著的技能欄會逐層開放：共四層，每層由你選定一項技能。",
     ["Drill"] = "操練",
     ["Sword drill"] = "劍術操練",
     ["Shield drill"] = "盾術操練",

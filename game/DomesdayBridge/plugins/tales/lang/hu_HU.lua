@@ -1,5 +1,5 @@
 -- Hungarian (hu_HU): Domesday texts of tales. Keys are the English (research\i18n\source\tales.txt).
 return {
     ["Tales"] = "Történetek",
-    ["Stories that branch and remember: a friar with a doubtful relic, a mercenary's goat. Being built; nothing in it shows in the game yet."] = "Elágazó, emlékező történetek: egy kétes ereklyét hordozó barát, egy zsoldos kecskéje. Készülőben van; a játékban még semmi sem látszik belőle.",
+    ["Not in play yet: stories that branch and remember you, such as a friar with a doubtful relic or a mercenary's goat."] = "Még nincs a játékban: elágazó történetek, amelyek emlékeznek rád, például egy kétes ereklyét hordozó barát vagy egy zsoldos kecskéje.",
 }

@@ -1,7 +1,7 @@
 -- Polish (pl_PL): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Rejestr służby",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Każdy dworzanin ma rejestr przesłużonych dni, bitew, poległych towarzyszy i pokonanych wrogów. Służba może zmienić jego cechę: weteran po 5 bitwach, naznaczony bliznami po ciężkiej klęsce, tchórz po dwukrotnej ucieczce.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Każdy dworzanin ma rejestr przesłużonych dni, bitew i poległych towarzyszy, a długa służba może zmienić jego cechę: weteran, naznaczony albo tchórz.",
     ["broke a second time"] = "po raz drugi uciekł z pola",
     ["broke a third time"] = "po raz trzeci uciekł z pola",
     ["broke a {n}th time"] = "uciekł z pola już {n}. raz",

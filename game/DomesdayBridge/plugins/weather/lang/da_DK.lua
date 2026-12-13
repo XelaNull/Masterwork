@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "En sen frost har slået til i nat!",
     ["By every sign it will be a hard one."] = "Alle tegn tyder på, at det bliver hårdt.",
     ["The old folk say they have never seen the signs so plain."] = "De gamle siger, at de aldrig har set tegnene så tydelige.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Årstidens ulykker (store uvejr, hagl, storme, oversvømmelser, tørke, hård frost), hver med et varsel dage i forvejen; udendørs arbejde standser, og folk løber hjem. Lette på Hård; på Brutal og Ekstrem kan vejret dræbe.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Årstidens ulykker (store uvejr, hagl, storme, oversvømmelser, tørke, hård frost), hver med en advarsel dage i forvejen; milde på Hård, dødelige på Brutal og Ekstrem.",
 }

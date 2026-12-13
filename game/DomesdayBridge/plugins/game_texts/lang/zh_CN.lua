@@ -18,7 +18,7 @@ return {
     ["Core"] = "核心",
     ["Fortifications"] = "防御工事",
     ["Add-ons"] = "附加设施",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "补上游戏漏掉的文字：游戏只显示成代码名称、空行或 Todo 的日志行、名称和说明。",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "在游戏只显示代码名称的地方补上文字：日志行、名称和说明。",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "在教程消息的勾选框上，把游戏显示的代码名称换成游戏自己的文字。",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "为城堡规划器的三个标签页命名，游戏在那里只显示代码名称。",
 }

@@ -20,12 +20,13 @@ namespace Domesday
         static readonly CultureInfo CI = CultureInfo.InvariantCulture;
 
         // ---------------- journal ----------------
-        public void Begin(string desc, string kind) { if (cur != null) throw new InvalidOperationException("nested transaction"); cur = new Txn(); cur.Desc = desc; cur.Kind = kind; }
+        public void Begin(string desc, string kind) { if (cur != null) throw new InvalidOperationException("nested transaction"); cur = new Txn(); cur.Desc = desc; cur.Kind = kind; ReserveBegin(); }
         // Dirty means: the journal differs from what was last opened or written (or the charter is a fresh forging that has no file yet)
         public int CleanAt; public bool Unwritten;
         void Mark() { Dirty = Unwritten || Done.Count != CleanAt; }
         public void MarkClean() { CleanAt = Done.Count; Unwritten = false; Dirty = false; }
-        public bool Commit() { Txn t = cur; cur = null; if (t == null || t.Undo.Count == 0) return false; Done.Add(t); Undone.Clear(); if (Done.Count <= CleanAt) CleanAt = -1; Mark(); Rev++; Invalidate(); return true; }
+        // the hunting and fishing reserves follow the edit inside the same undo step (Reserve.cs)
+        public bool Commit() { if (cur != null && cur.Undo.Count > 0) ReserveSync(); Txn t = cur; cur = null; if (t == null || t.Undo.Count == 0) return false; Done.Add(t); Undone.Clear(); if (Done.Count <= CleanAt) CleanAt = -1; Mark(); Rev++; Invalidate(); return true; }
         public void Abort() { Txn t = cur; cur = null; if (t != null) for (int i = t.Undo.Count - 1; i >= 0; i--) t.Undo[i](); Invalidate(); }
         public void Describe(string d) { if (cur != null) cur.Desc = d; }
         void Rec(Action undo, Action redo) { if (cur == null) throw new InvalidOperationException("mutation outside transaction"); cur.Undo.Add(undo); cur.Redo.Add(redo); }

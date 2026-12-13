@@ -1,7 +1,7 @@
 -- Korean (ko_KR): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "복무 기록",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "수행원마다 복무 일수, 전투, 쓰러진 전우와 적을 기록한다. 복무로 버릇이 바뀔 수 있다. 전투 5회면 노병, 큰 패배 뒤에는 흉터, 두 번 도주하면 겁쟁이.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "수행원마다 복무 일수, 전투, 쓰러진 전우를 기록하며, 오랜 복무로 버릇이 바뀔 수 있다. 노병, 흉터 또는 겁쟁이.",
     ["broke a second time"] = "두 번째 도주",
     ["broke a third time"] = "세 번째 도주",
     ["broke a {n}th time"] = "{n}번째 도주",

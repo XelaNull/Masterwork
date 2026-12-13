@@ -1,5 +1,5 @@
 -- French (fr_FR): Domesday texts of buildings_wip. Keys are the English (research\i18n\source\buildings_wip.txt).
 return {
     ["Unfinished buildings"] = "Bâtiments inachevés",
-    ["Watches the three buildings the game hides as unfinished (firewood cart, food cart, dyer's workshop) and adds one to the build menu once it is complete. None is yet, so nothing changes."] = "Surveille les trois bâtiments que le jeu cache parce qu'inachevés (chariot de bûches, chariot de nourriture, atelier du teinturier) et ajoute chacun au menu de construction une fois achevé. Aucun ne l'est encore, donc rien ne change.",
+    ["Nothing to see yet: watches three buildings the game hides as unfinished and would add one to the build menu once it is complete."] = "Rien à voir pour l'instant : surveille trois bâtiments que le jeu cache parce qu'inachevés et en ajouterait un au menu de construction une fois complet.",
 }

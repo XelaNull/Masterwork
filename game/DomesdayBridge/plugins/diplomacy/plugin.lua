@@ -7,6 +7,29 @@
 -- friendship, tags needed, what the previous letter must contain). A picked amount is joined on with "+":
 -- "need_silver+50". The other lords never read their inbox: only a letter that forces a yes or no gets an
 -- answer, friendship stays at 0, and after the greeting there is almost nothing left to say.
+-- CORRECTED 2026-12-13 (read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+-- C_lords_and_war.md section 4; untested in play). The three statements above are half right:
+--   * "never read their inbox": true as far as no native code marks a letter read or walks a lord's InBox. But the
+--     game's lords DO write and answer, through the game's own chains: a letter timer of their own builds a letter
+--     from the paragraphs open to them and sends it when one scores above 0. They answer greetings without force
+--     (welcome_too, pleasure_too, displeasure_too) and whatever an open "respond_" quest of theirs names; they
+--     write first: a greeting by strength, a villain's demand for silver (at the highest AI aggressiveness, at most
+--     every 60 days), an offer or request of silver for peace when at war; not before day 6 and not within 10 days
+--     of their last letter. A paragraph the game does not know scores 0 and is never sent: they cannot answer a
+--     dd_ row. So this plugin's answers and its subjects (season, gifts, loans, kin) are its own and not a second
+--     copy; a demand for silver or a peace offer of our own would be.
+--   * "friendship stays at 0": it is NOT fixed at 0. When a letter is sent the game adds up the `relations` of its
+--     paragraphs and adds the sum to the pair's friendship (within -99.9 and +99.9) ONLY WHEN THE SUM IS ABOVE 0:
+--     it rises with letters whose sum is positive (four rows of the game's: +20, +10, +10, +10) and it never falls;
+--     the fourteen negative rows change nothing. Nothing in the lords' own decisions reads friendship.
+--   * The game has a one-year peace of its own (peace_offer, with its forced answer and peace_offer_break): it can
+--     only be written together with the first greeting. Its accept row sets the relation tag peace_treaty, the tag
+--     this plugin's oath sets too. NO CODE READS THAT TAG: in the paragraph table it only forbids two paragraphs
+--     (war_hate and the switched-off claim_press). A lord under the game's treaty or under our oath may still lay
+--     a claim and hire against the player. The oath here binds what this plugin itself does (the lords' answers,
+--     the good name, what is offered to write); it must not be described as stopping a claim.
+--   * The game moves silver by letter itself (an amount paragraph; accept_gift) and takes a paragraph's cost from
+--     the sender's influence; our gifts and loans use changeSilver, which is proven here.
 --
 -- What this adds:
 --   * things to write, in the game's own letter screen: a compliment, an insult, an apology, asking for
@@ -907,6 +930,9 @@ local function ripple(c, delta)
         end
     end
 end
+-- (2026-12-13, read from the game's code, untested in play: the tag peace_treaty is the game's own, set by its own
+-- peace offer too, and no code reads it. It keeps the game from offering two paragraphs; it does not keep a lord from
+-- a claim, a challenge or a hire. What the oath is worth is what this file does with pactUntil.)
 local function sealPact(c, forever)
     c.st.pactUntil = c.day + (forever and 36500 or CONFIG.PACT_DAYS)
     changeTags(c, { "peace_treaty", "dd_pact" }, {})
@@ -1560,7 +1586,9 @@ end
 -- ---------------------------------------------------------------- the letter screen's "Current relations"
 -- What the game has (read live 2026-11-30): letterCreator_C has relations_VB holding the label "Current
 -- relations", a "not acquainted" text, and a row (HorizontalBox_2: an icon and relations_txt) whose text the game
--- fills with the friendship but which it leaves collapsed: in the unmodded game every friendship stays 0. That row
+-- fills with the friendship but which it leaves collapsed: in the unmodded game every friendship stays 0 (corrected
+-- 2026-12-13 from the game's code, untested in play: it can rise, with a letter whose paragraphs' relations sum
+-- is above 0, and it never falls). That row
 -- is shown here, with a word for the number, and a tooltip with what stands between the player and the lord.
 local LETTER_UI = "/Game/UI/Diplomacy/letterCreator.letterCreator_C"
 local function relationWord(f)
@@ -1848,6 +1876,7 @@ local function cmd_status()
         lordsWriteFirst = CONFIG.LORDS_WRITE, rowError = S.rowError or S.nameClash and ("row names used twice: " .. S.nameClash) or "none", answerError = S.answerError or "none",
         relationsOnLetterScreen = CONFIG.SHOW_RELATIONS and (S.uiHooked and "shown" or (S.uiHookError and ("hook failed: " .. S.uiHookError)) or "waiting for the letter screen to be opened once") or "off",
         unansweredLapseDays = CONFIG.ANSWER_WITHIN_DAYS,
+        theGameItself = "read from the game's code on 2026-12-13, untested in play: the game's lords write and answer through the game's own letter chains (greetings, a demand for silver, silver for peace) and cannot answer this mod's paragraphs; friendship is not fixed at 0: a letter whose relations sum is above 0 raises it, and nothing lowers it; no code reads the tag peace_treaty, so an oath of peace stops no claim and no hire: it binds what this mod's own answers do",
         lettersNoticed = S.noticed or 0, lettersSent = S.sent or 0, courierDays = CONFIG.COURIER_DAYS_MIN .. " to " .. CONFIG.COURIER_DAYS_MAX,
         yourGoodName = 50, lords = {}, lately = {} }
     pcall(function()
@@ -2061,7 +2090,7 @@ return {
     version = "2.0.0",
     api = "1",
     feature = "diplomacy",             -- its settings, records and game-update check keep the feature's old name
-    about = "Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs.",
+    about = "Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie.",
     author = "Domesday",
 
     start = function(api)

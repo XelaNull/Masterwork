@@ -1,7 +1,7 @@
 -- Japanese (ja_JA): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "領主と手紙",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "他の領主たちが手紙を読み、数日のうちに返事を書き、自ら手紙も寄こす。贈り物、貸し付け、侮辱、和平の誓い、婚姻の縁組を送ることができる。どの領主も重んじる良き評判を保つべし。",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "他の領主たちが手紙を読み、数日のうちに返事を書き、自ら手紙も寄こす。贈り物、貸し付け、侮辱、和平の誓い、婚姻の縁組を送ることができる。",
     ["A courtesy. Improves relations a little."] = "礼儀としての挨拶。関係が少し改善する。",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "礼ある挨拶には礼をもって応えよう。よき友となれることを願う。",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "その程度の財布で開く宴など、楽の音つきの断食であろう。銀貨はしまっておかれよ。",

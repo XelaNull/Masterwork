@@ -18,7 +18,7 @@ return {
     ["Core"] = "Ana Yapı",
     ["Fortifications"] = "Tahkimat",
     ["Add-ons"] = "Eklentiler",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Oyunun eksik bıraktığı metinleri sağlar: oyunun çıplak bir kod adı, boş bir satır ya da “Todo” olarak gösterdiği kayıt satırları, adlar ve açıklamalar.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Oyunun çıplak bir kod adı gösterdiği yerlere metin sağlar: kayıt satırları, adlar ve açıklamalar.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Oyunun bir kod adı gösterdiği öğretici mesajının onay kutusuna oyunun kendi sözcüklerini koy.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Oyunun kod adları gösterdiği kale planlayıcısının üç sekmesine ad ver.",
 }

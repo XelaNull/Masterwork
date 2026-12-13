@@ -1,7 +1,7 @@
 -- Spanish (es_ES): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Habilidades de la hueste",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Las filas de habilidades bloqueadas de la pantalla de la hueste se abren a medida que sus miembros ganan experiencia: cuatro niveles, una habilidad elegida en cada uno (como Instrucción de espada o Mantener la línea), una pequeña mejora para cada miembro de la hueste.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Las filas de habilidades bloqueadas de la pantalla de la hueste se abren a medida que sus miembros ganan experiencia: cuatro niveles, y en cada uno una habilidad a tu elección.",
     ["Drill"] = "Instrucción",
     ["Sword drill"] = "Instrucción de espada",
     ["Shield drill"] = "Instrucción de escudo",

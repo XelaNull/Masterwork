@@ -1,7 +1,7 @@
 -- Brazilian Portuguese (pt_BR): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Habilidades do séquito",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "As fileiras de habilidades bloqueadas da tela do séquito se abrem conforme os vassalos ganham experiência: quatro níveis, uma habilidade escolhida em cada (como Treino de espada ou Manter a linha), um pequeno bônus para cada vassalo.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "As fileiras de habilidades bloqueadas da tela do séquito se abrem conforme os vassalos ganham experiência: quatro níveis, com uma habilidade à sua escolha em cada um.",
     ["Drill"] = "Treino",
     ["Sword drill"] = "Treino de espada",
     ["Shield drill"] = "Treino de escudo",

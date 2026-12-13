@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Eigen akkers",
     ["None chosen"] = "Geen gekozen",
     ["Place a small work area on a field to choose it"] = "Plaats een klein werkgebied op een akker om die te kiezen",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Kies welke akkers elke boerderij bewerkt. Plaats het klein gemaakte werkgebied van de boerderij op een akker om die toe te voegen; doe hetzelfde nog eens om hem te schrappen. De boerderij houdt zich dan aan haar eigen akkers en bewerkt ze om beurten als ze ver uit elkaar liggen.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Kies welke akkers elke boerderij bewerkt: plaats haar klein gemaakte werkgebied op een akker om die toe te voegen, en nog eens om die weg te halen.",
 }

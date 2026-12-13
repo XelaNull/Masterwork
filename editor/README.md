@@ -4,7 +4,7 @@ A scenario atelier for Manor Lords: open any save, survey it, reshape it, and wr
 
 ## Start
 
-Double-click **Start Domesday.cmd**. A small console window opens and your browser goes to http://localhost:8765.
+Double-click **Start Save Editor.cmd**. A small console window opens and your browser goes to http://localhost:8765.
 Close the console window to stop. Nothing is installed; the program is built from the sources in `src` with the
 C# compiler that ships with Windows (`build.cmd`).
 
@@ -38,6 +38,11 @@ Options: `Domesday.exe --port 9000 --saves "D:\other\SaveGames" --no-browser`
 - Which soil layer is which crop is inferred, not confirmed. Check one against the in-game overlay and rename them.
 - The Foundry reshapes saves the game has written. A map needs one save before it can be used as a mould.
 - Changing the start region (moving your camp to another region) is not supported yet.
+- The game keeps one hunting and one fishing reserve for each settled region, and writes it only once, on the day the
+  region is settled (90% of a herd, 70% of a pond). When you make a herd or pond rich or normal, resize, add, copy,
+  move or delete it, Domesday moves that number along as long as it is still the game's default. A number that differs
+  is left alone, because Domesday cannot tell one you chose in the game from one an older edit left behind. The
+  region's and the resource's panel show it, with a button that sets it to the game's default.
 
 ## Command line
 

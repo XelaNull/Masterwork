@@ -1,7 +1,7 @@
 -- Italian (it_IT): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Abilità del Comitatus",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Le righe di abilità bloccate nella schermata del Comitatus si aprono man mano che i vostri gregari acquistano esperienza: quattro livelli, un'abilità scelta in ciascuno (come Esercizio di spada o Tenere la linea), un piccolo vantaggio per ogni gregario.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Le righe di abilità bloccate nella schermata del Comitatus si aprono man mano che i vostri gregari acquistano esperienza: quattro livelli, in ciascuno un'abilità a vostra scelta.",
     ["Drill"] = "Esercizio",
     ["Sword drill"] = "Esercizio di spada",
     ["Shield drill"] = "Esercizio di scudo",

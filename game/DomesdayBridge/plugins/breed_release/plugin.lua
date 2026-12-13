@@ -11,7 +11,26 @@
 --     region the first time the camp runs in a game month (region.regionalWealth = n: the write companies and events
 --     use, proven). A region that cannot pay: that camp's pens stand empty until it can (said on its panel line; a log
 --     line once a month; no message). Nothing is charged while the effect is not really running, nor while every
---     herd in the camp's reach is full (nothing to breed for).
+--     herd in the camp's reach is full (nothing to breed for), unless FULL_GOODS is on:
+--   * FULL MEANS GOODS (setting FULL_GOODS, OFF by default: it changes the balance; 2026-12-13, the lesson of three
+--     farming mods, knowledge\techniques\backyard-stock-that-grows-by-the-calendar.md): when a camp with pens and a
+--     family has herds of hares in reach and EVERY one of them is full, the young that do not fit are given as goods,
+--     once a game month: K.FULL_YOUNG Small Game for each such herd, K.FULL_MAX a camp at most, through the platform's
+--     lever store.give (PLUGINS.md section 5). Since 2026-12-13 the lever takes `region` and `store`, and the give
+--     names both: the camp's own region and "granary", so the Small Game lands in a granary of the region the camp
+--     stands in and nowhere else (giveYoung below). Until then it went to the first finished storehouse of the
+--     player's, in whichever region that was. A region with no finished granary gets no goods and is charged nothing
+--     (the lever's own answer; said once a month in the plugin's log, and on the pens' tooltip). A framework from
+--     before that day does not know the two arguments and makes the old call; its answer names no store, and the
+--     record then says so. The
+--     month's upkeep is charged with it (once a camp and month, whether it bred or paid in goods), and a region that
+--     cannot pay gets no goods. Records and the plugin's log only: no message.
+--   * THE MONTH (2026-12-13, knowledge\techniques\month-change-catch-up-with-a-date-check.md): two guards stand in
+--     front of everything paid by the month. A date that is not positive (a world that is not ready reads zeros):
+--     nothing is done. A date that went backwards: another save was loaded into this game run; the remembered month
+--     is set anew and nothing is done at that look. The months that turned since the last look are counted and handed
+--     to the monthly step, which settles a long gap ONCE, for the month at hand (nothing is owed for months nobody
+--     watched). What was paid is still kept per camp by month id in the save's own records (d.paid, d.short, d.goods).
 --   * Seen on the camp itself: the hunting camp's People tab already shows stewardship's line ("Herd: 12 of 18.
 --     Hunting pauses at 9"); while the programme runs at that camp the line ends with "(hares bred and released here)"
 --     (service breed_release.note, asked by the stewardship plugin). No popup, no letter.
@@ -32,15 +51,27 @@
 --
 -- WHAT THE GAME DOES (from the dumps and from herd_growth's records of 40 births, Eichenhau/immenreuth/Nusslohe,
 -- 2026-12-06; the step model is a FIT to those records, not yet watched step by step: PROVEN.model)
+-- (herd_growth was a plugin that only watched how herds regrow. It was RETIRED on 2026-12-13 and is no longer in
+-- the pack: the game regrows herds by their size itself. Its 40 recorded births remain the evidence quoted here.)
 --   * A herd of hares is a squad of type Wildlife (5), units VAMP_Hare_C. FSquad.babyTime is its breeding counter (0 on
 --     every full herd); FSquad.maxSize the full herd. GetSquad hands back a COPY: nothing per herd can be written.
 --   * The counter rises in steps of floor(n / 2) (n = hares now; 16 hares: 0, 8, 16, 24, then 32 > 30) and when it
 --     passes the threshold (strictly: a counter of exactly 30 waited for the next step) the game makes up to 2 hares
 --     (capped at maxSize) and the counter starts again at 0. All 40 logged births fit that (bBefore 24 at 16 hares, 26
 --     at 26, 24 at 24-25, 25-30 at 10-13). So a herd's pace is about one litter every ceil(31 / floor(n/2)) steps.
---     (herd_growth's own model check counted 168 "misfits" because it assumed a smooth counter, not steps.)
+--     (The retired herd_growth's own model check counted 168 "misfits" because it assumed a smooth counter, not steps.)
 --   * The threshold is ONE number for all hare herds: /Script/ManorLords.Default__ResourceSettings
 --     .ResourceNodeData[<SmallGame row, type 10>].Properties.BreedingThreshold = 30 (read, proven). Not saved.
+--   * 2026-12-13, read from the game's decompiled program (research\redundancy_audit_2026-12-13\
+--     B_herds_woods_fields.md, section 4), untested in play beyond the fit above: the code is exactly this model.
+--     Once a game day, for a herd with room and at least two animals, the counter gains floor(n / 2); past the
+--     threshold there is one birth, or with room for two a second on a draw against the Teeming affinity of the
+--     herd's region (so "up to 2" is not a fixed chance: woodland regions get more twins; the size of the chance
+--     was not recovered); the counter goes to 0 when a birth succeeds. The game reads the threshold afresh each
+--     day, and it is the same number for the herds of every region and every lord, the other lords' included:
+--     the rule below, that no OTHER herd may pass the lowered threshold, is what keeps their herds at the game's
+--     own pace. No money is touched in the game's herd step: the upkeep is this plugin's own. Where the perk
+--     effect PlentifulWildlife (73) acts was not found in the herd step.
 --
 -- THE LEVER (the only one found): that shared threshold. Lowering it makes the counter pass sooner: 30 -> 15 is two
 --   steps instead of four for a herd of 16 (about 2x). Writing it adds no animal and calls nothing; the game still
@@ -69,20 +100,23 @@ local PROVEN = {
 -- Reads: buildings (Data.bType, Data.constructed, ownerPawn, Region, assignedFamilyIDs, sleep, K2_GetActorLocation),
 --   regions (regionName, regionalWealth), squads (IsValidSquad, GetSquad copy: squadType, maxSize, babyTime,
 --   WeightedCenter, originRegion, unitArr[k]:get() class name; GetSquadUnitCount), the resource settings object.
--- Writes: BreedingThreshold (gated, above); region.regionalWealth (the monthly upkeep, only while the effect runs).
+-- Writes: BreedingThreshold (gated, above); region.regionalWealth (the monthly upkeep, only while the effect runs);
+--   with FULL_GOODS on, goods through the lever store.give (api.pull), into a granary of the camp's own region.
 -- NEVER used here: SpawnLivestock, breedAnimal, orderLivestock, spawnManorServantsInside, setTask, the cheat manager,
 --   LoadAsset, hooks, ExecuteWithDelay, LoopAsync, popups, letters, the player's log.
 
 local BT_HUNTING_CAMP = 14         -- buildingStats row 14 "Hunting camp" (PLUGINS.md; stewardship: job 3)
 local SQUAD_WILDLIFE = 5           -- ESquadType::Wildlife
 local NODE_SMALLGAME = 10          -- ENodeType::SmallGame
+local SMALL_GAME = 330             -- EItemType::SmallGame (the goods full pens pay in; the herds plugin gives the same)
+local ITEM_ENUM = "/Script/ManorLords.EItemType"
 local HARE_CLASS = "VAMP_Hare_C"
 local SETTINGS_PATH = "/Script/ManorLords.Default__ResourceSettings"
 local BUILDING = "/Script/ManorLords.SMBuildingMaster"
 local REGION = "/Script/ManorLords.Region"
 local K = {
     SCAN_EVERY_TICKS = 20,   -- look for camps and herds every this many ticks (a tick is 3 s; a squad scan ~10 ms)
-    SQUAD_ID_SCAN = 1500,    -- squad ids examined (herd_growth's figure)
+    SQUAD_ID_SCAN = 1500,    -- squad ids examined (the figure of herd_growth, retired 2026-12-13)
     MIN_T = 5,               -- never write the threshold below this (a full herd's counter is 0; 0 must never pass)
     MAX_BOOST = 3,
     STEP_MARGIN = 2,         -- counter steps that may come between two looks (a step is ~17 s at speed 1)
@@ -92,6 +126,8 @@ local K = {
     FIT_NEEDED = 5,          -- births that fit the model before status calls it holding
     BIRTH_LOG = 30,
     SAVE_EVERY_TICKS = 20,
+    FULL_YOUNG = 2,          -- FULL_GOODS: Small Game a month for each full herd in a camp's reach (a litter is up to 2 hares)
+    FULL_MAX = 10,           -- and never more than this a camp and month
 }
 
 Bridge.G.breed_release = Bridge.G.breed_release or {}
@@ -102,7 +138,8 @@ S.camps = S.camps or {}                 -- list of { path, key, x, y, region, re
 S.prev = S.prev or {}                   -- squad id -> what the last look saw { n, max, b, day, T, Tbefore }
 S.maxId = S.maxId or 0
 S.leaks = S.leaks or 0
--- S.original: the game's own threshold, first read in this game run (or herd_growth's, which read it first)
+-- S.original: the game's own threshold, first read in this game run (or, from a game run in which the plugin
+-- herd_growth, retired 2026-12-13, still ran, the value it read first: see original below)
 -- S.ours: the last value this plugin wrote (so that only our own value is ever put back)
 
 local API = nil
@@ -158,6 +195,26 @@ local function calendar()
 end
 local function monthId(cal) if not cal then return nil end return math.floor(num(cal.year) * 12 + num(cal.month)) end
 local function stepOf(n) return math.max(1, math.floor(num(n) / 2)) end
+-- The two guards in front of everything that is paid by the month (the header's THE MONTH). Returns
+-- { mid, months, day } when the look may go on, or nil and why. months: how many months turned since the last look
+-- of this game run (0: the same month, or the first look). S.month / S.monthDay: the month and day of the last look,
+-- kept in memory only; what was PAID is in the save's own records by month id, as before.
+local function monthGate(cal)
+    local day, month, year = num(cal.daysTotal), num(cal.month), num(cal.year)
+    if month < 1 or month > 12 or year < 0 or day < 0 or (cal.dayOfMonth ~= nil and num(cal.dayOfMonth) < 1) then
+        S.month, S.monthDay = nil, nil
+        return nil, string.format("the date is not positive (day %s, month %s, year %s): nothing is done", tostring(cal.daysTotal), tostring(cal.month), tostring(cal.year))
+    end
+    local mid = monthId(cal)
+    local was, wasDay = S.month, S.monthDay
+    S.month, S.monthDay = mid, day
+    if was and wasDay and (mid < was or day < wasDay) then
+        -- another save was loaded: what was watched belongs to the other game (as at game.loaded)
+        S.prev, S.rescan = {}, true
+        return nil, "the date went backwards (day " .. day .. " after day " .. wasDay .. "): another save was loaded; nothing is done at this look"
+    end
+    return { mid = mid, months = was and (mid - was) or 0, day = day }, nil
+end
 
 -- ---------------------------------------------------------------- the threshold (read; the one gated write)
 local function smallGameRow()
@@ -179,6 +236,11 @@ local function thresholdNow()
     local ok, v = pcall(function() return num(row.Properties.BreedingThreshold) end)
     return ok and v or nil
 end
+-- The record Bridge.G.herd_growth belonged to the plugin herd_growth, which was retired on 2026-12-13 (the game
+-- regrows herds by itself). The three places below that look at it are kept as they were and are harmless without
+-- it: here a missing record is passed over; writeThreshold makes an empty one that holds the game's own value and
+-- nothing else; herdGrowthWriting answers false for a missing record and for one without a write state (herd_growth
+-- never wrote: its write was never proven). Desk test: breed_release_goods_test.lua.
 local function original()
     local hg = Bridge.G.herd_growth
     if type(hg) == "table" and tonumber(hg.original) and hg.original > 0 then S.original = hg.original end
@@ -196,7 +258,8 @@ local function writeThreshold(v, why)
     if not row then return false, err end
     local G0 = original()
     if not G0 then return false, "the game's own value is not known" end
-    -- herd_growth (if it runs later) must never take our value for the game's own
+    -- (from the time of herd_growth, retired 2026-12-13: it must never have taken our value for the game's own. The
+    -- record is still written, as a second note of the game's own value; nothing but original() above reads it)
     Bridge.G.herd_growth = Bridge.G.herd_growth or {}
     if Bridge.G.herd_growth.original == nil then Bridge.G.herd_growth.original = G0 end
     local before = thresholdNow()
@@ -218,7 +281,9 @@ local function restoreOurs(why)
     if ok then note("threshold back to the game's own " .. G0 .. " (" .. tostring(why) .. ")") end
     return ok
 end
--- herd_growth writes the same number: while it writes, this plugin leaves the number to it
+-- herd_growth would have written the same number: while it wrote, this plugin left the number to it. The plugin
+-- was retired on 2026-12-13 and never wrote, so this answers false; kept so that an old copy of it still running
+-- beside this plugin cannot fight over the number
 local function herdGrowthWriting()
     local hg = Bridge.G.herd_growth
     if type(hg) ~= "table" then return false end
@@ -235,6 +300,7 @@ local function data()
     d.model = d.model or { birthsFit = 0, birthsMisfit = 0, stepsFit = 0, stepsMisfit = 0 }
     d.effect = d.effect or { extra = 0, leaks = 0, spent = 0 }
     d.pens = d.pens or {}          -- camp key -> { day, price }: the camps whose breeding pens were bought on their panel
+    d.goods = d.goods or {}        -- camp key -> month id its full pens paid in goods for (FULL_GOODS)
     return d
 end
 
@@ -469,6 +535,85 @@ local function pay(d, c, mid)
     return true
 end
 
+-- ---------------------------------------------------------------- 5b. full means goods (FULL_GOODS, off by default)
+-- does the game still call the goods number by its name? true or false; nil when it cannot be asked (the read the
+-- platform's own check of a plugin's `enums` makes: the enum by its path, GetNameByValue)
+local function itemStillNamed()
+    local e = lookup(ITEM_ENUM)
+    if not e then return nil end
+    local ok, got = pcall(function() return e:GetNameByValue(SMALL_GAME):ToString() end)
+    if not ok or type(got) ~= "string" then return nil end
+    return (got:match("::(.+)$") or got) == "SmallGame"
+end
+-- Small Game for a camp, into a granary of the camp's OWN region: the lever store.give with its two arguments of
+-- 2026-12-13 (PLUGINS.md section 5), region = the camp's region by its key (the region's path, as the scan keeps it:
+-- a plain text, no game object is held) and store = "granary". The lever never puts goods into another region: with
+-- no finished granary there it answers false and says so, and nothing is given.
+-- An older framework: its version number did not change with the two arguments (api.coreVersion reads "1.0.0" before
+-- and after), so the version cannot tell. The answer can: a framework that knows them answers with `store` and
+-- `region`; one that does not has made the old call (the first finished storehouse of the player's, whichever its
+-- region) and its answer names no store: taken as given, and marked `older`. A lever that answers an error other
+-- than "no finished ..." (a framework that will not take the two arguments) is asked once more the old way.
+-- Returns ok, what (the lever's answer), and "older" when the goods went the old way.
+local function giveYoung(c, n)
+    if not (API and API.pull) then return false, "no lever" end
+    if type(c) ~= "table" or type(c.region) ~= "string" or c.region == "" then return false, "the camp's region is not known" end
+    local ok, what = API.pull("store.give", { item = SMALL_GAME, amount = n, region = c.region, store = "granary" })
+    if ok then
+        if type(what) == "table" and what.store == nil then return true, what, "older" end
+        return true, what
+    end
+    if tostring(what):find("no finished", 1, true) then return false, what end
+    local ok2, what2 = API.pull("store.give", { item = SMALL_GAME, amount = n })
+    if ok2 then return true, what2, "older" end
+    return false, what
+end
+-- how many Small Game a camp whose herds are all full hands over in a month
+local function fullAmount(c) return math.min(K.FULL_MAX, K.FULL_YOUNG * math.max(0, num(c.herdsInReach))) end
+-- The monthly step of a camp whose herds in reach are ALL full: the young that do not fit become goods, once a game
+-- month, and the month's upkeep is charged with them. gate: the month at hand and how many months turned since the
+-- last look (a long gap is this one call: settled once, for the month at hand).
+-- Returns true when the month's goods are given (now or earlier this month), else false and why.
+local function fullGoods(d, c, gate)
+    local mid = gate.mid
+    if d.goods[c.key] == mid then return true end
+    local n = fullAmount(c)
+    if n < 1 then return false, "no full herd in reach" end
+    -- a try that failed is made again the next game day, not at every look
+    S.goodsTry = S.goodsTry or {}
+    local last = S.goodsTry[c.key]
+    if last and last.day == gate.day then return false, last.why end
+    local function failed(why, say)
+        if say and not (last and last.mid == mid and last.why == why) then note(c.key .. " in " .. tostring(c.regionName) .. ": no goods from the full pens: " .. why) end
+        S.goodsTry[c.key] = { day = gate.day, mid = mid, why = why }
+        return false, why
+    end
+    if itemStillNamed() == false then return failed("the game no longer calls goods number " .. SMALL_GAME .. " SmallGame", true) end
+    -- the upkeep has to be there first (a region that cannot pay: the pens stand empty; pay says so once a month)
+    local cost = math.floor(clamp(setting("UPKEEP", 0), 0, 100))
+    if cost > 0 and d.paid[c.key] ~= mid then
+        local r = lookup(c.region)
+        if not (r and isA(r, REGION)) or num(r.regionalWealth) < cost then
+            local _, why = pay(d, c, mid)
+            return failed(why or "the region cannot pay", false)
+        end
+    end
+    local ok, what, older = giveYoung(c, n)
+    if not ok then return failed(tostring(what), true) end
+    S.goodsTry[c.key] = nil
+    d.goods[c.key] = mid
+    d.effect.goods = num(d.effect.goods) + n
+    local where = type(what) == "table" and what.where or "a store"
+    if older then where = tostring(where) .. " (an older framework: the first storehouse of yours, not this region's granary)"
+    else where = tostring(where) .. " of " .. tostring(c.regionName) end
+    local gap = gate.months > 1 and (" (" .. gate.months .. " months since the last look: settled once, for this month)") or ""
+    note(string.format("%s in %s: every herd in reach is full (%d); %d Small Game from the pens into %s%s", c.key, tostring(c.regionName), num(c.herdsInReach), n, tostring(where), gap))
+    S.lastGoods = { camp = c.key, amount = n, where = tostring(where), day = gate.day, monthsSinceLastLook = gate.months, olderFramework = older and true or nil }
+    local paid, payWhy = pay(d, c, mid)
+    if not paid then note(c.key .. ": the goods were given, but the upkeep was not taken: " .. tostring(payWhy)) end
+    return true
+end
+
 -- ---------------------------------------------------------------- the look (every 3 s)
 local function squadComponent()
     local o = lookup(S.scPath)
@@ -484,11 +629,15 @@ local function tick()
     local cal = calendar()
     local sc = squadComponent()
     if not (cal and sc) then S.world = false; return end
+    -- the two guards in front of the month's payments: a date that is not positive, a date that went backwards
+    local gate, gateWhy = monthGate(cal)
+    S.gate, S.dateWhy = gate, gateWhy
+    if not gate then return end
     if S.rescan or not S.scannedAt or S.tickNo - S.scannedAt >= K.SCAN_EVERY_TICKS or S.tickNo < S.scannedAt then scan(sc) end
     if not S.world then return end
     local d = data()
     local day = num(cal.daysTotal)
-    local mid = monthId(cal)
+    local mid = gate.mid
     local G0 = original()
     local Gbefore = thresholdNow()
 
@@ -500,7 +649,7 @@ local function tick()
     elseif not PROVEN.threshold then why = "watching only: the threshold write is not proven (PROVEN.threshold)"
     elseif not modelHolds(d) then why = "watching: the model has not held yet (" .. num(d.model.birthsFit) .. " births fit, " .. num(d.model.birthsMisfit) .. " do not)"
     elseif S.halted then why = "stopped for this game run: " .. S.halted
-    elseif herdGrowthWriting() then why = "herd_growth is writing the threshold: left to it"
+    elseif herdGrowthWriting() then why = "an old copy of herd_growth (retired 2026-12-13) is writing the threshold: left to it"
     elseif S.test and S.test.active then why = "a test value is in force (breed_release_step restore)"
     elseif not (G0 and Gbefore) then why = "the threshold could not be read"
     elseif Gbefore ~= G0 and Gbefore ~= S.ours then why = "another value (" .. Gbefore .. ") is in force, not this plugin's: left alone"
@@ -515,7 +664,10 @@ local function tick()
     end
 
     -- the camps now: eligible = built, a family assigned, a herd of hares in reach that is below full (nothing to breed
-    -- for a full herd, so nothing is charged then); running = eligible and paid for this month
+    -- for a full herd, so nothing is charged then); running = eligible and paid for this month.
+    -- full = built, a family assigned, herds in reach and every one of them full: with FULL_GOODS on, the monthly
+    -- step hands the young over as goods and charges the month's upkeep (fullGoods).
+    local goodsOn = setting("FULL_GOODS", false) == true
     for _, c in ipairs(S.camps) do
         local st = campNow(c)
         c.now = st
@@ -532,8 +684,10 @@ local function tick()
     for _, c in ipairs(S.camps) do
         c.herdsInReach, c.belowFull = herdsOf[c.key] or 0, belowOf[c.key] or 0
         c.eligible = c.eligibleNow == true and c.belowFull > 0
-        c.paid, c.payWhy = nil, nil
+        c.full = c.eligibleNow == true and c.herdsInReach > 0 and c.belowFull == 0
+        c.paid, c.payWhy, c.goods, c.goodsWhy = nil, nil, nil, nil
         if c.eligible and live and mid then c.paid, c.payWhy = pay(d, c, mid) end
+        if c.full and live and goodsOn then c.goods, c.goodsWhy = fullGoods(d, c, gate) end
         c.running = c.eligible and (not live or c.paid == true)
         c.eligibleNow = c.running                  -- inReach below counts only running camps
     end
@@ -570,6 +724,9 @@ local function panelNote(path)
             if not c.pens then return nil end
             if c.now and c.now.families == 0 then return T(" (breeding pens idle: no family works here)") end
             if S.live and c.running then return T(" (hares bred and released here)") end
+            if S.live and c.full and c.goods == true and setting("FULL_GOODS", false) == true then
+                return T(" (breeding pens: the herds are full, the young go to your stores)")
+            end
             if S.live and c.eligible and c.paid == false then
                 return T(" (breeding pens unpaid: {n} Regional Wealth a month)", { n = math.floor(clamp(setting("UPKEEP", 0), 0, 100)) })
             end
@@ -585,7 +742,8 @@ end
 --     upgradeWidget_C buttons in upgradesHB, a child of panelImage_overlay. A hunting camp has none (its row is
 --     collapsed). A button the mod puts INTO upgradesHB is greyed again by the game at every refresh of the panel;
 --     a button put straight on panelImage_overlay (same place: centred, padding 24/12) is left alone. Seen by the user.
---   * The button carries the id of the game's own unused upgrade row 1 ("Nothing"): camp:canUpgrade(1) is false, so
+--   * The button carries the id 1, a number with NO row in the game's upgrades table and no enum value (the table's
+--     "Nothing" row is row 0; these notes called it "row 1" until 2026-12-13): camp:canUpgrade(1) is false, so
 --     the game's own click does nothing (the user clicked: a press, a sound, nothing else). The mod sells the pens
 --     itself: Regional Wealth (the proven write) and a record that follows the save (d.pens). Nothing is written to
 --     the building, so nothing mod-made sits in the player's save.
@@ -594,7 +752,7 @@ end
 --     the mouse is on the button.
 --   * A panel that is closed and opened again comes without the button: the look puts it back.
 local UI = {
-    ROW_ID = 1,                    -- DT_Upgrades row "1", "Nothing": in the game's own table, used by no building
+    ROW_ID = 1,                    -- the id on the button: 1, which has no row in DT_Upgrades ("Nothing" is row "0") and is used by no building
     PANEL = "Inventory_C",
     BUTTON = "/Game/UI/Inventory/upgradeWidget.upgradeWidget_C",
     TIP = "BigTooltipUpgrade_C",
@@ -670,6 +828,12 @@ local function tipWords(a)
             state = S.halted and T("Stopped until the game is started again: the hares elsewhere bred too early.")
                 or T("Not at work yet: the mod is still watching how the hares here breed.")
         elseif c and c.running then state = T("At work: hares are bred and released here.")
+        -- full pens pay in goods (the setting FULL_GOODS): said while this month's young were given; a region with no
+        -- finished granary is told so (the lever's own answer, kept in c.goodsWhy)
+        elseif c and c.full and setting("FULL_GOODS", false) == true and c.goods == true then
+            state = T("The herds nearby are full: the young go to your stores.")
+        elseif c and c.full and setting("FULL_GOODS", false) == true and tostring(c.goodsWhy):find("no finished granary", 1, true) then
+            state = T("The herds nearby are full, but this region has no finished granary to take the young.")
         elseif c and c.eligible and c.paid == false then state = T("Idle: the region cannot pay the upkeep.")
         elseif haresNear(a.key) == 0 then
             state = T("Idle: no herd of hares lives within {m} m of this camp.", { m = math.floor(clamp(setting("REACH_M", 300), 50, 2000)) })
@@ -682,7 +846,7 @@ local function tipWords(a)
     body = body .. "\n\n" .. T("Cost: {n} Regional Wealth", { n = cost })
     if not a.can then body = body .. T(" (the region has {have})", { have = math.floor(a.have) }) end
     local keep = math.floor(clamp(setting("UPKEEP", 0), 0, 100))
-    if keep > 0 then body = body .. "\n" .. T("Upkeep: {n} Regional Wealth a month while a herd nearby is below full", { n = keep }) end
+    if keep > 0 then body = body .. "\n" .. T("Upkeep: {n} Regional Wealth a month while the pens are at work", { n = keep }) end
     -- said before the player pays: pens at a camp with no hares in reach would never work
     if haresNear(a.key) == 0 then
         body = body .. "\n\n" .. T("No herd of hares lives within {m} m of this camp: pens here would stand empty.", { m = math.floor(clamp(setting("REACH_M", 300), 50, 2000)) })
@@ -866,39 +1030,70 @@ local function uiRemove()
 end
 
 -- ---------------------------------------------------------------- commands
-local function cmdStatus()
+-- The status takes one camp as its scope: { camp = "camp@x,y" }, or with nothing asked the hunting camp whose panel
+-- the player has open now (what the upgrade button's look already knows: S.ui.active; no read is made for it).
+-- { all = true }: every camp, whatever is open. Scoped: that camp's line, and the herds within its reach.
+local function cmdStatus(args)
+    args = type(args) == "table" and args or {}
     local d = data()
     local G0, G = original(), thresholdNow()
+    local scopeKey, scopeBy = nil, nil
+    if args.all ~= true then
+        if type(args.camp) == "string" and args.camp ~= "" then scopeKey, scopeBy = args.camp, "asked for (camp)"
+        else
+            local a = S.ui and S.ui.active and S.ui.active[1]
+            if a and a.key then scopeKey, scopeBy = a.key, "the hunting camp whose panel is open (all = true: every camp)" end
+        end
+    end
+    local scopeCamp = nil
     local camps = {}
     for _, c in ipairs(S.camps or {}) do
-        local st = c.now or {}
-        camps[#camps + 1] = { camp = c.key, region = c.regionName, built = st.built, families = st.families, resting = st.resting, pensBought = c.pens or false,
-            herdsInReach = c.herdsInReach, herdsBelowFull = c.belowFull, eligible = c.eligible or false, running = (S.live and c.running) or false, wouldRun = (not S.live and c.running) or nil,
-            paidThisMonth = c.paid, payProblem = c.payWhy }
+        if not scopeKey or c.key == scopeKey then
+            if scopeKey then scopeCamp = c end
+            local st = c.now or {}
+            camps[#camps + 1] = { camp = c.key, region = c.regionName, built = st.built, families = st.families, resting = st.resting, pensBought = c.pens or false,
+                herdsInReach = c.herdsInReach, herdsBelowFull = c.belowFull, eligible = c.eligible or false, running = (S.live and c.running) or false, wouldRun = (not S.live and c.running) or nil,
+                paidThisMonth = c.paid, payProblem = c.payWhy,
+                allHerdsFull = c.full or false, goodsIfFull = c.full and fullAmount(c) or nil, goodsThisMonth = c.goods, goodsProblem = c.goodsWhy }
+        end
     end
+    local reach = clamp(setting("REACH_M", 300), 50, 2000) * 100
     local reachNow = inReach(S.camps or {})
     local herds = {}
     for id, h in pairs(S.herds or {}) do
         local p = S.prev[id] or {}
         local r = reachNow[id]
-        local line = { squad = id, region = h.regionName, hares = h.hare, count = p.n, full = p.max, counter = p.b,
-            step = p.n and stepOf(p.n) or nil, nearCamp = r and r.camp or nil, metres = r and r.m or nil }
-        if p.n and p.max and p.n < p.max and G0 then
-            local s = stepOf(p.n)
-            line.stepsPerLitterAtGameValue = math.ceil((G0 + 1) / s)
-            if r and S.per and S.per.target then
-                line.stepsPerLitterBoosted = math.ceil((S.per.target + 1) / s)
-                -- held: it would have bred at its own lower threshold, but another herd kept the shared one higher
-                line.held = (S.live and p.b + s > S.per.target and p.b + s <= (G or G0)) or nil
-            end
+        -- scoped: only the herds of hares within reach of that camp (the test inReach makes, whether the camp runs or not)
+        local inScope = scopeKey == nil
+        if scopeCamp and h.hare ~= false and (not scopeCamp.region or not h.region or scopeCamp.region == h.region) then
+            local dd = dist(scopeCamp.x, scopeCamp.y, h.x, h.y)
+            inScope = dd ~= nil and dd <= reach
         end
-        herds[#herds + 1] = line
+        if inScope then
+            local line = { squad = id, region = h.regionName, hares = h.hare, count = p.n, full = p.max, counter = p.b,
+                step = p.n and stepOf(p.n) or nil, nearCamp = r and r.camp or nil, metres = r and r.m or nil }
+            if p.n and p.max and p.n < p.max and G0 then
+                local s = stepOf(p.n)
+                line.stepsPerLitterAtGameValue = math.ceil((G0 + 1) / s)
+                if r and S.per and S.per.target then
+                    line.stepsPerLitterBoosted = math.ceil((S.per.target + 1) / s)
+                    -- held: it would have bred at its own lower threshold, but another herd kept the shared one higher
+                    line.held = (S.live and p.b + s > S.per.target and p.b + s <= (G or G0)) or nil
+                end
+            end
+            herds[#herds + 1] = line
+        end
     end
     table.sort(herds, function(a, b) return a.squad < b.squad end)
     return {
-        ok = true, version = "0.2.0",
+        ok = true, version = "0.3.0",
+        scope = scopeKey and { camp = scopeKey, by = scopeBy, known = scopeCamp ~= nil } or "every camp",
         enabled = setting("ENABLED", false) == true, boost = setting("BOOST", 2), reachM = setting("REACH_M", 300), upkeep = setting("UPKEEP", 0),
         price = price(), pens = d.pens,
+        fullGoods = { on = setting("FULL_GOODS", false) == true, item = SMALL_GAME, eachFullHerdAMonth = K.FULL_YOUNG, mostACampAMonth = K.FULL_MAX,
+                      givenInAll = num(d.effect.goods), last = S.lastGoods, monthPaidInGoods = d.goods,
+                      how = "the lever store.give with region = the camp's own region and store = granary: a finished granary of that region and nowhere else (none there: no goods, nothing charged); the month's upkeep is charged with it. A framework from before 2026-12-13 makes the old call instead (the first finished storehouse of yours): last.olderFramework says so" },
+        month = { id = S.month, monthsSinceLastLook = S.gate and S.gate.months or nil, date = S.dateWhy or "fine" },
         button = { made = S.ui.made or 0, shownNow = S.ui.active and #S.ui.active or 0, clicks = S.ui.clicks or 0, lastBuy = S.ui.lastBuy, error = S.ui.error },
         proven = PROVEN,
         writesNow = S.live and "yes" or ("no: " .. tostring(S.whyNot or "not looked yet")),
@@ -919,6 +1114,7 @@ local STEPS = {
     { "restore", "WRITE (go): put the game's own threshold back and end the test" },
     { "reset_model", "(go) forget the model's counts and the births log (no game write)" },
     { "pens_forget", "(go) forget which camps bought their pens, so the button comes back (a test tool: no refund, no game write)" },
+    { "goods_once", "WRITE (go): give { amount = N } Small Game (2 unless said, 10 at most) through the lever store.give once, into a granary of the first known camp's own region, and read the region's stock of it before and after; FULL_GOODS is not needed, nothing is charged" },
 }
 local function cmdStep(args)
     args = type(args) == "table" and args or {}
@@ -977,6 +1173,31 @@ local function cmdStep(args)
         API.store.save()
         S.rescan = true
         return { ok = true, forgotten = n }
+    elseif step == "goods_once" then
+        local n = math.floor(clamp(args.amount or K.FULL_YOUNG, 1, K.FULL_MAX))
+        local camp = (S.camps or {})[1]
+        local call = "api.pull(\"store.give\", { item = " .. SMALL_GAME .. ", amount = " .. n .. ", region = <the region of " .. tostring(camp and camp.key or "the first known camp") .. ">, store = \"granary\" })"
+        local named = itemStillNamed()
+        if args.go ~= true then
+            return { ok = true, would = call .. ": Small Game into a finished granary of that camp's own region, once (no granary there: nothing is given)",
+                     camp = camp and camp.key or "no hunting camp of yours is known yet", region = camp and camp.regionName or nil,
+                     gameStillCallsItSmallGame = named == nil and "could not be asked" or named,
+                     note = "watch for: the granary's goods and the region's Small Game. Add go = true to give it." }
+        end
+        if not camp then return { ok = false, error = "no hunting camp of yours is known yet: nothing given" } end
+        if named == false then return { ok = false, error = "the game no longer calls goods number " .. SMALL_GAME .. " SmallGame: nothing given" } end
+        -- the stock of the first known camp's region (a plain number; the read the herds plugin makes)
+        local function stock()
+            local c = (S.camps or {})[1]
+            local r = c and lookup(c.region) or nil
+            if not (r and isA(r, REGION)) then return nil end
+            local ok, v = pcall(function() return tonumber(r:getStockOfGood(SMALL_GAME, false, false)) end)
+            return ok and v or nil
+        end
+        local before = stock()
+        local ok, what, older = giveYoung(camp, n)
+        note("test: " .. call .. (ok and (older and " (done the old way: an older framework, the first storehouse of yours)" or " (done)") or (" (" .. tostring(what) .. ")")))
+        return { ok = ok == true, result = what, olderFramework = older and true or nil, smallGameInTheCampsRegion = { before = before, after = stock() } }
     end
     return { ok = false, error = "no step " .. tostring(step) }
 end
@@ -984,12 +1205,12 @@ end
 return {
     name = "breed_release",
     title = "Breeding pens",
-    version = "0.2.0",
+    version = "0.3.0",
     api = "1",
     -- `about` and each setting's text are ONE plain string literal each: the loader reads them from the file's text
     -- while the mod is switched off (a `cond and A or B` gave no description at all). Both tests in play passed
     -- (PROVEN.model, PROVEN.threshold), so these are the plain texts.
-    about = "A hunting camp can buy breeding pens: an upgrade button on the camp's own panel, paid once in Regional Wealth. Hares are bred there and released in the woods nearby, so the herds near that camp regrow faster while a family works there.",
+    about = "A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster. If you switch it on, pens whose herds are all full send their young to the granary of the camp's region as Small Game.",
     author = "Domesday",
 
     settings = {
@@ -997,8 +1218,14 @@ return {
         PRICE = { type = "number", default = 25, min = 0, max = 200, text = "Regional Wealth a hunting camp's breeding pens cost, paid once by the camp's region when you click the upgrade on its panel." },
         BOOST = { type = "number", default = 2, min = 1.25, max = 3, text = "How much faster a herd near a camp with pens regrows, against the game's own pace (2: about twice as fast). Now and then a herd waits a little, so that herds elsewhere keep the game's own pace." },
         REACH_M = { type = "number", default = 300, min = 100, max = 600, text = "How far from the camp, in metres, a herd of hares may live and still gain from its pens (in the camp's own region)." },
-        UPKEEP = { type = "number", default = 0, min = 0, max = 20, text = "Regional Wealth a month for the upkeep of each camp's pens, on top of their price (0: none), paid by the camp's region in a month when a herd near the camp is below full. A region that cannot pay leaves that camp's pens empty until it can." },
+        UPKEEP = { type = "number", default = 0, min = 0, max = 20, text = "Regional Wealth a month for the upkeep of each camp's pens, on top of their price (0: none), paid by the camp's region in a month when the pens are at work: a herd near the camp is below full, or full pens pay in goods (the switch below). A region that cannot pay leaves that camp's pens empty until it can." },
+        FULL_GOODS = { type = "bool", default = false, since = "0.3.0", label = "Full pens pay in goods",
+            text = "When every herd of hares near a camp with pens is full, the young that do not fit go to the granary of the camp's region as Small Game: 2 a month for each such herd, 10 a camp at most. A region with no finished granary gets none. The pens' upkeep is charged in such a month too. Off: full pens do nothing and cost nothing." },
     },
+
+    -- the one goods number held here. warn = true although FULL_GOODS gives by it: a moved number must not switch the
+    -- pens off for everybody who has that setting off, so the giving itself asks the game first (itemStillNamed).
+    enums = { { "EItemType", "SmallGame", SMALL_GAME, warn = true } },
 
     start = function(api)
         API = api
@@ -1008,14 +1235,15 @@ return {
         api.command("step", cmdStep)
         api.provide("breed_release.note", panelNote)
         api.on("day.jump", function() S.prev = {}; S.rescan = true end)
-        api.on("game.loaded", function() S.prev = {}; S.rescan = true end)
+        api.on("game.loaded", function() S.prev = {}; S.rescan = true; S.month, S.monthDay, S.goodsTry = nil, nil, nil end)
         -- the camp panel's upgrade button: looked at from the frame service (as forester does)
         local Dm = Bridge.Domesday
         if Dm and Dm.onFrame then Dm.onFrame("plugin:" .. api.name, uiFrame) else api.every(3, uiLook, "ui") end
     end,
 
     -- another save was loaded: its own records are in api.store now; what was watched belongs to the old game
-    reloaded = function(api) S.prev = {}; S.rescan = true end,
+    -- (the remembered month too: the first look of the loaded game only stores it, and its own records decide)
+    reloaded = function(api) S.prev = {}; S.rescan = true; S.month, S.monthDay, S.goodsTry = nil, nil, nil end,
 
     stop = function(api)
         -- put the game's own value back if this plugin's value is in force (a test value too)

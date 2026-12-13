@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "Ночью ударили поздние заморозки!",
     ["By every sign it will be a hard one."] = "По всем приметам, придётся тяжко.",
     ["The old folk say they have never seen the signs so plain."] = "Старики говорят, что отродясь не видали таких ясных примет.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Сезонные бедствия (великие бури, град, ураганы, наводнения, засуха, лютые морозы), каждое с предзнаменованием за несколько дней; работа под открытым небом встаёт, люди бегут по домам. На «Суровой» урон невелик; на «Жестокой» и «Беспощадной» погода может убивать.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Сезонные бедствия (великие бури, град, ураганы, наводнения, засуха, лютые морозы), каждое с предупреждением за несколько дней; легкие при «Суровой», смертельные при «Жестокой» и «Беспощадной».",
 }

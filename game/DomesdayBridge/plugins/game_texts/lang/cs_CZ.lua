@@ -18,7 +18,7 @@ return {
     ["Core"] = "Jádro",
     ["Fortifications"] = "Opevnění",
     ["Add-ons"] = "Přístavby",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Doplňuje slova, která hra vynechala: řádky záznamu, názvy a popisy, které ukazuje jako holý kódový název, prázdný řádek nebo Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Doplňuje slova tam, kde hra ukazuje holý kódový název: řádky záznamu, názvy a popisy.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Dát zaškrtávacímu políčku výukové zprávy vlastní slova hry tam, kde hra ukazuje kódový název.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Pojmenovat tři záložky plánovače hradu tam, kde hra ukazuje kódové názvy.",
 }

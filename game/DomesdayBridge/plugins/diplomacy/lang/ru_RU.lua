@@ -1,7 +1,7 @@
 -- Russian (ru_RU): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Лорды и письма",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Другие лорды читают ваши письма, отвечают в считаные дни и пишут вам сами: шлите дары, займы, оскорбления, клятвы мира или брачный союз и берегите доброе имя, которое взвешивает каждый лорд.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Другие лорды читают ваши письма, отвечают в считаные дни и пишут вам сами: шлите дары, займы, оскорбления, клятвы мира или брачный союз.",
     ["A courtesy. Improves relations a little."] = "Любезность. Немного улучшает отношения.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "На учтивое приветствие — учтивый ответ. Надеюсь, мы станем друзьями.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Пир на такой кошель был бы постом с музыкой. Оставьте серебро себе.",

@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Свои поля",
     ["None chosen"] = "Не выбраны",
     ["Place a small work area on a field to choose it"] = "Поставьте малую рабочую зону на поле, чтобы выбрать его",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Выбор полей для каждой житницы. Поставьте рабочую зону житницы, уменьшив ее, на поле, чтобы добавить его; сделайте то же еще раз, чтобы убрать. После этого житница держится своих полей и обходит их по очереди, если они лежат далеко друг от друга.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Выбор полей для каждой житницы: поставьте ее рабочую зону, уменьшив ее, на поле, чтобы добавить его, и еще раз, чтобы убрать.",
 }

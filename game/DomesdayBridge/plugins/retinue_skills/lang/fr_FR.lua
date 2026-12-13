@@ -1,7 +1,7 @@
 -- French (fr_FR): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Compétences de la Retenue",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Les rangées de compétences verrouillées de l'écran de la Retenue s'ouvrent à mesure que vos gardes gagnent de l'expérience : quatre niveaux, une compétence choisie dans chacun (comme Maniement de l'épée ou Tenir la ligne), un petit avantage pour chaque garde.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Les rangées de compétences verrouillées de l'écran de la Retenue s'ouvrent à mesure que vos gardes gagnent de l'expérience : quatre niveaux, avec dans chacun une compétence de votre choix.",
     ["Drill"] = "Exercice",
     ["Sword drill"] = "Maniement de l'épée",
     ["Shield drill"] = "Maniement du bouclier",

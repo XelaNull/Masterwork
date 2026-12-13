@@ -1,7 +1,7 @@
 -- Dutch (nl_NL): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Vaardigheden van de entourage",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "De vergrendelde vaardigheidsrijen op het entouragescherm gaan open naarmate uw volgelingen ervaring opdoen: vier niveaus, in elk één gekozen vaardigheid (zoals Zwaardoefening of De linie houden), een kleine versterking voor elke volgeling.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "De vergrendelde vaardigheidsrijen op het entouragescherm gaan open naarmate uw volgelingen ervaring opdoen: vier niveaus, met in elk één vaardigheid naar uw keuze.",
     ["Drill"] = "Oefening",
     ["Sword drill"] = "Zwaardoefening",
     ["Shield drill"] = "Schildoefening",

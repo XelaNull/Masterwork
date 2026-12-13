@@ -31,6 +31,16 @@ Object.assign(Atlas, {
   nodeRow(n, extra) {
     return h('button', { class: 'list-row', onclick: () => this.select({ kind: 'node', i: n.i }), ondblclick: () => this.focus(n.x, n.y, 500) }, resBadge(n.type, n.rich, 20), h('span', { class: 'grow' }, nodeName(n)), extra ? h('span', { class: 'dim' }, extra) : null);
   },
+  // The game's own hunting and fishing reserve (server: Reserve.cs): one quiet sentence a number, and the repair by hand.
+  // For a resource: only the reserve of its own product. For a region: every reserve it has.
+  reserveSec(region, type) {
+    const prod = { Fish: [30], Eel: [32], SmallGame: [330, 9] }[type] || [];
+    const rows = ((D.world || {}).reserves || []).filter(q => q.region === region && (type ? prod.includes(q.product) : q.state !== 'unsettled') && (!q.twin || q.state === 'differs'));
+    if (!rows.length) return null;
+    return this.sec(type ? 'Reserve' : 'Hunting and fishing reserves',
+      ...rows.map(q => h('div', { class: 'help' }, q.text, q.canFix ? h('div', { class: 'row tight' }, h('button', { class: 'small', 'data-tip': 'Writes ' + q.def + (q.limit != null ? ' in place of ' + q.limit : '') + '. Undo puts the old number back.', 'data-tip-side': 'top', onclick: () => D.op({ type: 'setReserveDefault', region: q.region, product: q.product, key: q.key }) }, 'Set the reserve to the game’s default')) : null)),
+      rows.some(q => q.canFix) ? h('div', { class: 'help' }, 'Hunters and fishers stop at the reserve. The game writes it once, on the day the region is settled, and Domesday moves it along only while it is still the game’s default. A number that differs, or a missing one, may be your own choice on the workplace’s limits tab in the game, or may be left over from before the herd or pond changed. Domesday cannot tell which, so it changes it only when you ask.') : null);
+  },
   placeNotes(x, y, kind) {
     const box = h('div');
     Place.check(x, y, kind, list => { box.innerHTML = ''; if (list.length) box.append(UI.note('This spot is ' + Place.summary(list) + '.', list.some(q => q.sev === 'bad') ? 'bad' : 'warn')); });
@@ -123,6 +133,7 @@ Object.assign(Atlas, {
         UI.kv([['Radius', UI.stepper(Math.round(r0 / 100), { min: 8, max: 150, unit: 'm', label: 'Pond radius in metres', onChange: v => D.op({ type: 'resizePond', i: n.i, radius: v * 100 }) })]]),
         h('div', { class: 'help' }, 'Or drag the white handle on the pond’s edge. The fish stock follows the water surface.')));
     }
+    const reserve = this.reserveSec(n.region, n.type); if (reserve) el.append(reserve);
 
     el.append(this.sec('Actions',
       h('div', { class: 'row tight wrap' },
@@ -175,6 +186,7 @@ Object.assign(Atlas, {
 
     const nodes = w.nodes.filter(n => n.region === r.i), camps = w.squads.filter(q => q.type === 'Bandits' && this.regionAt(q.x, q.y) === r.i);
     el.append(this.sec('Resources here', nodes.length ? h('div', { class: 'list' }, ...nodes.map(n => this.nodeRow(n))) : h('div', { class: 'help' }, 'None.')));
+    const reserve = this.reserveSec(r.i); if (reserve) el.append(reserve);
     if (camps.length) el.append(this.sec('Bandit camps here', h('div', { class: 'list' }, ...camps.map(q => h('button', { class: 'list-row', onclick: () => this.select({ kind: 'squad', i: q.i }) }, resBadge('Bandits', false, 20), h('span', { class: 'grow' }, 'Bandit camp'), h('span', { class: 'dim' }, q.units + ' fighters'))))));
     el.append(this.sec('Actions', h('div', { class: 'row tight wrap' },
       h('button', { class: 'small', onclick: () => this.focus(r.c[0], r.c[1], 1300) }, icon('target', 14), 'Focus'),

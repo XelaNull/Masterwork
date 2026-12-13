@@ -1,7 +1,7 @@
 -- Ukrainian (uk_UA): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Навички дружини",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Закриті ряди навичок на екрані дружини відкриваються, коли дружинники набувають досвіду: чотири щаблі, у кожному обирається одна навичка (наприклад, «Вишкіл мечника» чи «Тримати стрій»), невелике посилення для кожного дружинника.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Закриті ряди навичок на екрані дружини відкриваються, коли дружинники набувають досвіду: чотири щаблі, у кожному одна навичка на ваш вибір.",
     ["Drill"] = "Муштра",
     ["Sword drill"] = "Вишкіл мечника",
     ["Shield drill"] = "Вишкіл щитника",

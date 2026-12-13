@@ -82,14 +82,19 @@ The mod keeps the record for this while you play, once a game day, and it follow
   Influence or King's Favor, but only while one of your rallied squads with at least 12 men stands in that region;
   otherwise it is dimmed and its tooltip says what is missing. Settings, Claims: the switch for the button and the
   number of men. (The button shows; a click that lays a claim has not been tried yet.)
-- **A fair fight.** A lord whose whole army is hired no longer fights you on the game's easy terms. Each other lord
-  earns silver only from the regions he holds (60 a month each) and must pay his hired companies from it at the price
-  you would pay; his land also feeds only so many men (40 a region). A company he cannot pay or feed leaves his
-  service, and his treasury is kept down to the coin he earned, so he cannot save up for more. When you are
-  outnumbered in a battle your own soldiers fight harder: nothing below three enemies to your two, 15% more attack,
-  defence and block at two to one, 30% at three to one, up to 40%. On the map, the panel of another lord's region has
-  a button, Buy off his hired men: it pays his strongest company (in silver, or in Influence if your treasury is
-  short) to hold back for a month. Its tooltip is the whole account. Settings, A fair fight: every number.
+- **A fair fight.** The other lords now play by your rules. Each has a purse of coin he earned, 60 silver a month
+  for every region he holds, and pays his hired companies what you would pay; his silver in the game is kept down to
+  that purse. A company he cannot pay holds back in battle against you (75% off its attack, defence and block) and
+  then leaves him. His army eats as yours does: every squad he has called to arms, and every squad of a company he
+  hired, needs one food a day for every 20 men, at least one. The numbers are your own Provisions settings. The food
+  comes from the stores of his villages; a region of his with no village gives 2 food a day, enough for 40 men, and
+  what is not eaten that day is gone. His own men eat first, then his hired companies, the dearest last. A squad that
+  goes without for 2 days in a row fights 25% worse against you; after 5 days his hired squads go home. Squads of
+  his that are stood down eat nothing, just like yours. When you are outnumbered in battle your men fight harder:
+  nothing below 3 to 2, +15% at 2 to 1, +30% at 3 to 1, at most 40%. On another lord's region the region panel has
+  a "Buy off his hired men" button: it pays his strongest company to hold back for 30 days, and its tooltip shows
+  his coin, his companies and his food. Not yet: food really leaving his stores (his villages' stock is only counted
+  each day), and his own militia going home when starving (they only fight worse).
 - **Missing words.** Three approval factors that had no name (Starvation, Freezing, Not enough Leather at the
   Marketplace) and the tick box "Skip all future Tutorials", which showed a code name.
 - **The life journal** follows each household when another family leaves the village: the families that stay keep
@@ -353,7 +358,7 @@ A feature can be forced on anyway: under Tuning, in "All settings", in the `comp
 
 ## 12. The editor and the start-up window
 
-**Starting with the game.** Once the installer has been run, the game opens a "Domesday" window each time it starts: the editor's address and a list of what the mod adds. It stays on top of the game while it counts down: 15 seconds the first time, then 12, 10 and 8, and 6 seconds every time after that. Any key, or a click on the window, stops the countdown and the window stays to be read.
+**Starting with the game.** Once the editor's switch "Start with the game" is on (its Game link panel), the game opens a "Domesday" window each time it starts: the editor's address and a list of what the mod adds. It stays on top of the game while it counts down: 15 seconds the first time, then 12, 10 and 8, and 6 seconds every time after that. Any key, or a click on the window, stops the countdown and the window stays to be read.
 
 | | |
 |---|---|
@@ -362,8 +367,8 @@ A feature can be forced on anyway: under Tuning, in "All settings", in the `comp
 | "Don't start the editor", or Esc | the editor is not started this time |
 | the countdown runs out | the window closes and the editor starts in the background |
 
-The editor then runs hidden while the game runs and stops when the game closes, unless a save in it has unsaved edits. An editor you started yourself is left alone; the window says when one is already running. A command window may flash for a moment before the window: the game can only start a program that way. Settings, under "All settings" in the `editor` group: `SHOW_WINDOW` (off: no window, the editor starts hidden), `COUNTDOWN_SEC` (0: the shortening countdown; 1 to 60: always this long), `RESTART_COUNTDOWN` (the next start counts from 15 again), `OPEN_BROWSER`, `STOP_WITH_GAME`, and `ENABLED` (off: the game does not start the editor). Without the installer, `Start Domesday.cmd` starts the editor by hand.
+The editor then runs hidden while the game runs and stops when the game closes, unless a save in it has unsaved edits. An editor you started yourself is left alone; the window says when one is already running. A command window may flash for a moment before the window: the game can only start a program that way. Settings, under "All settings" in the `editor` group: `SHOW_WINDOW` (off: no window, the editor starts hidden), `COUNTDOWN_SEC` (0: the shortening countdown; 1 to 60: always this long), `RESTART_COUNTDOWN` (the next start counts from 15 again), `OPEN_BROWSER`, `STOP_WITH_GAME`, and `ENABLED` (off: the game does not start the editor). `Start Save Editor.cmd`, in the `editor` folder, starts the editor by hand.
 
-**The installer.** Double-click `Install.cmd`. It finds the game (the running game, Steam, Epic or GOG); puts in the tested UE4SS (4.0.0), which comes in the release folder, if the game has none, after explaining and asking (a UE4SS you already have is kept); copies the mod and switches it on; builds the editor on your own computer with the C# compiler that comes with Windows and checks that Windows lets it run; and tells the game where the editor is. Your records and settings are never touched. `Install.cmd -WhatIf` shows what it would do.
+**The installer.** Double-click `Install.cmd`. It finds the game (the running game, Steam, Epic or GOG); puts in the tested UE4SS (4.0.0), which comes in the release folder, if the game has none, after explaining and asking (a UE4SS you already have is kept); and copies the mod and switches it on. It installs the mod only. The editor is a program of its own: `Start Save Editor.cmd`, in the `editor` folder, builds it on your own computer with the C# compiler that comes with Windows, and the editor's switch "Start with the game" tells the game where the editor is. Your records and settings are never touched. `Install.cmd -WhatIf` shows what it would do.
 
 **Opening saves.** The editor reads saves with its own decoder, so nothing else has to be installed. If an Oodle runtime (`oo2core_*_win64.dll`) is found in your Steam library, the editor still uses it, and saves it writes are compressed as the game writes them. Without one, it writes them uncompressed: larger files, which the game reads and compresses again the next time it saves.

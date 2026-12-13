@@ -1,7 +1,7 @@
 -- Ukrainian (uk_UA): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Лорди й листи",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Інші лорди читають ваші листи, відповідають за лічені дні й пишуть вам самі: надсилайте дари, позики, образи, клятви миру чи шлюбний союз і бережіть добре ім'я, яке зважує кожен лорд.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Інші лорди читають ваші листи, відповідають за лічені дні й пишуть вам самі: надсилайте дари, позики, образи, клятви миру чи шлюбний союз.",
     ["A courtesy. Improves relations a little."] = "Ввічливість. Трохи покращує відносини.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Добре вітання — добра й відповідь. Сподіваюся, ми будемо друзями.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Бенкет за такі гроші був би постом із музикою. Лишіть своє срібло собі.",

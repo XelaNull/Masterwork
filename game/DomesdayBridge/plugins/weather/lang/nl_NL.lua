@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "Vannacht is een late vorst ingevallen!",
     ["By every sign it will be a hard one."] = "Alles wijst erop dat het een zware wordt.",
     ["The old folk say they have never seen the signs so plain."] = "De ouden zeggen dat ze de tekenen nog nooit zo duidelijk hebben gezien.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Rampen per seizoen (zware onweersbuien, hagel, stormen, overstromingen, droogte, strenge vorst), elk met dagen van tevoren een voorteken; het werk buiten ligt stil en de mensen rennen naar huis. Licht bij Zwaar; bij Meedogenloos en Extreem kan het weer doden.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Rampen per seizoen (zware onweersbuien, hagel, stormen, overstromingen, droogte, strenge vorst), elk met dagen van tevoren een waarschuwing; mild bij Zwaar, dodelijk bij Meedogenloos en Extreem.",
 }

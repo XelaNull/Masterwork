@@ -1,7 +1,7 @@
 -- Danish (da_DK): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Følgets færdigheder",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Følgeskærmens låste færdighedsrækker åbner sig, efterhånden som dine følgere får erfaring: fire trin, én færdighed valgt på hvert (såsom Sværdøvelse eller Hold linjen), et lille løft for hver følger.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Følgeskærmens låste færdighedsrækker åbner sig, efterhånden som dine følgere får erfaring: fire trin, med én færdighed efter eget valg på hvert.",
     ["Drill"] = "Eksercits",
     ["Sword drill"] = "Sværdøvelse",
     ["Shield drill"] = "Skjoldøvelse",

@@ -8,8 +8,8 @@ break the mod's own features: each plugin runs guarded, and one that keeps faili
 This guide is everything you need. The two samples beside it are complete, working plugins:
 `plugins\popwatch` (only reads) and `plugins\windfall` (writes to the game through a lever).
 
-> Licence: not chosen yet. Until it is, write plugins for your own use; nothing here is published for
-> others to build on.
+> Licence: MIT (the `LICENSE` file at the top of the repository). You may build on this, change it and publish
+> your own plugins; keep the copyright notice.
 
 ## Contents
 
@@ -23,6 +23,7 @@ This guide is everything you need. The two samples beside it are complete, worki
 8. [Seeing your plugin work](#8-seeing-your-plugin-work)
 9. [The HTTP API](#9-the-http-api)
 10. [Versions](#10-versions)
+11. [Native needs](#11-native-needs)
 
 ## 1. Your first plugin in five minutes
 
@@ -66,14 +67,23 @@ return {
     title = "Hello",             -- shown on the Mod page
     version = "1.0.0",
     api = "1",                   -- the Domesday API major version you wrote it for (section 10)
+    needsCore = "1.0.0",         -- optional: the oldest framework version it runs on (section 10)
     about = "One line on what it does.",   -- shown on the game menu's Mods page: one "..." string (section 8)
     author = "you",
 
-    settings = {                 -- optional: the player changes these on the Mod page, under Tuning
+    settings = {                 -- optional: the player changes these on the Mod page, under Tuning,
+                                 -- and on the Mods tab of the game's Settings screen (below: Settings)
         ENABLED = { type = "bool",   default = true, text = "what this switch does" },
         AMOUNT  = { type = "number", default = 8, min = 1, max = 50, text = "what this number means" },
         LABEL   = { type = "text",   default = "x",  text = "..." },
     },
+
+    enums = {                    -- optional: the game's numbers your code holds (below: The game's numbers)
+        { "EBuildingType", "Sawpit", 18 },
+    },
+
+    native = { ... },            -- optional, and rare: what you would like changed inside the game's own
+                                 -- program (section 11). Your plugin must work without it.
 
     start = function(api) ... end,     -- required: register what the plugin does
     stop = function(api) ... end,      -- optional: called when it is switched off or reloaded
@@ -110,6 +120,7 @@ Every function a plugin uses comes from the `api` passed to `start`.
 | `api.pull(lever, args)` | change the game through a proven lever (section 5): returns `ok, what` |
 | `api.store.get()` | your plugin's data: a table, kept in `data\plugin_<name>.lua` |
 | `api.store.save()` | write it now (it is also written when the game saves) |
+| `api.native.apply(id)` and the rest | the native service (section 11): each returns `ok, what` and never raises |
 
 **The weather** (`api.view.weather()`), as the game holds it; each is a strength from 0 to 1 that rises and
 falls gradually, not an on/off switch:
@@ -147,14 +158,89 @@ falls gradually, not an on/off switch:
 - Your data follows the save: the mod keeps a copy of `data\plugin_<name>.lua` with every save and puts it
   back when that save is loaded, so loading an older save brings your data back as it was then.
 - Keep it to plain values: numbers, text, true/false and tables of them.
+- A spare copy is kept for you. Every few minutes, and after the game saves, the mod copies its settings, the
+  record files (your `data\plugin_<name>.lua` among them), the copies kept with the saves, `plugins.txt` and
+  the Mods page's templates to `%LOCALAPPDATA%\ManorLords\Saved\Domesday\`, beside the game's saves, because a
+  mod manager may delete the whole loader folder with everything in it. Every file there is a plain file under
+  its plain name, also where the mod keeps the file in two banks. You do nothing for this, and there is nothing
+  to call. The player
+  can switch it off ("Spare copy of settings and records" in the game's Settings, on the Mods tab); the
+  installer brings the spare back. Only what the mod knows by name is copied: keep your data in `api.store`,
+  not in files of your own under `data\`, which nobody would copy.
 
 **What a command or event answer looks like.** A value that is `nil` is left out of the answer, not sent as
 `null`: `return { a = 1, b = nil }` arrives as `{ "a": 1 }`. When a command throws an error, its answer is
 `{ ok = false, error = "<the message>" }` and the plugin keeps running.
 
-**Settings.** `number` settings may hold fractions (0.3). Changing a setting (on the Mod page or through the
-HTTP API) restarts the plugin with the new value: `stop`, then `start` again. Read `api.settings.KEY` where
-you use it rather than copying it into a local in `start`.
+**Settings.** `number` settings may hold fractions (0.3). Changing a setting (on the Mod page, in the game's
+Settings screen or through the HTTP API) restarts the plugin with the new value: `stop`, then `start` again.
+Read `api.settings.KEY` where you use it rather than copying it into a local in `start`.
+
+**A setting's row in the game.** Every plugin with settings gets a place on the **Mods** tab of the game's own
+Settings screen, with no code: an on/off setting is a checkbox, a number with `min` and `max` a slider, a text
+with `choices` a row of buttons (a free text has no control there and stays in the editor). With nothing but
+`type`, `default`, `min`, `max` and `text`, the row is made for you: `ENABLED` first, as "Active"; the others in
+the order of their keys; `text` as the row's label; a step of 1 for whole numbers and 0.05 for the rest.
+
+You can say more of the row in the setting's own entry. Every field is optional, and a plugin that uses none
+looks as it always did:
+
+| Field | Means | Example |
+|---|---|---|
+| `label` | A short name for the row. `text` then stands under it, as the explanation | `label = "Days between two visits"` |
+| `step` | The slider's step, in the numbers shown | `step = 5` |
+| `unit` | Said after the number: `"days"`, `"s"` (seconds), `"%"`, `"x"` (a multiple: a multiplication sign before the number), or a word of your own (`"m"`) | `unit = "days"` |
+| `scale` | The number shown is the value times this. `min`, `max` and `default` stay the value's own; `step` is in the numbers shown | a share kept as 0 to 1: `scale = 100, unit = "%"` |
+| `choices` | For a text setting: the values it may take, each with the label on its button | `choices = { { value = "all", label = "All" }, { value = "none", label = "None" } }` |
+| `group` | A heading. Rows with the same `group` stand together under it; rows with no group come first | `group = "How often"` |
+| `order` | The row's place, lower first. Rows with no `order` follow, by key. `ENABLED` with no `order` stays first | `order = 2` |
+| `since` | The version of your plugin the setting came with. While your plugin's `version` is that version, the row's explanation begins "New in 1.2.0." | `since = "1.2.0"` |
+| `hide` | `true`: a setting for you, not the player. The editor shows it, the game does not | `hide = true` |
+
+```lua
+settings = {
+    ENABLED = { type = "bool", default = true, text = "Traders come. Off: none do." },
+    EVERY_DAYS = { type = "number", default = 30, min = 10, max = 120, step = 5, unit = "days", order = 1,
+        group = "How often", label = "Days between two visits", text = "About this many game days pass between two traders." },
+    SHARE = { type = "number", default = 0.25, min = 0.05, max = 1, scale = 100, unit = "%", step = 5, order = 2,
+        group = "What he buys", label = "Share of your spare goods he buys", text = "Of each export good, a day." },
+    ANNOUNCE = { type = "choice", default = "notable", order = 3, since = "1.2.0",
+        label = "Which arrivals are announced", text = "Notable: first visits only.",
+        choices = { { value = "notable", label = "Notable" }, { value = "all", label = "All" }, { value = "none", label = "None" } } },
+},
+```
+
+- A choice is a text setting: `api.settings.ANNOUNCE` is `"notable"`. A choice may also be written
+  `{ "notable", "Notable" }`, or as a bare text when value and label are the same.
+- Labels, explanations, headings and choice labels are shown in the player's language when your plugin's
+  language files (`lang\<language>.lua` in your folder) hold them, exactly as `text` always was. Write them as
+  plain `"..."` strings in the entry (`label = "..."`, `group = "..."`), so the translation tools find them.
+- A unit is not added to a label that already says it ("Days between two visits" with `unit = "days"`).
+- A few of the mod's own plugins have their rows written by hand inside the platform instead
+  (`Scripts\domesday_settingsmenu.lua`); for those, that list is used and these fields are not.
+
+**The game's numbers.** The game names many things by number: a building type, a task, a perk effect. These
+numbers move between game versions (in one update every perk effect from 38 up moved down by one), and a plugin
+that holds an old number then quietly does the wrong thing. So when your code holds such a number, name it:
+
+```lua
+enums = {
+    { "ETaskType", "PlantTree", 57 },                -- { the enum, the value's name, the number your code holds }
+    { "EPerkEffect", "HalfFuelCosts", 23, warn = true },
+},
+```
+
+- The names are the game's own, as in `CXXHeaderDump\ManorLords_enums.hpp`. An enum that is not Manor Lords' own
+  is given by its whole path, for example `"/Script/Engine.ECollisionChannel"`.
+- Before your plugin starts, the platform asks the game what each number is called now. If one has another name,
+  or none, the plugin is **refused**: nothing of it runs, and the Mods page, the editor's Mod page and
+  `io\compat_log.txt` say why, for example *the game changed: ETaskType 57 is now TendToTree (was PlantTree)*.
+  Correct the number in your file and the plugin starts again.
+- `warn = true` is for a number your plugin only reports with and never acts on: a mismatch is then a line on
+  the plugin's card, and the plugin runs.
+- Keep each number in one place: a local at the top of your file, used both in the code and in `enums`.
+- The desk tool `tools\namecheck\namecheck.js` checks the same list against the header dump without the game
+  (section 8).
 
 ## 4. Events you can listen to
 
@@ -169,6 +255,7 @@ you use it rather than copying it into a local in `start`.
 | `game.loaded` | `{ slot, level, daysTotal, how, people }` | a save was loaded |
 | `weather.calamity` | `{ kind, sev, title, what, dead, burned, lost, day }` | an extreme storm hit (the weather feature) |
 | `weather.over` | `{ kind, sev, dead, lost, day }` | it passed. `kind`: thunder, hail, gale, flood, drought, frost, late_frost; `sev` 1 to 3 |
+| `events.answered` | `{ id, key, choice, day }` | a card you asked for with the service `events.choice` (section 6) was answered or put away. `choice`: `"a"` or `"b"` (the buttons), `"silent"` (left unanswered for its days), `"unshown"` (the game would not show it) |
 | `person.arrived` | `{ fam, name, role, how, village }` | someone joined a household (`role`: 0 husband, 1 wife, 2 son, 3 daughter, 4 retainer) |
 | `person.died` | `{ fam, name, role, first, village }` | a household member died |
 | `person.left` | the same | a member left the household alive (moved, married out: the game does not say) |
@@ -211,8 +298,22 @@ proven on this game build, the proven way. It returns `true, what` when it worke
 
 | Lever | Args | Does | Returns |
 |---|---|---|---|
-| `store.give` | `{ item, amount }` (amount 1 to 500) | puts goods into your storehouse | `{ item, amount, where }` |
+| `store.give` | `{ item, amount }` (amount 1 to 500); optional `region`, `store` | puts goods into your storehouse | `{ item, amount, where }` |
 | `building.sleep` | `{ type, pause }` | pauses (or with `pause = false` wakes) every workplace of that building number that may pause | `{ type, pause, buildings }` |
+
+`store.give` without the optional arguments uses the first finished storehouse of yours, in whichever region
+that is. Two optional arguments say where instead:
+
+- `region`: the goods go to a store in that region and nowhere else. Give the region itself (a building's
+  `Region`, for example) or its key: its full name, or that name without its first word.
+- `store`: `"storehouse"` (the default) or `"granary"`. Food belongs in a granary.
+
+```lua
+local ok, what = api.pull("store.give", { item = 330, amount = 2, region = camp.Region, store = "granary" })
+```
+
+With either of them the answer also carries `store` and `region`. When you have no finished store of that kind
+in that region the lever answers `false` and says so; it never puts the goods somewhere else.
 
 Common goods numbers: 216 firewood, 16 timber, 17 planks, 15 stone, 171 berries, 279 mushrooms, 30 fish.
 Common buildings: 4 logging camp, 18 sawpit, 36 forager, 14 hunting camp, 89 woodcutter's lodge,
@@ -229,10 +330,53 @@ game, is the `platform_status` command's lever list.
 |---|---|---|
 | `warehouse.timeline` | nothing | `{ current, seq, timeline }`: the warehouse's timeline now |
 | `popwatch.months` | nothing | the popwatch sample's monthly figures (when it runs) |
+| `companies.goodwill` | `company, delta [, why]` | adds to what a travelling company thinks of the player; see below |
+| `events.choice` | one table; see below | shows a choice of yours on the village events' own card |
 | `expertise.workplaceRank`, `.personRank`, `.familyRank` | game objects | ranks in a trade (for the mod's own features) |
 | `quirks.info`, `serviceRecord.lines`, `stewardship.line`, `oxDriving.line` | game objects | lines for the villager card (the mod's own features) |
 
 Name your own services `<plugin>.<what>`.
+
+**`companies.goodwill(company, delta [, why])`** (the travelling companies, `plugins\companies`).
+`company` is the band's name as its offer carries it (`"crazy_goose"`); `delta` is whole points, up or down;
+`why` is a few words for the record. It answers `true` and `{ company, goodwill, change, asked, regard }`, or
+`false` and why (the companies are switched off, no settlement of yours, no company of that name). It never
+raises an error.
+
+- Bounded: the service never moves the number past -50 or 50, and `change` is what it really moved.
+- Records only. The number is kept with the companies' records, which follow the save. No message is shown and
+  nothing in the game is written.
+
+```lua
+local ok, r = api.ask("companies.goodwill", "crazy_goose", 3, "you paid their wounded")
+if ok then api.log("they think " .. r.regard .. " of you now") end
+```
+
+**`events.choice(request)`** (the village events, `plugins\events`). Your choice is shown on the same card as a
+village event. It takes a turn of the village events instead of adding a message, so the player gets no more
+cards than before.
+
+```lua
+local ok, state = api.ask("events.choice", {
+    id = "myplugin",              -- who asks: one card at a time for each id
+    key = "harvest-1",            -- your own name for this card; it comes back with the answer
+    title = "A late harvest", text = "The reeve asks what to do with the last field.",
+    a = "Bring it in", b = "Leave it",   -- the two buttons. No b: a card of news with one button
+    days = 10,                    -- put away unanswered after this many game days (optional)
+    follows = false,              -- true only for the next page of a matter the player has just answered
+})
+```
+
+- It answers `true, "queued"` when taken, and `false, why` when not (village events are off or not ready,
+  `"one at a time"`, no title or text). Asking again with the same `id` and `key` changes nothing and tells
+  how it stands: `true, "queued"` or `true, "shown"`.
+- `{ id = ..., key = ..., cancel = true }` takes the card back.
+- A card waits for the village events' next turn. In a settlement too small for village events (fewer than 15
+  people, unless the player changed that) there are no turns, so it keeps waiting. A card with `follows = true`
+  comes as soon as nothing else
+  waits for an answer.
+- Nothing is applied for you. The answer comes on the bus, a few seconds after the click:
+  `api.on("events.answered", function(d) if d.id == "myplugin" then ... end end)`, with `d.choice` as in section 4.
 
 ## 7. Rules
 
@@ -266,6 +410,16 @@ Name your own services `<plugin>.<what>`.
   yours included, and listed under Events.
 - The mod's log, `...\ue4ss\UE4SS.log`: lines starting `[DomesdayBridge] plugins:`.
 - Your commands, through the HTTP API (next section).
+- **After a game update**, before starting the game with your plugin: let UE4SS write a new header dump of the
+  updated game, then run `node tools\namecheck\namecheck.js` in the repository. Without the game, it compares
+  the game names in every plugin and in the platform with that dump: the numbers you declared in `enums`
+  (section 3), a number with its enum's name in the comment beside it (`local TASK_PLANT = 57   -- ETaskType::PlantTree`),
+  the class paths you wrote out (`"/Script/ManorLords.SMUnit"`), the functions you hook by path, and the class
+  names you give to `FindAllOf` and `FindFirstOf`. It lists the names that are gone and the numbers that now
+  mean something else, and says what it could not judge. It does not see the fields your code reads
+  (`unit.combatExperience`), data tables, or names your code puts together while the game runs: for those, the
+  refusal at start (section 3) and a look in the game remain. `node tools\namecheck\selftest.js` tests the tool
+  itself on a made-up dump.
 
 ## 9. The HTTP API
 
@@ -304,3 +458,180 @@ To find your own events in the warehouse, filter the events by name, for example
 `api = "1"` in your plugin means the Domesday API 1.x. Within 1.x, calls are only ever added, never
 changed or removed. A plugin written for another major version is refused with a plain reason on the
 Mod page, rather than run against an API it was not written for.
+
+Calls are added within 1.x, so a plugin that uses a newer call does not run on every 1.x. Say from which
+version of the framework on it works:
+
+```lua
+needsCore = "1.2.0",
+```
+
+A player whose framework is older than that gets your plugin refused when it starts. Nothing of it runs,
+and its line on the game menu's Mods page names both numbers:
+
+```
+needs Domesday 1.2.0 or newer; this is 1.0.0
+```
+
+- The number is compared with the framework's own version, the one your plugin reads as `api.coreVersion`,
+  part by part: `"1.10.0"` is newer than `"1.9.3"`. A part left out counts as 0, so `"1.2"` is `"1.2.0"`.
+- Leave the field out and nothing is checked, as before.
+- A value that is not a version (`"soon"`, the number `1.2` without quotes) cannot be compared. Your plugin
+  runs, and its card on the Mod page says that the field was not checked.
+- Set it to the version in which the newest call you use was added, not to the version you happen to have.
+
+## 11. Native needs
+
+A few things the game does are out of Lua's reach: a number that is stored inside the game's own program
+code, for example. The mod has a **native service** for those. It is switched **off** unless the player
+turns on "Native helper" in the game's Settings, on the Mods tab. It works only on the exact game build your
+data was made for, and only while a small helper program is running. So:
+
+> **The rule.** Your plugin must do its job without the native service. A native part is an extra. Ask for
+> it, and when the answer is no, carry on with what you can do in Lua. A native part that is not available
+> never switches your plugin off, and the player is told in one quiet line in Settings, nothing more.
+
+You never write native code and you never ship a program. You state, as data, what you need; the service
+checks it, writes it, logs it, and puts it back when your plugin stops.
+
+### Declaring a need
+
+In `plugin.lua`, keyed by Steam's build number (the mod's log names it when the game starts):
+
+```lua
+native = {
+    ["26185246"] = {
+        program = { stamp = 0x6836C1BA, image = 0x9DFD000, size = 161622016 },
+        routines = {
+            path_request = { at = 0x4DBC910, bytes = 32, fnv = "630ad00e15e43676" },
+        },
+        patches = {
+            { id = "offroad_ordinary", about = "ordinary errands weigh off-road ground 20 times, not 10",
+              at = 0x4DBD4AB, expect = "20", write = "A0",
+              window = { before = 24, after = 24, fnv = "8024a1eabf6066b6" },
+              inside = "path_request", class = "one-byte", undo = "restore" },
+        },
+        groups = {
+            roads_in_snow = { "offroad_ordinary",
+                title = "Roads matter more in snow", instead = "The mod uses its own slower pace instead." },
+        },
+    },
+},
+```
+
+Or keep the table in a file of its own beside `plugin.lua` that returns it, and write `native = "native.lua"`.
+A complete example is the mod's `native\data\offroad_26185246.lua`.
+
+| Part | What it says |
+|---|---|
+| `program` | which program this data is for: the time stamp and image size in its header, and its size on disk. Another program: every id answers `off: game version` |
+| `routines` | a routine by name: where it starts (`at`, counted from the program's start), how many of its first bytes are checked (1 to 64), and their hash |
+| `patches` | one place each: `at`; `expect`, the bytes that must be there now; `write`, the bytes to put there (hex, the same length, 1 to 8 bytes); `window`, a hash of the bytes just before and after; `inside`, the routine it sits in; `class`; and `undo = "restore"` |
+| `class` | `"one-byte"`: exactly one byte changes; either helper can do it. `"word"`: 2 to 8 bytes inside one aligned 8-byte cell; only the helper that runs inside the game can, so beside the game it answers `off: cannot do that from outside` |
+| `groups` | patches that belong together: checked together, applied together or not at all. `title` is what the player reads in Settings, `instead` one sentence on what your plugin does without it |
+| `calls` | a game routine to call: `{ id, at, bytes, fnv, shape = "p,i->p", thread = "game" }`. Only the helper inside the game can; there is none yet, so today every call answers `off: no helper` or `off: cannot do that from outside` |
+| `others` | optional, in a patch: `others = { ["24"] = "Another Mod" }` names the bytes another mod is known to put at the same place, so the answer can be `off: used by another mod` |
+
+A hash is the 64-bit FNV-1a of the bytes, written as 16 hex digits. A routine's hash covers its first
+`bytes` bytes. A window's hash covers the `before` bytes before the place and then the `after` bytes after
+it, the place's own bytes left out. Hashes, offsets and single byte values are all that belongs in your
+data: no copies of the game's code.
+
+If anything in a build's block is wrong (a missing hash, a patch with no undo, `write` longer than
+`expect`), that whole block is refused and its ids answer `off: not declared`. Your plugin still starts;
+what was wrong is on its card and in `plugins_status`.
+
+### Asking
+
+```lua
+start = function(api)
+    api.every(10, function()
+        local lying = (api.view.weather() or {}).snowLevel or 0
+        if lying > 0.3 then
+            local ok, why = api.native.apply("roads_in_snow")     -- a group, or one patch
+            if not ok then slowWalkersInLua() end                  -- your plugin's own way
+        else
+            api.native.undo("roads_in_snow")
+        end
+    end)
+end
+```
+
+| Call | What it does |
+|---|---|
+| `api.native.status()` | `{ available, why, helper, build, can, declared, inside, outside }`: is the service usable now, which helper answers (`"inside"`, `"outside"` or none), and why the better one is not in use |
+| `api.native.ready(id)` | `true`, or `false, why`: would `apply` or `call` go through now? Reads only |
+| `api.native.apply(id)` | apply a patch or a whole group. `true` when it is applied (also when it already was), else `false, why`, and then nothing was changed |
+| `api.native.undo(id)` | take your use away; the place goes back to its old bytes when no other plugin uses it |
+| `api.native.call(id, ...)` | call a declared routine: `true, result` or `false, why` |
+| `api.native.set(id, where, value)` | a declared field of a game record. Declared and checked today, not built: `false, "off: not built yet"` |
+
+None of them ever raises an error into your plugin. Call them from your handlers and timers (the game's own
+thread), never from a hook of your own. You do not have to call `undo` when your plugin stops: the service
+does it for you, after your `stop`.
+
+### The reasons
+
+Every `false` comes with one of these, word for word:
+
+| Reason | Meaning | What to do |
+|---|---|---|
+| `off: switched off` | the player has "Native helper" off (the default), or the kill switch file is there | use your Lua way |
+| `off: game version` | the game is not a build you declared, or the program is not the one your data describes | use your Lua way; add a block for the new build when you have its data |
+| `off: no helper` | no helper program is answering | use your Lua way; ask again later |
+| `off: helper refused by Windows` | Windows did not let the helper load or open the game on this PC | use your Lua way |
+| `off: site changed` | the bytes at or around a place are not what you declared | use your Lua way; your data needs checking |
+| `off: used by another mod` | the place holds another mod's known bytes (`others`) | use your Lua way |
+| `off: already used by <plugin>` | another plugin of this mod has the same place with other bytes | use your Lua way |
+| `off: cannot do that from outside` | it needs the helper that runs inside the game | use your Lua way |
+| `busy: saving` | the game is saving | ask again in a few seconds |
+| `off: stopped after a fault` | something went wrong; everything was put back and the service stays off until the game is started again | use your Lua way |
+| `off: not declared` | the id is not in your `native` table, or its block was refused | fix the declaration |
+| `off: not on the game thread` | you called from the wrong place | call from a handler or a timer |
+| `off: bad arguments` | a call's or a field's values do not fit what you declared | fix the call |
+| `off: not built yet` | the part of the service you asked for does not exist yet | use your Lua way |
+
+### What the service does for you
+
+- It checks the game build, the program in memory, the start of every routine and every place of a group
+  before the first write. One thing off, and nothing of the group is written.
+- It writes a line to `io\native_log.txt` **before** every write or call.
+- It counts users. Two plugins that want the same bytes at the same place share it, and it goes back when
+  the last one lets go. A plugin that wants other bytes there is refused.
+- It puts everything back when your plugin stops, when the player switches the helper off, when the file
+  `io\native_off.txt` appears (the kill switch: create it and everything is undone and refused), and after
+  any fault.
+- Nothing is ever written to the game's files. Every change is in memory and is gone when the game closes.
+
+### What the player sees
+
+One line for each of your groups, under your mod's name on the Mods tab of the game's Settings, in the same
+quiet lettering as the rest:
+
+- `Roads matter more in snow: on.`
+- `Roads matter more in snow: not available on this game version (build 27000000). The mod uses its own slower pace instead.`
+- `Roads matter more in snow: not available (the helper is not running). The mod uses its own slower pace instead.`
+
+The same lines stand after your mod's description on the game menu's Mods page. A mod that has native
+parts and no settings of its own still gets its name and these lines on the Mods tab of Settings.
+
+No popup, no letter, no message. The same lines are in `plugins_status`, `native_status` and
+`io\compat_log.txt`.
+
+### The session mark
+
+The service notes in `io\native_session.txt` when a change is in place (`armed`), and when everything has
+been put back (`clean`). A game that is closed while a change is in place leaves the mark `armed`, and the
+next start counts it. That is information only: an ordinary quit with a change on leaves the same mark as a
+crash, because nothing runs when the game closes. So the service does **not** hold itself off for it. It
+writes the count to `io\native_log.txt`, and from two such sessions in a row it shows one quiet line under
+"Native helper" on the Mods tab of Settings:
+
+```
+The last two sessions ended while a change was in place. If the game crashed, switch the native helper off.
+```
+
+The count starts again when everything was put back within a session, after a session in which nothing was
+changed, and when the player switches the helper off. `native_status` gives the count
+(`sessionsEndedWithAChangeInARow`) and the line (`sessionNote`). A fault is another matter and is as strict
+as ever: after a fault the service stays off until the game is started again.

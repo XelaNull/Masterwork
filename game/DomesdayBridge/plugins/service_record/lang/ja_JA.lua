@@ -1,7 +1,7 @@
 -- Japanese (ja_JA): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "軍歴",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "家臣ごとに、奉公日数、戦闘、倒れた仲間と倒した敵の記録をつける。奉公で癖が変わることもある。5戦で古参兵に、大敗の後は傷持ちに、二度逃げれば臆病者に。",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "家臣ごとに、奉公日数、戦闘、倒れた仲間の記録をつける。長い奉公で癖が変わることもある：古参兵、傷持ち、臆病者。",
     ["broke a second time"] = "二度目の敗走",
     ["broke a third time"] = "三度目の敗走",
     ["broke a {n}th time"] = "{n}度目の敗走",

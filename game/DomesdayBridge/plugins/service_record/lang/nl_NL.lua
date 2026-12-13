@@ -1,7 +1,7 @@
 -- Dutch (nl_NL): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Staat van dienst",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Elke volgeling houdt bij hoeveel dagen hij diende, welke veldslagen hij streed en welke kameraden en vijanden vielen. De dienst kan zijn eigenaardigheid veranderen: veteraan na 5 veldslagen, getekend na een zware nederlaag, lafaard na twee keer vluchten.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Elke volgeling houdt bij hoeveel dagen hij diende, welke veldslagen hij streed en welke kameraden vielen, en lange dienst kan zijn eigenaardigheid veranderen: veteraan, getekend of lafaard.",
     ["broke a second time"] = "voor de tweede keer gevlucht",
     ["broke a third time"] = "voor de derde keer gevlucht",
     ["broke a {n}th time"] = "voor de {n}e keer gevlucht",

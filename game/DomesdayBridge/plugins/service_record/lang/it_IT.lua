@@ -1,7 +1,7 @@
 -- Italian (it_IT): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "Stato di servizio",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Ogni gregario tiene il conto dei giorni di servizio, delle battaglie, dei compagni caduti e dei nemici. Il servizio può cambiarne il tratto: veterano dopo 5 battaglie, sfregiato dopo una pesante sconfitta, codardo dopo essere fuggito due volte.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Ogni gregario tiene il conto dei giorni di servizio, delle battaglie e dei compagni caduti, e un lungo servizio può cambiarne il tratto: veterano, sfregiato o codardo.",
     ["broke a second time"] = "ha ceduto una seconda volta",
     ["broke a third time"] = "ha ceduto una terza volta",
     ["broke a {n}th time"] = "ha ceduto per la {n}ª volta",

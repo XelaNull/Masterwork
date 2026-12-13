@@ -212,6 +212,7 @@ namespace Domesday
             RetinueJson(w);
             w.Key("mercs").Arr(); foreach (List<Prop> m in Items("availableMercs")) w.Obj().P("name", S(m, "Name")).P("cost", I(m, "cost")).P("arrivesIn", I(m, "arrivesIn")).End(); w.EndArr();
             w.Key("relations").Arr(); foreach (List<Prop> m in Items("relationshipTags")) w.Obj().P("a", I(m, "pawnA_setupIndex")).P("b", I(m, "pawnB_setupIndex")).P("tag", S(m, "Tag")).End(); w.EndArr();
+            w.Key("reserves"); ReserveRows(w);   // the game's hunting and fishing reserves against its own defaults (Reserve.cs)
             w.End(); return w.ToString();
         }
 

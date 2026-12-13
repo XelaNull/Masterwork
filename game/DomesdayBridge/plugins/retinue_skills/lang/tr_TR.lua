@@ -1,7 +1,7 @@
 -- Turkish (tr_TR): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Maiyet becerileri",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Maiyet ekranının kilitli beceri satırları, vasallarınız deneyim kazandıkça açılır: dört kademe, her birinde seçilen bir beceri (Kılıç talimi ya da Hattı tut gibi), her vasal için küçük bir güçlenme.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Maiyet ekranının kilitli beceri satırları, vasallarınız deneyim kazandıkça açılır: dört kademe, her birinde kendi seçtiğiniz bir beceri.",
     ["Drill"] = "Talim",
     ["Sword drill"] = "Kılıç talimi",
     ["Shield drill"] = "Kalkan talimi",

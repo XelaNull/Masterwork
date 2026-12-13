@@ -21,7 +21,16 @@
 --   structs = { [structPath] = { "field", ... } }
 --   enums   = { [enumPath] = { [number] = "Name", ... } }        the numbers the feature has written into its code
 --   tables  = { [tablePath] = { fields = { ... }, rows = { [rowName] = { lists = { field = minEntries }, first = { field = "value" } } } } }
---   custom  = { { what = "plain words", fn = function() return true | false | nil end } }   (nil = cannot tell yet)
+--             a row may also hold counts = { field = exactEntries }: the list has exactly that many entries.
+--             foreign = "upgrades table" on a table: the rows named are the game's OWN, as we read them live. A
+--             misfit then says nothing of this mod: it is the sign of another mod's pak that replaced the whole
+--             table (the "game_tables" contract below). Whatever is wrong with the table is ONE warning, "Another
+--             mod has replaced the game's upgrades table; ...", wherever it is written, and never switches anything
+--             off; a table that is not found is only "pending".
+--   custom  ={ { what = "plain words", fn = function() return true | false | nil end } }   (nil = cannot tell yet)
+--   native  = { "group id", ... }     the plugin's groups at the native service (domesday_native.lua). Always a
+--             `nice` matter, wherever it is written: a native part that is not available is a warning with the
+--             group's own line, and never switches anything off. Put there by registerNative (below), not by hand.
 -- Field paths: "a.b" goes into a struct field, "a[].b" into the structs of a list.
 
 local M = { version = 1 }
@@ -214,7 +223,7 @@ M.contracts.frontier = {
         },
         structs = { [ML .. "Squad"] = { "unitType", "maxSize" } },
         enums = {
-            [ML .. "ESkillType"] = { [14] = "Encamp", [16] = "BuildSiegeCamp", [19] = "Raiding" },
+            [ML .. "ESkillType"] = { [14] = "Encamp", [15] = "AttackGates", [16] = "BuildSiegeCamp", [19] = "Raiding" },
             [ML .. "EItemType"] = { [293] = "PlateArmor" },
         },
     },
@@ -265,7 +274,7 @@ M.contracts.retinue_skills = {
         },
         structs = { [ML .. "Squad"] = { "unitArr" } },
     },
-    nice = { structs = { [ML .. "Squad"] = { "isEngaged", "rallied" } } },
+    nice = { structs = { [ML .. "Squad"] = { "isEngaged", "rallied", "rallyingStatus" } } },
 }
 
 M.contracts.animal_handling = {
@@ -497,6 +506,57 @@ M.contracts.events = {
     },
 }
 
+-- Another mod's table pak, noticed (2026-12-13; knowledge\crash-rules\old-table-paks-on-a-newer-game.md). A pak that
+-- replaces one of the game's data tables carries the WHOLE table as it was on the day that mod was made: on a newer
+-- game the rows added since are gone, or the rows say something else. We cannot repair that; we can say it. Report
+-- only: nothing ticks for it, nothing is ever switched off, and a misfit is one line in io\compat_log.txt and one
+-- warning in compat_status ("Another mod has replaced the game's upgrades table; parts that depend on it may
+-- misbehave."). No popup, no letter, no message.
+-- What is compared is the game's own table of 0.8.117 (Steam build 26185246) as we read it in the running game
+-- (game\research\audit\table_rows.txt, 2026-12-12), with the reads a contract has always made (FindRow, the length
+-- of a row's list):
+--   upgrades      every one of the game's 62 rows is there (rows "5" and "26" among them)
+--   units         every named row of the game's 29 is there (25; the four divider rows, whose names are only dashes,
+--                 are left out)
+--   development   every named row of the game's 19 is there (17; the two divider rows left out)
+--   companies     the baron's two rows hold 5 and 7 units (game\research\companies.md, read live 2026-11-30; the
+--                 fair_fight plugin holds the same two numbers)
+-- NOT compared: the number of rows. Counting a table's rows is a read no contract makes, so rows a pak ADDS (unit
+-- rows beyond the game's 29) go unnoticed here.
+-- After a game update that changes one of these tables this contract speaks wrongly of "another mod": its lists must
+-- then be read again from the new game, like every other number in this file.
+local function rowsNamed(names, into)
+    local t = into or {}
+    for _, n in ipairs(names) do t[tostring(n)] = t[tostring(n)] or {} end
+    return t
+end
+local function numbered(from, to, into)
+    local t = into or {}
+    for n = from, to do t[#t + 1] = n end
+    return t
+end
+M.contracts.game_tables = {
+    about = "the game's own data tables (another mod's table pak)",
+    reportOnly = true,
+    nice = {
+        tables = {
+            [DATA .. "DT_Upgrades.DT_Upgrades"] = { foreign = "upgrades table",
+                rows = rowsNamed(numbered(100, 116, numbered(5, 45, { 0, 2, 4, "ext" }))) },
+            [DATA .. "DT_UnitTemplates.DT_UnitTemplates"] = { foreign = "unit table",
+                rows = rowsNamed({ "bowMilitia", "militiaFoot", "spearMilitia", "militiaPole", "crossbowMilitia", "retinue_tier1", "retinue_tier3",
+                    "Brigands", "brigandArchers", "brigandPolearms", "Mercenary_Archers", "mercenary_heavy_archers", "mercenary_spearmen",
+                    "mercenary_infantry", "mercenary_crossbowmen", "militia", "basket", "sherwoodBow", "wrong_unit_type", "militiaFoot_testing",
+                    "spearMilitiaTesting", "brigands_old", "retinue_tier1_old", "reginaldsRetinue", "single" }) },
+            ["/Game/UI/Development/DT_RegionDevelopmentTech.DT_RegionDevelopmentTech"] = { foreign = "development table",
+                rows = rowsNamed({ "BambergSmallholders", "OfTheVogtland", "WoodwrightsOfFranconia", "RegensburgGuildsmen", "SmithsOfPassau", "BornOfTheAlps",
+                    "StrasburgMasons", "NurembergProspectors", "WeidenHinterlanders", "BarleyAndBrew", "LeatherAndLoom", "ConsiderateForestHusbandry",
+                    "Zeidlerei", "SmokeAndSeason", "PracticedHusbandry", "Fieldcraft", "FertileStead" }) },
+            [DATA .. "DT_MercenaryCompanies.DT_MercenaryCompanies"] = { foreign = "companies table",
+                rows = { hildebolts_army = { counts = { units = 5 } }, hildebolts_army_large = { counts = { units = 7 } } } },
+        },
+    },
+}
+
 -- ---------------------------------------------------------------- the checker (reads only)
 local valid = Bridge and Bridge.valid or function(o) if o == nil then return false end local ok, v = pcall(function() return o:IsValid() end) return ok and v == true end
 local function find(path)
@@ -655,12 +715,18 @@ local function checkSection(ctx, sec, out, into)
         local name = short(path)
         try("table " .. name, function()
             local dt = find(path)
+            -- (foreign: see the head of this file. Everything found wrong with such a table is one warning, made after
+            -- the last row; a table that is not there says nothing, since a wrong path of ours would look the same.)
+            local foreign = type(spec.foreign) == "string" and spec.foreign ~= "" and spec.foreign or nil
             if not dt then
+                if foreign then pend(name .. " (checked once the game has loaded it)"); return end
                 local onDisk = packageExists(ctx, pkgOf(path))
                 if onDisk == false then miss("the data table " .. name .. " is gone")
                 else pend(name .. " (checked once the game has loaded it)") end
                 return
             end
+            local misfits = 0
+            local miss = foreign and function() misfits = misfits + 1 end or miss
             if spec.fields and #spec.fields > 0 then
                 local rs = dt.RowStruct
                 if not valid(rs) then error("no row layout") end
@@ -678,11 +744,18 @@ local function checkSection(ctx, sec, out, into)
                         local n = #row[field]
                         if n < need.lists[field] then miss(name .. " row " .. rowName .. ": " .. field .. " has " .. n .. " entries, the feature needs " .. need.lists[field]) end
                     end
+                    for _, field in ipairs(sortedKeys(need.counts or {})) do
+                        local n = #row[field]
+                        if n ~= need.counts[field] then miss(name .. " row " .. rowName .. ": " .. field .. " has " .. n .. " entries, not " .. need.counts[field]) end
+                    end
                     for _, field in ipairs(sortedKeys(need.first or {})) do
                         local v = (#row[field] > 0) and row[field][1]:ToString() or ""
                         if v ~= need.first[field] then miss(name .. " row " .. rowName .. ": " .. field .. " starts with \"" .. v .. "\", not \"" .. need.first[field] .. "\"") end
                     end
                 end
+            end
+            if foreign and misfits > 0 then
+                out.warnings[#out.warnings + 1] = "Another mod has replaced the game's " .. foreign .. "; parts that depend on it may misbehave."
             end
         end)
     end
@@ -692,6 +765,33 @@ local function checkSection(ctx, sec, out, into)
             local r = c.fn()
             if r == false then miss(c.what .. " is gone") elseif r == nil then pend(c.what) end
         end)
+    end
+end
+
+-- The native kind (2026-12-13; game\research\native_service_design_2026-12-13.md, 3.4). A plugin's groups at the
+-- native service are asked for their line: nothing when the group is on, ready, or off because the player has the
+-- native helper switched off; otherwise the line a player reads in Settings ("Roads matter more in snow: not
+-- available on this game version (build 27000000). ..."). Whichever section names them, the line is a WARNING: a
+-- missing native part never switches a plugin off (the plugin must work without the service). Reads nothing of the
+-- game: the service answers from what it already knows.
+local function checkNative(contract, out)
+    local list = {}
+    for _, sec in ipairs({ contract.need or false, contract.nice or false }) do
+        if type(sec) == "table" and type(sec.native) == "table" then
+            for _, id in ipairs(sec.native) do if type(id) == "string" then list[#list + 1] = id end end
+        end
+    end
+    if #list == 0 then return end
+    local service = Bridge and Bridge.Native
+    for _, id in ipairs(list) do
+        out.checked = out.checked + 1
+        if not (service and type(service.groupState) == "function") then
+            out.warnings[#out.warnings + 1] = "the native part " .. id .. " is not available (the native service is not loaded)"
+        else
+            local ok, quiet, line = pcall(service.groupState, contract.nativeOf, id)
+            if not ok then out.errors[#out.errors + 1] = "native " .. id .. ": " .. tostring(quiet)
+            elseif quiet == false and type(line) == "string" then out.warnings[#out.warnings + 1] = line end
+        end
     end
 end
 
@@ -708,10 +808,79 @@ function M.check(contract, pass)
     if type(contract) == "table" then
         if contract.need then checkSection(ctx, contract.need, out, "missing") end
         if contract.nice then checkSection(ctx, contract.nice, out, "warnings") end
+        checkNative(contract, out)
     end
     out.ok = #out.missing == 0
     out.ms = math.floor((os.clock() - t0) * 10000 + 0.5) / 10
     return out
+end
+
+-- ---------------------------------------------------------------- the enum numbers a plugin declares (2026-12-13)
+-- Enum numbers move between game versions: against a list written for 0.8.061, every EPerkEffect from 38 up is one
+-- lower in 0.8.117 (knowledge\game\perk-effect-numbers-moved-between-versions.md). A plugin that holds such a number
+-- in its code names it in its plugin.lua:
+--     enums = { { "ETaskType", "PlantTree", 57 }, { "EPerkEffect", "IncreasedForesterSuccessRate", 20, warn = true } }
+-- Each entry: the enum (one of the game's own by its bare name, "ETaskType"; any other by its whole path,
+-- "/Script/Engine.ECollisionChannel"), the value's name, and the number the plugin's code holds for it.
+-- warn = true: the plugin only reports with this number and does not act on it; a mismatch is then a warning.
+-- The plugin loader (domesday_plugins.lua) calls checkEnums when a plugin starts and refuses the plugin on a mismatch.
+-- The desk tool tools\namecheck reads the same declarations and checks them against the header dump.
+--
+-- enumSections only sorts the list into the two sections a contract has (it reads nothing of the game); checkEnums
+-- hands them to check() above, so the read is the one a contract's `enums` have always had: StaticFindObject for the
+-- enum, GetNameByValue for the name it gives the number. Nothing else of the game is touched.
+-- Returns what check() returns: ok is false when a number the plugin acts on now has another name or none, or its
+-- enum is gone. A declaration that cannot be read is an error (reported, refuses nothing).
+function M.enumSections(list)
+    local need, nice, bad = { enums = {} }, { enums = {} }, {}
+    if type(list) ~= "table" then return need, nice, bad end
+    for i, e in ipairs(list) do
+        local enum, name, value = nil, nil, nil
+        if type(e) == "table" then enum, name, value = e[1], e[2], e[3] end
+        if type(enum) ~= "string" or enum == "" or type(name) ~= "string" or name == "" or type(value) ~= "number" or value % 1 ~= 0 then
+            bad[#bad + 1] = "entry " .. i .. " of enums is not { \"EnumName\", \"ValueName\", number }"
+        else
+            local path = enum:find("/", 1, true) and enum or (ML .. enum)
+            local sec = e.warn == true and nice or need
+            local other = (need.enums[path] or {})[value] or (nice.enums[path] or {})[value]
+            if other and other ~= name then
+                bad[#bad + 1] = "enums names " .. short(path) .. " " .. math.floor(value) .. " twice: " .. other .. " and " .. name
+            else
+                sec.enums[path] = sec.enums[path] or {}
+                sec.enums[path][math.floor(value)] = name
+            end
+        end
+    end
+    return need, nice, bad
+end
+function M.checkEnums(list, pass)
+    local need, nice, bad = M.enumSections(list)
+    local out = M.check({ need = need, nice = nice }, pass)
+    for _, b in ipairs(bad) do out.errors[#out.errors + 1] = b end
+    return out
+end
+
+-- A plugin's native groups, as a nice.native entry of its feature's contract. reg = { plugin, groups = { id, ... },
+-- about } puts them there; reg = nil takes them away. A feature with no contract of its own gets one that only
+-- reports (it gates nothing and adds no FORCE_ON setting), so compat_status lists the line with the rest.
+-- The plugin loader calls this when a plugin with a `native` declaration starts or stops; what it registered is
+-- kept in Bridge.G.nativeNice and put back when this file is read again (the last lines of this file).
+function M.registerNative(feature, reg)
+    if type(feature) ~= "string" then return end
+    local c = M.contracts[feature]
+    if type(reg) ~= "table" or type(reg.groups) ~= "table" or #reg.groups == 0 then
+        if type(c) == "table" then
+            if c.nativeOnly then M.contracts[feature] = nil
+            elseif type(c.nice) == "table" then c.nice.native, c.nativeOf = nil, nil end
+        end
+        return
+    end
+    if type(c) ~= "table" then
+        c = { about = tostring(reg.about or feature), reportOnly = true, nativeOnly = true, nice = {} }
+        M.contracts[feature] = c
+    end
+    c.nice = c.nice or {}
+    c.nice.native, c.nativeOf = reg.groups, reg.plugin
 end
 
 -- The game's version as far as it can be read: the project version string, Steam's build number, the size of
@@ -884,4 +1053,8 @@ M.contracts.villager = {
         },
     },
 }
+-- the native groups plugins registered before this copy of the file was read (see registerNative)
+if Bridge and Bridge.G and type(Bridge.G.nativeNice) == "table" then
+    for feature, reg in pairs(Bridge.G.nativeNice) do M.registerNative(feature, reg) end
+end
 return M

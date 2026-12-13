@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "V noci udeřil pozdní mráz!",
     ["By every sign it will be a hard one."] = "Podle všech znamení to bude zlé.",
     ["The old folk say they have never seen the signs so plain."] = "Staří lidé říkají, že tak jasná znamení ještě neviděli.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Sezónní pohromy (velké bouře, krupobití, vichřice, povodně, sucho, tuhé mrazy), každá s předzvěstí několik dní předem; práce venku ustane a lidé utíkají domů. Na úrovni Tvrdé mírné; na úrovních Kruté a Extrémní může počasí zabíjet.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Sezónní pohromy (velké bouře, krupobití, vichřice, povodně, sucho, tuhé mrazy), každá s varováním několik dní předem; mírné při tvrdém počasí, smrtící při krutém a extrémním.",
 }

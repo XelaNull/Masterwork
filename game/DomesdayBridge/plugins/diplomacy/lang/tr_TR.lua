@@ -1,7 +1,7 @@
 -- Turkish (tr_TR): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Lordlar ve mektuplar",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Diğer lordlar mektuplarınızı okur, birkaç gün içinde yanıtlar ve size kendileri de yazar: hediye, borç, hakaret, barış yemini ya da evlilik bağı gönderin ve her lordun tarttığı iyi adınızı koruyun.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Diğer lordlar mektuplarınızı okur, birkaç gün içinde yanıtlar ve size kendileri de yazar: hediye, borç, hakaret, barış yemini ya da evlilik bağı gönderin.",
     ["A courtesy. Improves relations a little."] = "Bir nezaket. İlişkileri biraz iyileştirir.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Güzel bir selam, güzelce karşılanır. Dost olacağımızı umarım.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Böyle bir keseyle verilen ziyafet, ancak çalgılı bir oruç olur. Gümüşünüz sizde kalsın.",

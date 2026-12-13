@@ -1,13 +1,13 @@
-# ---- built program: build it with build.cmd (the C# compiler that ships with Windows)
+# ---- built program: build it with editor\build.cmd (the C# compiler that ships with Windows)
 *.exe
 *.pdb
 *.dll
 
 # ---- the Oodle runtime: proprietary (RAD Game Tools / Epic Games), never ours to share.
-# The editor copies one from a game in the player's own Steam library on first run.
+# The editor copies one from a game in the player's own Steam library on first run. (editor/lib/)
 lib/
 
-# ---- the editor's working data and the player's own things
+# ---- the editor's working data and the player's own things (editor/data/, editor/backups/)
 # data/ holds the player's journals, labels, map notes and backups of mod records, plus material taken from the game
 # (paragraphs.json, diplo_text.json: game data tables and their translations; maps/*/survey.json and ortho/ tiles:
 # map data and pictures captured from the game; schema_main.txt: a survey of the player's own saves).
@@ -21,6 +21,8 @@ backups/
 *.ucas
 *.sig
 UE4SS_ObjectDump.txt
+# the UE4SS release zip a player (or the developer) puts beside Install.cmd for the installer to use: not ours to share
+/UE4SS_v*.zip
 UE4SS.log
 CXXHeaderDump/
 UE4SS_SDK_Backends/
@@ -32,6 +34,7 @@ UE4SS_SDK_Backends/
 **/DomesdayBridge/survey/
 editor_location.txt
 editor_watch.txt
+installed-version.txt
 mods.txt.before-domesday
 
 # ---- decoder test vectors: copies of the player's own saves and their decoded GVAS
@@ -49,7 +52,8 @@ fight_log*.txt
 Thumbs.db
 desktop.ini
 
-# ---- release folder made by make-release.ps1 (holds a copy of UE4SS and, with -IncludeExe, Domesday.exe)
+# ---- the two release folders and their zips, made by game\installer\make-release.ps1 (the mod's holds a copy of
+# UE4SS; the editor's, with -IncludeExe, Domesday.exe)
 dist/
 
 # ---- working material that stays on the developer's machine
@@ -60,8 +64,17 @@ game/research/
 game/NEXT_SESSION.md
 
 # ---- local copies of other people's mods, for study only: never published
-library/
+/library/
 node_modules/
 
 # full-size screen captures; the cropped pictures in docs/images are the ones kept
 docs/images/raw/
+
+# third-party tools downloaded for static study of compiled mod files (not ours to ship)
+/tools/ghidra/
+/tools/jdk25/
+/tools/rea/
+
+# the native service's data blocks (offsets, single bytes and hashes for one game build) are part of the mod: the
+# rule "data/" above would keep them out
+!/game/DomesdayBridge/native/data/

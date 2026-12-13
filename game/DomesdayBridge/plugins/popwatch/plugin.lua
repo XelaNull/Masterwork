@@ -8,7 +8,7 @@ return {
     title = "Population watch",
     version = "1.0.0",
     api = "1",                         -- the Domesday API it was written for
-    about = "A small example mod: on the first day of each month it notes how many people live in your lands and keeps the figures with your save (two years of them unless you set otherwise). It changes nothing in play.",
+    about = "A small example mod: each month it notes how many people live in your lands. It changes nothing in play.",
     author = "Domesday samples",
 
     -- the player can change these in the editor's Mod page; api.settings holds the values in use

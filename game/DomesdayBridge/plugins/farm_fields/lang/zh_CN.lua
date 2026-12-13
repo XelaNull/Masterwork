@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "自有耕地",
     ["None chosen"] = "尚未选定",
     ["Place a small work area on a field to choose it"] = "在耕地上放小工作区域以选定",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "为每座农舍选定要耕作的耕地。把农舍的工作区域缩小后放在某块耕地上，即可将其加入；再放一次则移除。此后农舍只耕作自己的耕地；若彼此相隔较远，就轮流耕作。",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "为每座农舍选定要耕作的耕地：把它的工作区域缩小后放在某块耕地上即可加入，再放一次则移除。",
 }

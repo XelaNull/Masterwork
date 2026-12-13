@@ -1,7 +1,7 @@
 -- Korean (ko_KR): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "영주와 편지",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "다른 영주들이 편지를 읽고 며칠 안에 답하며, 스스로 편지도 보낸다. 선물, 대출, 모욕, 화친의 맹세, 혼인 동맹을 보낼 수 있으며, 모든 영주가 저울질하는 좋은 평판을 지켜야 한다.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "다른 영주들이 편지를 읽고 며칠 안에 답하며, 스스로 편지도 보낸다. 선물, 대출, 모욕, 화친의 맹세, 혼인 동맹을 보낼 수 있다.",
     ["A courtesy. Improves relations a little."] = "예의를 갖춘 인사. 관계가 조금 좋아진다.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "정중한 인사에는 정중한 답이 마땅하오. 우리가 벗이 되기를 바라오.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "그만한 돈으로 차린 잔치라면 풍악 곁들인 금식이 되겠구려. 은화는 넣어 두시오.",

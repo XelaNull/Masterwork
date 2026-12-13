@@ -19,7 +19,7 @@ return {
     ["Snow lying this deep or deeper also slows people, even when none is falling (0 to 1; 0: only falling snow counts)."] = "積雪がこれ以上深ければ、降っていなくても人々は遅くなる（0から1。0：降雪のみを考慮）。",
     ["Weather and pace"] = "天候と歩調",
     ["When a fire breaks out in one of your buildings while it rains (most likely lightning), people near it hurry for a while."] = "雨の中で建物から火が出ると（おそらく落雷）、近くの人々がしばらく急ぐ。",
-    ["Your people react to the weather: in rain and storms they hurry about their work, in heavy snow or thick fog they walk slowly, and those near a fire that breaks out in a storm hurry for a while. Ordinary weather, ordinary pace."] = "住民が天候に反応する。雨や嵐では急いで仕事をこなし、大雪や濃霧ではゆっくり歩き、嵐の中で出た火事の近くにいる者はしばらく急ぐ。いつもの天気なら、いつもの歩調。",
+    ["People hurry through rain and storms and walk slowly through heavy snow and thick fog."] = "人々は雨や嵐の中では急ぎ、大雪や濃霧の中ではゆっくり歩く。",
     ["Rain this hard or harder counts as a storm (about 0.8 to 1 in play). Rain with the game's thunder counts as a storm as soon as it counts as rain."] = "雨がこれ以上激しければ嵐とみなす（実際のプレイでは約0.8から1）。ゲームの雷を伴う雨は、雨とみなされた時点で嵐とみなす。",
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "霧がこれ以上濃ければ濃霧とみなす（ゲームの霧の度合い、0から1）。ゲーム自体は0のままにしているので、主に天気MODの嵐の薄暗がりがこれにあたる。",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "天候による歩調は、仕事の用事（運搬、取りに行く、畑へ向かう）の最中の人にも適用される。OFF：仕事のない人だけ。",

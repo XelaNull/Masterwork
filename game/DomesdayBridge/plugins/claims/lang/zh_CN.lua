@@ -9,7 +9,7 @@ return {
     ["Each time you pay the same lord, the price rises by {step} Silver."] = "每向同一位领主付一次钱，价格就上涨 {step} 银币。",
     ["The mod could not do this in the game. Nothing was taken from you."] = "模组未能在游戏中完成此事。没有扣除你任何东西。",
     ["Claims"] = "领地主张",
-    ["Makes the two dead buttons on the card for another lord's claim work: refute the claim with King's Favor, or pay the claimant silver to withdraw it. Each button's tooltip says what it costs."] = "让其他领主提出领地主张时那张卡片上两个无效的按钮起作用：用国王的青睐驳回主张，或付银币给提出主张的领主让其撤回。每个按钮的提示会说明花费。",
+    ["Answer another lord's claim with King's Favor or silver, and claim a region yourself by the sword where your rallied squad stands."] = "用国王的青睐或银币回应其他领主的领地主张；你已集结的小队所在的地区，也可凭刀剑自行主张。",
     ["On the card for another lord's claim, the King's Favor button refutes the claim and the coins button pays the claimant to withdraw it. Off: both buttons do nothing, as in the game."] = "在其他领主提出领地主张的卡片上，国王的青睐按钮驳回主张，钱币按钮付钱给提出主张的领主让其撤回。关闭：两个按钮都不起作用，与游戏原样相同。",
     ["Silver from your treasury that the coins button pays a lord to withdraw every claim and challenge against you."] = "钱币按钮为让一位领主撤回针对你的所有领地主张和挑战，从你的金库付出的银币。",
     ["Silver added to that price for every time you have already paid the same lord in this game."] = "本局游戏中每向同一位领主付过一次钱，该价格就加收的银币。",

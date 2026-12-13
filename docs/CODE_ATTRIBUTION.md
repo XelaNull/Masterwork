@@ -1,5 +1,13 @@
 # Domesday: code attribution
 
+> **Note, 2026-12-13: the paths below are as read on 2026-11-30.** This audit was left as it was written, and
+> the files it names have moved since. Where it says `src\`, `web\`, `build.cmd`, `run.ps1`, `README.md` or
+> `Start Domesday.cmd`, look in `editor\` (the start file is now `editor\Start Save Editor.cmd`). Where it says
+> `game\tools\editor-launcher.ps1`, `editor-with-game.ps1` or `whats-in.txt`, look in `editor\with-game\`. Where it
+> says `install.ps1`, `uninstall.ps1` or `make-release.ps1` at the top, look in `game\installer\`. This file,
+> `PLATFORM.md`, `REPO_LAYOUT.md` and `THIRD_PARTY.md` are in `docs\`; `README_REPO.md` is retired (its content is
+> in `docs\REPO_LAYOUT.md`). Line numbers have drifted as well. The layout of today is in `docs\REPO_LAYOUT.md`.
+
 Written 2026-11-30 by a read-only audit. Every source file was read in full by one of twelve readers. Each reader had whole files and reported exact line ranges. No project file other than this one was changed, and nothing was run in the game.
 
 **What it covers:**

@@ -18,7 +18,7 @@ return {
     ["Core"] = "Kern",
     ["Fortifications"] = "Vestingwerken",
     ["Add-ons"] = "Uitbreidingen",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Levert tekst die het spel heeft weggelaten: logboekregels, namen en beschrijvingen die het toont als kale codenaam, als lege regel of als Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Levert tekst waar het spel een kale codenaam toont: logboekregels, namen en beschrijvingen.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "De eigen woorden van het spel op het aankruisvakje van een tutorialmelding zetten, waar het spel een codenaam toont.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "De drie tabbladen van de kasteelplanner een naam geven, waar het spel codenamen toont.",
 }

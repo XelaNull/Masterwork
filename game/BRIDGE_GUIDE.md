@@ -42,7 +42,7 @@ Use single-quoted PowerShell here-strings (`@' ... '@`) for multi-line Lua.
 
 ## How features are packaged
 
-**Since 2026-12-01 (PLATFORM.md phase 5) every feature is a built-in plugin:** `<repo>\game\DomesdayBridge\plugins\<name>\plugin.lua`, listed in `Scripts\plugins_builtin.txt` (load order). Each file is the old module's text, unchanged, with a short plugin part at the end that runs the module's tick from the plugin's timer and keeps `Bridge.mods.<name>` (records, settings, the game-update check) under the feature's name. A new feature is best written as a plugin from the start (game\PLUGINS.md). `Sync-Bridge` copies the plugins folder too; a changed plugin.lua reloads by itself. `Scripts\modules.txt` is empty but still read, so the module way below still works:
+**Since 2026-12-01 (`docs\PLATFORM.md` phase 5) every feature is a built-in plugin:** `<repo>\game\DomesdayBridge\plugins\<name>\plugin.lua`, listed in `Scripts\plugins_builtin.txt` (load order). Each file is the old module's text, unchanged, with a short plugin part at the end that runs the module's tick from the plugin's timer and keeps `Bridge.mods.<name>` (records, settings, the game-update check) under the feature's name. A new feature is best written as a plugin from the start (game\PLUGINS.md). `Sync-Bridge` copies the plugins folder too; a changed plugin.lua reloads by itself. `Scripts\modules.txt` is empty but still read, so the module way below still works:
 
 Each feature is one file `<repo>\game\DomesdayBridge\Scripts\mod_<name>.lua` plus its name on a line in `Scripts\modules.txt`.
 A module sets `Bridge.mods["<name>"] = { tick = function() ... end }` (tick runs every 3 seconds on the game thread, wrapped in pcall) and may define `Bridge.commands.<name>_status = function() return {...} end` for inspection.
@@ -53,7 +53,7 @@ A module must be idempotent (it is re-run on every reload), cheap per tick (well
 
 - The player is in a live game. Do not kill, restart or pause the game, do not load or write saves, do not move the camera or change game speed.
 - Investigation must be read-only unless a small, reversible experiment is the only way to learn something; then change ONE object, record the old value, and put it back in the same call or the next one.
-- Only edit your own module file (and add your line to modules.txt). Never edit main.lua, commands.lua, another module, anything under `<repo>\src` or `web`, or any file in the game's install except through Sync-Bridge.
+- Only edit your own module file (and add your line to modules.txt). Never edit main.lua, commands.lua, another module, anything under `<repo>\editor\src` or `editor\web`, or any file in the game's install except through Sync-Bridge.
 - Do not download anything. Do not touch the pak files or try to obtain their key.
 - Say plainly what you verified by running it and what is only inferred from names.
 
@@ -160,7 +160,7 @@ How it works now:
 - **Rules:** never call `LoopAsync`, `ExecuteWithDelay` or build closures in a key-bind callback; per-frame work goes
   through `Domesday.onFrame`; delayed work through `Bridge.after`.
 
-## The platform core (Scripts/domesday_core.lua, PLATFORM.md)
+## The platform core (Scripts/domesday_core.lua, docs/PLATFORM.md)
 
 A feature talks to others only through the core (global `Domesday`, also `Bridge.Domesday`):
 - **Something happened** → `Domesday.emit("weather.calamity", info)`; listeners `Domesday.on(event, owner, fn)`.

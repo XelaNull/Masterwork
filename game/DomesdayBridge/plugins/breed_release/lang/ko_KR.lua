@@ -1,7 +1,7 @@
 -- ko_KR: Domesday texts of breed_release.
 return {
     ["Breed and release"] = "번식과 방사",
-    ["A hunting camp can buy breeding pens: an upgrade button on the camp's own panel, paid once in Regional Wealth. Hares are bred there and released in the woods nearby, so the herds near that camp regrow faster while a family works there."] = "사냥 야영지는 번식 우리를 살 수 있습니다. 야영지 패널에 있는 업그레이드 버튼이며, 지역 자산으로 한 번만 지불합니다. 그곳에서 산토끼를 길러 근처 숲에 풀어 주므로, 가족이 그곳에서 일하는 동안 야영지 근처의 무리가 더 빨리 회복됩니다.",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster."] = "사냥 야영지는 자기 패널에서 번식 우리를 살 수 있다. 그곳에서 기른 산토끼 덕분에 야영지 근처의 무리가 더 빨리 회복된다.",
     ["Hunting camps offer breeding pens on their panel (an upgrade, paid once). A camp with pens and a family assigned breeds hares and releases them nearby, so those herds regrow faster. Off: no button, and the game's own pace."] = "사냥 야영지의 패널에 번식 우리(한 번 지불하는 업그레이드)가 표시됩니다. 우리가 있고 가족이 배정된 야영지는 산토끼를 길러 근처에 풀어 주므로 그 무리가 더 빨리 회복됩니다. 끄기: 버튼 없음, 게임 본래 속도.",
     ["Regional Wealth a hunting camp's breeding pens cost, paid once by the camp's region when you click the upgrade on its panel."] = "사냥 야영지의 번식 우리에 드는 지역 자산. 패널의 업그레이드를 클릭하면 야영지가 속한 지역이 한 번 지불합니다.",
     ["How much faster a herd near a camp with pens regrows, against the game's own pace (2: about twice as fast). Now and then a herd waits a little, so that herds elsewhere keep the game's own pace."] = "우리가 있는 야영지 근처의 무리가 게임 본래 속도에 비해 얼마나 빨리 회복되는지(2: 약 두 배). 다른 곳의 무리가 게임 본래 속도를 유지하도록 무리가 가끔 잠시 기다립니다.",

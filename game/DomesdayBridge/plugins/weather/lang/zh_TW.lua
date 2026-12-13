@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "夜裡降下了一場晚霜！",
     ["By every sign it will be a hard one."] = "種種跡象都顯示，這一場來勢不輕。",
     ["The old folk say they have never seen the signs so plain."] = "老人家說，他們從沒見過這麼明顯的徵兆。",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "應季的災害（大風暴、冰雹、大風、洪水、乾旱、嚴霜），每一場都會提前數天出現徵兆；戶外工作暫停，人們往家裡跑。嚴酷難度下較輕微；殘酷與極端難度下，天氣會奪人性命。",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "應季的災害（大風暴、冰雹、大風、洪水、乾旱、嚴霜），每一場都會提前數天出現預警；嚴酷難度下較輕微，殘酷與極端難度下會致命。",
 }

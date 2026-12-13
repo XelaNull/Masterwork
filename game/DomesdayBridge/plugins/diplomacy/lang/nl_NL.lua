@@ -1,7 +1,7 @@
 -- Dutch (nl_NL): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Heren en brieven",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Andere heren lezen uw brieven, antwoorden binnen enkele dagen en schrijven u zelf: stuur geschenken, leningen, beledigingen, vredeseden of een huwelijksband, en houd een goede naam hoog die elke heer meeweegt.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Andere heren lezen uw brieven, antwoorden binnen enkele dagen en schrijven u zelf: stuur geschenken, leningen, beledigingen, vredeseden of een huwelijksband.",
     ["A courtesy. Improves relations a little."] = "Een beleefdheid. Verbetert de betrekkingen een beetje.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Een eerlijke groet, eerlijk beantwoord. Ik hoop dat wij vrienden zullen worden.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Een feestmaal met zo'n beurs zou een vasten met muziek worden. Houd uw zilver.",

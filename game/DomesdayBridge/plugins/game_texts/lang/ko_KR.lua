@@ -18,7 +18,7 @@ return {
     ["Core"] = "중심부",
     ["Fortifications"] = "방어 시설",
     ["Add-ons"] = "부속 시설",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "게임이 빠뜨린 문구를 채워 넣습니다. 게임이 코드 이름 그대로, 빈 줄로, 또는 Todo로 표시하는 기록 줄, 이름, 설명이 대상입니다.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "게임이 코드 이름 그대로 표시하는 곳에 문구를 채워 넣습니다. 기록 줄, 이름, 설명이 대상입니다.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "튜토리얼 메시지의 체크 상자에서 게임이 코드 이름을 표시하는 자리에 게임 자체의 문구를 넣습니다.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "성 설계 화면의 탭 세 개에서 게임이 코드 이름을 표시하는 자리에 이름을 붙입니다.",
 }

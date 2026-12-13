@@ -19,7 +19,7 @@ return {
     ["Snow lying this deep or deeper also slows people, even when none is falling (0 to 1; 0: only falling snow counts)."] = "이만큼 이상 쌓인 눈은 내리지 않을 때도 사람들을 느리게 한다(0에서 1. 0: 내리는 눈만 친다).",
     ["Weather and pace"] = "날씨와 걸음",
     ["When a fire breaks out in one of your buildings while it rains (most likely lightning), people near it hurry for a while."] = "비가 오는 동안 건물에 불이 나면(대개 번개 탓) 근처 사람들이 한동안 서두른다.",
-    ["Your people react to the weather: in rain and storms they hurry about their work, in heavy snow or thick fog they walk slowly, and those near a fire that breaks out in a storm hurry for a while. Ordinary weather, ordinary pace."] = "주민들이 날씨에 반응한다. 비와 폭풍 속에서는 서둘러 일하고, 폭설이나 짙은 안개 속에서는 천천히 걸으며, 폭풍 중에 난 불 근처에 있는 이들은 한동안 서두른다. 평범한 날씨에는 평범한 걸음.",
+    ["People hurry through rain and storms and walk slowly through heavy snow and thick fog."] = "사람들은 비와 폭풍 속에서는 서두르고, 폭설과 짙은 안개 속에서는 천천히 걷는다.",
     ["Rain this hard or harder counts as a storm (about 0.8 to 1 in play). Rain with the game's thunder counts as a storm as soon as it counts as rain."] = "이만큼 이상 거센 비는 폭풍으로 친다(실제 플레이에서 대략 0.8에서 1). 게임의 천둥을 동반한 비는 비로 치는 순간부터 폭풍으로 친다.",
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "이만큼 이상 짙은 안개는 짙은 안개로 친다(게임의 안개 수준, 0에서 1). 게임 자체는 0으로 두므로, 대개는 날씨 모드가 만드는 폭풍의 어스름이 여기에 해당한다.",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "날씨에 따른 걸음 속도가 일하러 오가는 사람(나르기, 가져오기, 밭에 가기)에게도 적용된다. 끄기: 할 일이 없는 사람에게만.",

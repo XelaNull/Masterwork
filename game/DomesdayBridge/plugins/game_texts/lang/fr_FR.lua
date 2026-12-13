@@ -18,7 +18,7 @@ return {
     ["Core"] = "Cœur",
     ["Fortifications"] = "Défenses",
     ["Add-ons"] = "Annexes",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Fournit les textes que le jeu a omis : lignes du journal, noms et descriptions qu'il affiche sous la forme d'un simple nom de code, d'une ligne vide ou du mot Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Fournit des textes là où le jeu affiche un simple nom de code : lignes du journal, noms et descriptions.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Mettre les mots du jeu lui-même sur la case à cocher d'un message de tutoriel, là où le jeu affiche un nom de code.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Nommer les trois onglets du planificateur de château, là où le jeu affiche des noms de code.",
 }

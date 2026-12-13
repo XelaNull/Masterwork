@@ -8,7 +8,25 @@
 --     flag; a temperature curve by day of the year. These fields are kept in the save.
 --   * The game's own "Weather Events" option (0 none, 1 balanced, 2 difficult) lets rain ruin goods left in the
 --     open, thunder start fires and summer drought kill crops; a winter without firewood lets people freeze.
---   * Nothing more: no great storms, floods, gales, hail, hard frosts or bad years.
+--     CORRECTED 2026-12-13, read from the game's decompiled program (research\redundancy_audit_2026-12-13\
+--     D_work_trade_weather.md section 3), untested in play:
+--       - Goods: only stacks OVER a building's storage limit lose anything (1 to 10 units a wet day, never more
+--         than the overflow). On Balanced only every second rain is a "damaging" one; in the others the log line
+--         is a warning and nothing is lost. Nothing within a store's limit is ever lost.
+--       - Thunder: the game's spawnThunder is a FLASH and its sound near the camera, NOT a strike. It does nothing
+--         unless the game's own thunderstorm switch is on and the rainfall is above 0.3. Only on Difficult, only in
+--         a damaging rain, only after day 300 of a game, one flash in 50 sets a building on fire, and that building
+--         is a random one of the whole map (another lord's too). On Balanced lightning never starts a fire. Each
+--         call sets the game's own thunder timer again (8 to 14 seconds).
+--       - Drought: decided at a month's start (days 183 to 241 of the year, little rain, 1 chance in 11), it lasts
+--         exactly one month: at the next month start the game clears the flag, whoever set it. With Weather Events
+--         at 0 the game never sets and never clears it. While the flag is on the game itself withers crops slot by
+--         slot, ADDS 0.04 TO THE FOOD SPOILAGE RATE and makes fire spread more easily. For ponds only the picture
+--         was found to change (a guess: visual only).
+--       - The game's start-fire routine tests nothing about the building (built, flammable, whose, what kind): the
+--         game's own callers test first. So does this plugin since 2026-12-13 (LEVERS.FIRE.may).
+--   * Nothing more: no great storms, floods, gales, hail, hard frosts or bad years. (The reading found no effect of
+--     rain, snow, wind or cold on work, walking, health or buildings beyond the above.)
 --
 -- What this adds: a level (off, harsh, brutal, extreme) and seven calamities fitted to the season: the great
 -- thunderstorm, hail, the great gale, the deluge, drought and wildfire, the great frost, the late frost; and at
@@ -35,7 +53,8 @@
 -- The settings below: the comment on a setting's own line is shown to the player (the editor's Mod page, under "All
 -- settings"), so it is in plain words; the reasons are here. HAILSTONES is weather_hail.lua, off since 2026-12-01:
 -- its pour and fast-snow run on the task loop, the suspect of four crashes. SMOOTH_TASK: the same suspicion, see
--- smoothTo. REAL_GALE writes every frame, from the camera pawn's tick.
+-- smoothTo. REAL_GALE writes every frame, from the camera pawn's tick. The SHELTER_ settings: the reasons for 25 at a
+-- time and for a day and a half are with the code ("shelter: people kept at home while it rages").
 
 local CONFIG = {
     ENABLED = true,            -- false: every pause, pace and spoilage change this feature made is put back, and nothing more happens
@@ -63,9 +82,10 @@ local CONFIG = {
     SKY_GATHER_RATE = 0.06,    -- How fast the sky turns before a calamity: the share of the remaining change made every 3 seconds.
     SKY_RAGE_RATE = 0.2,       -- How fast the sky turns while a calamity rages, and while it clears after: the share of the remaining change made every 3 seconds.
     SKY_CLEAR_DAYS = 0.4,      -- how long (game days) the sky is helped back to the game's own weather afterwards
-    SHELTER_MIN_SEV = 2,      -- people run for home in a storm, hail, gale, flood or frost of at least this severity (1-3)
-    SHELTER_PER_PASS = 12,     -- most people sent home every 15 seconds
-    SHELTER_TRIES = 3,         -- how often one person found out of doors again is sent again, per calamity
+    SHELTER_MIN_SEV = 2,      -- people run for home and stay there in a storm, hail, gale, flood or frost of at least this severity (1-3)
+    SHELTER_PER_PASS = 25,     -- most people started for home at one time (every 3 seconds until all are on their way)
+    SHELTER_TRIES = 3,         -- how often one person is started for home again when the order did not take or other work called them away, per calamity
+    SHELTER_MAX_DAYS = 1.5,    -- longest one person is kept from work in one calamity, in game days; after that they go about their work again (0: no limit)
     USE_GAME_SETTING = true,
 }
 if Bridge.applySettings then Bridge.applySettings("weather", CONFIG) end   -- the player's own values from data/settings.lua
@@ -114,7 +134,7 @@ S.broken = S.broken or {}      -- lever -> what went wrong (a call that threw: n
 S.pulled = S.pulled or {}      -- lever -> calls made this session
 S.watch = S.watch or {}        -- test steps watched for a while after they ran
 S.alive0 = S.alive0 or {}      -- calamity -> the people alive when it began (for the frost's own dead)
-S.sheltered = S.sheltered or {}
+S.sheltered = nil              -- (until 2026-12-13: who had been sent home once. Now S.shelter: who is held, see SH.state)
 
 -- ---------------------------------------------------------------- the game's numbers
 local WELLS = { [21] = true, [114] = true }
@@ -364,20 +384,41 @@ local LEVERS = {
     DARK = { use = "SKY", about = "the sun's exposure lowered while a storm rages, so the day goes dark (put back after)" },
     GLOOM = { use = "SKY", about = "the game's fog thickened while a storm rages, to darken the day (put back after)" },
     SKY_NOW = { use = "SKY", about = "the sky's present rain, snow, cloud and wind brought to the held targets in minutes (the game alone takes days)" },
-    DROUGHT = { about = "the game's own drought flag (it withers crops, spoils food and shrinks ponds itself)" },
-    SHELTER = { about = "people out of doors run home (a copy of the game's own Going Home task)" },
-    THUNDER = { about = "the game's own lightning strike" },
-    FIRE = { about = "a building set on fire (the game's own fire, fire fighting and spread)" },
+    DROUGHT = { about = "the game's own drought flag (the game then withers crops, spoils food faster and lets fire spread more easily by itself; it clears the flag at each month start and this feature sets it again)" },
+    SHELTER = { about = "people out of doors run home and are kept there while it rages (the game's own Going Home, Go To Location, Delaying and Lazy tasks)" },
+    THUNDER = { about = "the game's own thunder: a flash and its sound near the camera, only while the game's own thunderstorm is on and it rains hard; it is not a strike on a building (the fires of a storm are this feature's own, lever FIRE)" },
+    FIRE = { about = "a building set on fire (the game's own fire, fire fighting and spread); only a finished building that the game itself calls flammable" },
     DEMOLISH = { about = "unfinished building work blown down (refunded)" },
     COLLAPSE = { about = "a roof falls in (the game's own collapse, which may crush a worker)" },
     CROPS = { about = "a field's standing crop lost (the ploughing is kept)" },
     DEATH = { about = "a villager killed by the weather" },
 }
+-- (2026-12-13) The game's start-fire routine tests nothing about the building it is called on; the game's own
+-- callers first ask the building's isFlammable() and whether it is built (read from the game's decompiled program,
+-- untested in play). So before every StartFire of ours: the building is finished (Data.constructed, read in survey)
+-- and its own isFlammable() says true. A refusal is counted (weather_status, fireRefused) and no call is made.
+-- isFlammable is a read-only function of the game's building class with a true/false answer (the header listing
+-- and the object dump); it was never called by this pack before, so a call that fails refuses the fire too.
+LEVERS.FIRE.may = function(e)
+    local why = nil
+    if type(e) ~= "table" or e.obj == nil then why = "gone"
+    elseif e.built ~= true then why = "unfinished"
+    else
+        local ok, v = pcall(function() return e.obj:isFlammable() end)
+        if not ok then why = "unreadable" elseif v ~= true then why = "notFlammable" end
+    end
+    if not why then return true end
+    local R = type(S.fireRefused) == "table" and S.fireRefused or { unfinished = 0, notFlammable = 0, unreadable = 0, gone = 0 }
+    S.fireRefused = R
+    R[why] = (R[why] or 0) + 1
+    R.last = why .. ": " .. tostring(type(e) == "table" and e.key or nil)
+    return false, why
+end
 local LEVER_ORDER = { "PAUSE", "PACE", "WINDFALL", "LOGWORDS", "LOG", "SPOIL", "GAME_SETTING", "STORES", "SKY", "SKY_NOW", "DARK", "GLOOM", "DROUGHT", "SHELTER", "THUNDER", "FIRE", "DEMOLISH", "COLLAPSE", "CROPS", "DEATH" }
 -- what each step of a toll needs
 local ACT_LEVER = { strike = "THUNDER", fire = "FIRE", kill = "DEATH", flatten = "CROPS", drown_field = "CROPS", nip = "CROPS", unroof = "DEMOLISH",
     windfall = "WINDFALL", damp = "SPOIL", soak = "STORES", burn = "STORES", parch = "DROUGHT" }
-local ACT_WORDS = { strike = "lightning strike", fire = "fire", kill = "death", flatten = "field flattened", drown_field = "low field drowned", nip = "young field frozen",
+local ACT_WORDS = { strike = "lightning flash", fire = "fire", kill = "death", flatten = "field flattened", drown_field = "low field drowned", nip = "young field frozen",
     unroof = "scaffolding or roof brought down", windfall = "windfall wood", damp = "damp stores", soak = "grain soaked", burn = "day of firewood burned", parch = "the game's own drought" }
 
 local function loadProven()
@@ -912,10 +953,16 @@ end
 -- walking pace, held the way animal_handling holds an ox: the game's own value is remembered per unit and put back
 local EPS = 0.001
 local function sane(v) return type(v) == "number" and v == v and v > 1 and v < 100 end
+-- The game's own Speed of a unit now showing `cur` (m: what was remembered of it, or nil).
+-- The game works Speed out afresh at every equip and unequip (goods in hand, a tool, a handcart, clothes): 15.625 x
+-- the body item's row value (knowledge/game/inside-walking-speed.md, read from decompiled game code, untested). So a
+-- value that is no longer the one written here is the game's own again, whatever it is, and the next look builds on
+-- it (until 2026-12-13 a value outside half to twice the remembered one was taken for junk and written over: that
+-- fought the game). Only something that is no walking pace at all falls back on the remembered value.
 local function ownSpeed(cur, m)
     if m then
-        if type(cur) == "number" and math.abs(cur - m.wrote) <= EPS then return m.base end
-        if not sane(cur) or cur < m.base * 0.5 or cur > m.base * 2 then return m.base end
+        if type(cur) == "number" and math.abs(cur - m.wrote) <= EPS then return m.base end     -- still ours
+        if not sane(cur) then return m.base end
         return cur
     end
     if sane(cur) then return cur end
@@ -930,12 +977,15 @@ local function setPace(u, key, factor)
     S.speed[key] = { base = base, wrote = want }
     return true
 end
+-- Give the game's own pace back and forget the unit. The remembered value is written only while the field still
+-- holds what was written here (or no walking pace at all); any other value is the game's own already (it reset the
+-- unit at an equip or unequip) or another feature's, and is left as it is.
 local function releasePace(u, key)
     local m = S.speed[key]
     if not m then return end
     local cur = u.Speed
-    local base = ownSpeed(cur, m)
-    if base and (type(cur) ~= "number" or math.abs(cur - base) > EPS) then u.Speed = base end
+    local ours = type(cur) == "number" and math.abs(cur - m.wrote) <= EPS
+    if (ours or not sane(cur)) and sane(m.base) and (type(cur) ~= "number" or math.abs(cur - m.base) > EPS) then u.Speed = m.base end
     S.speed[key] = nil
 end
 local function releaseAllPace()
@@ -956,9 +1006,10 @@ local function heldElsewhere(p)
     end
     return false
 end
-local function pace(w, factor)
+-- (list: the villagers already read this tick, when the shelter pass shares them)
+local function pace(w, factor, list)
     local n = 0
-    for _, p in ipairs(villagers(w)) do
+    for _, p in ipairs(list or villagers(w)) do
         if heldElsewhere(p) then
             S.speed[p.key] = nil                  -- another feature has this one now: ours is dropped without a write
         elseif WORK_TASKS[p.task] then
@@ -1034,8 +1085,12 @@ local GLOOM_OF = { thunder = 0.45, hail = 0.6, flood = 0.4, gale = 0.3, frost = 
 -- DARK: the share of the sun's usual exposure a kind leaves at severity 3 (lesser ones darken less). The sun is the
 -- map's DirectionalLightActor_C; its globalExposure (2.4 on Foothills) is not rewritten by its blueprint: tested
 -- 2026-12-01, 2.4 -> 1.2 held for 30 s and the player saw the day go darker, then back. (The game's own storm
--- switch, TemporalComponent.enableThunderstorm, is reset by the game within seconds; its storm_exposure acts only
--- through lerpedStorm, which stayed 0.)
+-- switch, TemporalComponent.enableThunderstorm, was seen reset by the game within seconds of our write; its
+-- storm_exposure acts only through lerpedStorm, which stayed 0. NOT CONFIRMED by the reading of the game's
+-- decompiled program on 2026-12-13: there the switch is written at the day change (off in winter and when the rain
+-- counter runs out), at a rain roll (set anew, on 1 time in 4) and at a drought's start (off); nothing was found
+-- that resets it within seconds. The live observation stands until it is measured again with the day clock in
+-- view; a likely cause is a day change soon after the write.)
 -- Half (1.2) read as "evening time" to the player, who asked for darker: storms go past that.
 local DARK_OF = { thunder = 0.35, hail = 0.4, flood = 0.5, gale = 0.6, frost = 0.7, late_frost = 0.9 }
 local function sunActor()
@@ -1257,78 +1312,837 @@ local function wakeOwn(w, D, T)
     end
 end
 
--- people out of doors run home: a copy of the Going Home task somebody of the same house is already on
-local function copyTask(t)
+-- ---------------------------------------------------------------- shelter: people kept at home while it rages
+-- 2026-12-01, the player: "villagers should take shelter in exceptionally bad weather". 2026-12-13: "does not work
+-- properly". Until then a person was sent home once and nothing kept them there: the game handed out work again and
+-- they walked back out into the storm (12 people every 15 seconds, at most 3 times each, in a calamity that lasts
+-- 20 seconds to 4 minutes of play: a game day is 40 seconds at normal speed).
+--
+-- Now sheltering is a state, held for as long as the calamity rages, the way the Village Festivals mod leads its
+-- people (knowledge/techniques/leading-villagers-with-settask.md): the game undoes almost every order within
+-- seconds, so no order is trusted to last. Each person's first task is looked at on every weather tick (3 s) and set
+-- again when the game has replaced it.
+--   "go"    on the way: Going Home (53) copied from a housemate already on it; else the "kick": Delaying (19) at
+--           the person's own place and, half a second later, Go To Location (17) to the house (a 17 given over a
+--           running or finished 17 starts no path search). A 17 of ours found without a path is kicked again.
+--   "held"  at home: within ARRIVE_M of the house (a radius: the game ends a path short of the spot). Delaying at
+--           the person's own place, given again whenever the game has put idling or outdoor work in its place.
+--   "away"  the game gave them indoor work (carrying to the market, a craft, a stall). That is not fought. Found
+--           idle or at outdoor work again, they are held or walked home again.
+--   let go: Delaying at the own place and the label cleared (the game then hands out work); whoever still stands in
+--           Delaying 15 s later gets a Lazy task (30), the game's idle state from which it gives work. One function,
+--           SH.release, for every way out; safe to call twice.
+-- Never taken or held: retainers and soldiers (villagers() leaves them out); anyone called to arms, fighting,
+-- fleeing or fetching arms; anyone another feature leads (SH.elsewhere); anyone with something in the hand or on the
+-- back (goods, a tool, a bucket, a cart: taken like that they keep it); the ploughman with his ox or plough; anyone
+-- already at home by the game's own doing (going home, eating, warming up); and nobody at all while a building of
+-- the village burns: then everyone is let go at once, to fight it, and taken in again when the fire is out.
+-- Sons and daughters are taken like their parents (they work and walk as they do; the old code sent them too).
+-- So that the village does not starve: only from SHELTER_MIN_SEV up, only while it rages, indoor work is never taken
+-- from anybody, and nobody is kept longer than SHELTER_MAX_DAYS in one calamity, counted from when they were first
+-- taken. A day and a half (a minute of play at normal speed) covers every thunderstorm and hailstorm whole and most
+-- of a gale; in a flood or a great frost (3 to 6 days) it is the first day and a half, after which stalls, fuel and
+-- building go on (a frost in which nobody carries fuel kills).
+-- How many at a time: SHELTER_PER_PASS people are started for home in one pass, 25 by default: the most the Village
+-- Festivals mod leads at once, so the largest batch of walk orders this game has been shown to take in one step.
+-- The passes come on every tick (3 s) while people are still waiting their turn, then on every second tick (the
+-- one on which the pace reads the villagers anyway): a town of 200 is on its way in under half a minute. Delaying
+-- orders (no path is searched for them) have a cap of their own, REHOLD a pass, handed round in turn.
+-- The game calls: unit:setTask with types 53, 17, 19 and 30, and unit.taskLabelOverride. Every order that takes or
+-- holds goes through pull("SHELTER"). Letting go is not behind the switch (a switch turned off must not leave
+-- anybody standing); after a setTask that threw it only clears the label.
+-- Read from the decompiled game code on 2026-12-13 (knowledge/game/inside-settask.md; untested live), and kept to
+-- here: a setTask over a task the person already has clears taskLabelOverride, so every label is set AFTER its
+-- order, also after the second half of the kick; ID is -1 on every task built here (it is a field-work slot number);
+-- a task to (0, 0, 0) is ended by the game at once, so no order is given to a place that reads as zeros
+-- (SH.nowhere); a Delaying never holds longer than about 4 of the game's time units, which is why the hold is given
+-- again on every look. The game's own way indoors is Garrison (53) with the house as targetBuilding: built by hand
+-- it is a THIRD way home, for the watched test step only (SH.garrison, how = "garrison"), not for the storm.
+-- The mark for other features: Bridge.G.taken[<the unit's path>] = "weather" while a person is on the way or held
+-- (the key animal_handling's mem uses). Other owners' entries there are respected (SH.elsewhere).
+-- (one table, not locals: the main chunk is near Lua's 200-locals limit)
+local SH = { K = {
+    ARRIVE_M = 15,                 -- this close to the house: at home
+    DRIFT_M = 25,                  -- a held person found idle farther from the house than this is walked home again
+    KICK_MS = 500,                 -- between the Delaying and the Go To Location of one walk order (the other mod: 0.45 s; 0.1 s was too short)
+    NOPATH_S = 2,                  -- a Go To Location still without a path this long after it was given is given again
+    RESEND_S = 9,                  -- at least this long between two walk orders to one person
+    REHOLD = 60,                   -- most Delaying orders in one pass
+    LAZY_S = 15, LAZY_KICKS = 2,   -- after letting go: still in Delaying this much later: a Lazy task; looked at twice
+    TEST_S = 180,                  -- the watched test person is let go by itself after this long
+    GARRISON_S = 300,              -- the garrison test (how = "garrison") is watched this long at most; nothing is ordered in that time
+    RUBBLE = 75,                   -- EBuildingType::Rubble: the game refuses to put anybody inside (as it does a burning house)
+    CHILDREN = true,               -- sons and daughters are taken too
+    LABELS = true,                 -- the label on the villager while on the way and while held
+    GO_LABEL = "task_run_to_shelter", HOME_LABEL = "task_restingAtHome",    -- the game's own labels: "Runs to shelter", "Resting at Home"
+    NOT_TASK = { [10] = true, [46] = true },                               -- ploughing with the ox, ploughing by hand: never taken
+    HOME_TASK = { [13] = true, [14] = true, [53] = true, [54] = true },    -- eating or warming up at home, going home, coming out: the game's own
+    ARMS_TASK = set({ 24, 34, 35, 36, 37, 38, 39, 45, 50, 51, 55, 59 }),   -- fighting, drill, retreat, flight, fetching arms, rally, mounting
+    FIRE_TASK = 49,                                                        -- fighting a fire
+} }
+function SH.now() return os.clock() end
+-- S.shelter = { cal (the calamity's id), recs = { [unit path] = rec }, order = { unit path ... } (in the order taken),
+--   n (people taken in this calamity), more (people were left waiting by the last pass), fire (a building burns:
+--   true / false / nil not looked yet), later = { [unit path] = { at, n } } (let go: looked at again), gen (walk
+--   orders waiting for their second half belong to one gen), test (the watched test person's rec), failed }
+-- rec = { key, st ("go" | "held" | "away" | nil: not ours now), out (why they are not taken again in this calamity),
+--   why, how ("home" | "door" | "garrison": the test only), wait (the Go To Location is due then), at (the last
+--   order), t0 (the game clock when first taken), hx, hy, hz (the house), d (metres from it), sends, kicks, holds,
+--   counted, g (the garrison test's notes, SH.gwatch) }. This session only.
+function SH.state()
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.recs) ~= "table" then
+        sh = { recs = {}, order = {}, later = {}, n = 0, gen = 0, sweep = true }
+        S.shelter = sh
+    end
+    if type(sh.order) ~= "table" then sh.order = {} end
+    if type(sh.later) ~= "table" then sh.later = {} end
+    return sh
+end
+function SH.classes()
+    SH.UNIT, SH.BM = classOf("/Script/ManorLords.SMUnit"), classOf("/Script/ManorLords.SMBuildingMaster")
+    return SH.UNIT ~= nil and SH.BM ~= nil
+end
+function SH.unit(key)
+    local u = find(key)
+    if u and isA(u, SH.UNIT) then return u end
+    return nil
+end
+-- a task at a point, in the shape of the game's own Go To Location seen live (the village events' Walk.pointTask,
+-- used when that feature runs; the same shape here, so that sheltering does not need it)
+function SH.task(kind, x, y, z)
+    local W = Bridge.eventsWalk
+    if type(W) == "table" and type(W.pointTask) == "function" then
+        local ok, t = pcall(W.pointTask, kind, x, y, z)
+        if ok and type(t) == "table" then return t end
+    end
+    local function at() return { Pos = { X = x, Y = y, Z = z }, floor = 0, Rotation = { Pitch = 0, Yaw = 0, Roll = 0 } } end
+    return { Type = kind, TargetLocation = at(), finalLocation = at(), targetEntityLocation = { X = x, Y = y, Z = z },
+        resourceType = 0, resourceAmt = 0, executed = false, ID = -1, bPaidInAdvance = false }
+end
+-- no place at all: a position that could not be read comes out as zeros here, and the game ends a task whose
+-- TargetLocation is (0, 0, 0) at once (inside-settask.md). No order is given to such a place.
+function SH.nowhere(x, y, z) return type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0 and (tonumber(z) or 0) == 0) end
+-- The game's own way indoors, built by hand: a Garrison task (53, shown as "Going Home") with the house as
+-- targetBuilding and the house's own place as TargetLocation. UNTESTED LIVE: the shape is read from the decompiled
+-- game code (knowledge/game/inside-settask.md), not from play. As read: the game walks the person there, hides them
+-- inside for about 10 of its time units (longer while the region is under attack) and takes them out by itself
+-- (Ungarrison, 54); it refuses a house that is rubble or on fire; if the point lies outside the task's arrival
+-- radius the person stands at the door ("Garrison Failed"). Used by the watched test step only (SH.test, how =
+-- "garrison"); the storm's own shelter keeps to the copy of a housemate's task and to the kick.
+function SH.garrison(home, x, y, z)
+    local function at() return { Pos = { X = x, Y = y, Z = z }, floor = 0, Rotation = { Pitch = 0, Yaw = 0, Roll = 0 } } end
+    return { Type = T_GOING_HOME, TargetLocation = at(), finalLocation = at(), targetEntityLocation = { X = x, Y = y, Z = z },
+        resourceType = 0, resourceAmt = 0, executed = false, ID = -1, bPaidInAdvance = false, targetBuilding = home }
+end
+-- why the game would not put anybody into this house (nil: nothing against it). Field reads only.
+function SH.houseBad(h)
+    local why = "the house could not be read"
+    pcall(function()
+        local d = h.Data
+        if h.onFire == true then why = "the house is on fire"
+        elseif math.floor(num(d.bType)) == SH.K.RUBBLE then why = "the house is rubble"
+        elseif d.constructed == false then why = "the house is not built yet"
+        else why = nil end
+    end)
+    return why
+end
+-- a copy of the Going Home task somebody of the same house is already on (the first proven way home, 2026-12-01)
+function SH.copy(t)
     local function pt(p) return { Pos = { X = p.Pos.X, Y = p.Pos.Y, Z = p.Pos.Z }, floor = math.floor(num(p.floor)), Rotation = { Pitch = p.Rotation.Pitch, Yaw = p.Rotation.Yaw, Roll = p.Rotation.Roll } } end
     local e = t.targetEntityLocation
     local task = { Type = T_GOING_HOME, TargetLocation = pt(t.TargetLocation), finalLocation = pt(t.finalLocation), targetEntityLocation = { X = e.X, Y = e.Y, Z = e.Z },
         resourceType = 0, resourceAmt = 0, executed = false, ID = -1, bPaidInAdvance = false }
-    if valid(t.targetBuilding) then task.targetBuilding = t.targetBuilding end
-    if valid(t.finalBuilding) then task.finalBuilding = t.finalBuilding end
+    if isA(t.targetBuilding, SH.BM) then task.targetBuilding = t.targetBuilding end
+    if isA(t.finalBuilding, SH.BM) then task.finalBuilding = t.finalBuilding end
     return task
 end
-local function homeTasks(list)
+-- the Going Home tasks under way now, by house
+function SH.homes(list)
     local byHome = {}
     for _, p in ipairs(list) do
-        if p.task == T_GOING_HOME then
-            pcall(function() local t = p.u.Tasks[1]; local hb = t.targetBuilding; if valid(hb) then byHome[hb:GetFullName()] = t end end)
+        if p.task == T_GOING_HOME and isA(p.u, SH.UNIT) then
+            pcall(function() local t = p.u.Tasks[1]; local hb = t.targetBuilding; if isA(hb, SH.BM) then byHome[hb:GetFullName()] = t end end)
         end
     end
     return byHome
 end
--- Everyone caught out of doors in bad weather makes for home (2026-12-01, the player: "villagers should take shelter in
--- exceptionally bad weather"). Two proven calls only: the Going Home task copied from a housemate already on it
--- (SHELTER), else the Go To Location task (17, proven by the village events' walk to the woods) to the house's door,
--- where the next pass can hand them a housemate's Going Home. Every object's class is checked before a field is read.
--- A person found out of doors again is sent again, at most SHELTER_TRIES times a calamity, no sooner than 40 s apart.
-local function shelter(w, cal)
-    local UNIT, BM = classOf("/Script/ManorLords.SMUnit"), classOf("/Script/ManorLords.SMBuildingMaster")
-    if not (UNIT and BM) then return end
-    local done = type(S.sheltered[cal.id]) == "table" and S.sheltered[cal.id] or {}
-    S.sheltered[cal.id] = done
-    local list = villagers(w)
-    local byHome = {}
-    for _, p in ipairs(list) do
-        if p.task == T_GOING_HOME and isA(p.u, UNIT) then
-            pcall(function() local t = p.u.Tasks[1]; local hb = t.targetBuilding; if isA(hb, BM) then byHome[hb:GetFullName()] = t end end)
+-- what a person is doing, as plain values (nil: could not be read)
+function SH.read(u)
+    local r = nil
+    pcall(function()
+        local ts = u.Tasks
+        r = { task = #ts > 0 and math.floor(num(ts[1].Type)) or 0, dead = u.dead == true, rallied = u.isBeingRallied == true }
+    end)
+    return r
+end
+function SH.pos(u)
+    local x, y, z = nil, nil, nil
+    pcall(function() local p = u.realPos; x, y, z = num(p.X), num(p.Y), num(p.Z) end)
+    return x, y, z
+end
+-- may this person be taken: not called up, nothing in the hand or on the back, a house to go to. Plain values:
+-- { x, y, z (where they stand), hx, hy, hz (the house), home (its name) }, or nil
+function SH.person(u)
+    local c = nil
+    pcall(function()
+        if u.dead == true or u.isBeingRallied == true then return end
+        if #u.Inventory > 0 or math.floor(num(u.locomotionStance)) ~= 0 then return end
+        local h = u.Home
+        if not isA(h, SH.BM) then return end
+        local l = h:K2_GetActorLocation()
+        local p = u.realPos
+        c = { x = num(p.X), y = num(p.Y), z = num(p.Z), hx = num(l.X), hy = num(l.Y), hz = num(l.Z), home = h:GetFullName() }
+    end)
+    -- (a place that reads as zeros is no place: such a person is not taken at all)
+    if c and (SH.nowhere(c.x, c.y, c.z) or SH.nowhere(c.hx, c.hy, c.hz)) then return nil end
+    return c
+end
+-- out of doors with nothing that must be finished: no task, idling, or outdoor work that is not ploughing
+function SH.outside(task) return (OUT_TASKS[task] or task == 30 or task == 0) and not SH.K.NOT_TASK[task] end
+-- led by another feature: the shared mark, the village events' hunting party, the ox drivers, ranked workers
+function SH.elsewhere(key, u)
+    local tk = Bridge.G.taken
+    if type(tk) == "table" and tk[key] ~= nil and tk[key] ~= "weather" then return true end
+    local ev = Bridge.G.events
+    if type(ev) == "table" and type(ev.partyHeld) == "table" and ev.partyHeld[key] then return true end
+    return heldElsewhere({ key = key, u = u })
+end
+function SH.mark(key, on)
+    if on then
+        if type(Bridge.G.taken) ~= "table" then Bridge.G.taken = {} end
+        Bridge.G.taken[key] = "weather"
+    elseif type(Bridge.G.taken) == "table" and Bridge.G.taken[key] == "weather" then Bridge.G.taken[key] = nil end
+end
+function SH.label(u, name)
+    if SH.K.LABELS == false then return end
+    pcall(function() u.taskLabelOverride = FName(name or "None") end)
+end
+-- no label of anybody's on this person (a label left there is somebody's hold: not ours to end)
+function SH.unlabelled(u)
+    local s = nil
+    pcall(function() s = u.taskLabelOverride:ToString() end)
+    return s == nil or s == "" or s == "None"
+end
+function SH.labelIs(u, name)
+    local s = nil
+    pcall(function() s = u.taskLabelOverride:ToString() end)
+    return s == name
+end
+function SH.any(testToo)
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.recs) ~= "table" then return false end
+    for _, rec in pairs(sh.recs) do if rec.st then return true end end
+    return testToo == true and type(sh.test) == "table" and sh.test.st ~= nil
+end
+-- B: what one pass may still order: { walk = people started for home, hold = Delaying orders }
+-- Hold a person where they stand. "held", "wait" (no order left in this pass) or nil (the order was refused)
+function SH.hold(sh, rec, u, x, y, z, B)
+    if B.hold <= 0 then return "wait" end
+    if SH.nowhere(x, y, z) then return nil end
+    if not pull("SHELTER", function() u:setTask(SH.task(19, x, y, z)) end) then return nil end
+    B.hold = B.hold - 1
+    rec.st, rec.wait, rec.at, rec.holds = "held", nil, SH.now(), (rec.holds or 0) + 1
+    sh.later[rec.key] = nil
+    SH.mark(rec.key, true)
+    SH.label(u, SH.K.HOME_LABEL)
+    return "held"
+end
+-- Start a person for home: with a housemate's Going Home (t53) when there is one, else the kick. "sent", "wait",
+-- "free" (started too often: let go for the rest of the calamity) or nil
+function SH.send(sh, rec, u, x, y, z, B, t53, task)
+    local K = SH.K
+    if (rec.sends or 0) >= 1 + math.max(0, math.floor(tonumber(CONFIG.SHELTER_TRIES) or 3)) then
+        return SH.free(sh, rec, u, task or -1, rec.how == "door" and (rec.kicks or 0) > 0 and "no way home was found" or "kept being called away", false)
+    end
+    if B.walk <= 0 then return "wait" end
+    local now, how = SH.now(), nil
+    if t53 then
+        local okc, copy = pcall(SH.copy, t53)
+        local tp = okc and copy.TargetLocation.Pos or nil
+        if tp and not SH.nowhere(tp.X, tp.Y, tp.Z) and pull("SHELTER", function() u:setTask(copy) end) then how = "home" end
+    end
+    if not how then
+        if SH.nowhere(x, y, z) or SH.nowhere(rec.hx, rec.hy, rec.hz) then return nil end
+        if not pull("SHELTER", function() u:setTask(SH.task(19, x, y, z)) end) then return nil end
+        how = "door"
+        rec.wait = now + K.KICK_MS / 1000
+        local key, gen = rec.key, sh.gen
+        if Bridge.after then Bridge.after(K.KICK_MS, function() SH.go(key, gen) end) end      -- (the game thread's queue; without it the next pass gives the order)
+    else rec.wait = nil end
+    B.walk = B.walk - 1
+    rec.st, rec.how, rec.at, rec.sends = "go", how, now, (rec.sends or 0) + 1
+    sh.later[rec.key] = nil
+    SH.mark(rec.key, true)
+    SH.label(u, K.GO_LABEL)
+    return "sent"
+end
+-- the second half of the kick: Go To Location to the house, half a second after the Delaying
+function SH.go(key, gen)
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.recs) ~= "table" or sh.gen ~= gen then return end
+    local rec = (type(sh.test) == "table" and sh.test.key == key) and sh.test or sh.recs[key]
+    if not rec or rec.st ~= "go" or not rec.wait then return end
+    rec.wait = nil
+    if not SH.classes() then return end
+    local u = SH.unit(key)
+    local r = u and SH.read(u) or nil
+    -- (given work, gone home or called up in that half second: the next pass decides)
+    if not r or r.dead or r.rallied or not (r.task == 19 or r.task == 0 or r.task == 30) then return end
+    if SH.nowhere(rec.hx, rec.hy, rec.hz) then return end           -- (the game would end a walk to (0, 0, 0) at once)
+    rec.at = SH.now()
+    -- the label again, after the order: this setTask goes over the Delaying of the kick, and the game clears the
+    -- label whenever a task is put over another (until 2026-12-13 the walker lost "Runs to shelter" right here)
+    if pull("SHELTER", function() u:setTask(SH.task(17, rec.hx, rec.hy, rec.hz)) end) then SH.label(u, SH.K.GO_LABEL) end
+end
+-- Stop leading one person. Delaying at their own place only where the first task is still ours (the Delaying of
+-- the hold or the kick, or our Go To Location), so that nobody's real work is broken off; the label cleared; a look
+-- LAZY_S later. again: they may be taken again in this calamity (a fire, a reload); else not.
+function SH.free(sh, rec, u, task, why, again)
+    local ours = rec.how ~= "garrison" and ((rec.st == "held" and task == 19) or (rec.st == "go" and (task == 19 or task == 17)))
+    if u and ours and S.broken.SHELTER == nil then
+        local x, y, z = SH.pos(u)
+        if x then
+            pcall(function() u:setTask(SH.task(19, x, y, z)) end)
+            sh.later[rec.key] = { at = SH.now() + SH.K.LAZY_S, n = 0 }
         end
     end
-    local W = Bridge.eventsWalk
-    local now, sent, per = os.time(), 0, math.max(1, math.floor(tonumber(CONFIG.SHELTER_PER_PASS) or 12))
+    -- (the garrison test: only this feature's own label is cleared; one the game put on a person it took indoors is
+    -- the game's, and no order was given that would need undoing)
+    if u and (rec.how ~= "garrison" or SH.labelIs(u, SH.K.GO_LABEL)) then SH.label(u, nil) end
+    SH.mark(rec.key, false)
+    rec.st, rec.wait, rec.why = nil, nil, why
+    if again then rec.sends, rec.kicks = 0, 0 else rec.out = why end
+    return "free"
+end
+-- The garrison test's look, on every weather tick. NOTHING is ordered here: the game's own Garrison task is only
+-- watched. Noted in rec.g, each with seconds since the order and game days: `left` when the task was no longer 53
+-- (arrived, refused, or replaced by the game); `inside` when the person was then found at the house with no task
+-- (the nearest thing to "indoors" Lua can read: the game's "inside this building" field is hidden; as read, the task
+-- is finished on going in and the game's idle picker keeps the person there); `out` when that ended (a new task, or
+-- gone from the house). The label is noted with each, as a second sign (the game sets "Resting at Home" on going
+-- in; whether it lasts was not read). Ends the watch at `out`, when the task ended without the person being found
+-- at the house, or after GARRISON_S. The eye is the real judge: is the villager gone from sight meanwhile?
+function SH.gwatch(sh, rec, now, clock)
+    local K, g = SH.K, rec.g
+    local u = SH.unit(rec.key)
+    if not u then return SH.drop(rec, "gone from the game") end
+    local r = SH.read(u)
+    if not r or r.dead then return SH.drop(rec, "gone from the village") end
+    local x, y = SH.pos(u)
+    local d = x and math.sqrt((x - rec.hx) ^ 2 + (y - rec.hy) ^ 2) / 100 or nil
+    if d then rec.d = math.floor(d) end
+    local points = nil
+    pcall(function() points = #u.Path end)
+    local function stamp()
+        return { s = math.floor(now - g.t0), days = (type(clock) == "number" and type(g.c0) == "number") and (clock - g.c0) or nil, task = r.task, d = rec.d, points = points,
+            label = SH.labelIs(u, K.HOME_LABEL) and K.HOME_LABEL or SH.labelIs(u, K.GO_LABEL) and K.GO_LABEL or "another or none" }
+    end
+    g.looks = (g.looks or 0) + 1
+    local resting = r.task == 0 and d ~= nil and d <= K.ARRIVE_M
+    if r.task == T_GOING_HOME and not g.left then
+        g.on = stamp()                                               -- still on the task: on the way, or standing at the door
+    elseif not g.left then
+        g.left = stamp()
+        if resting then g.inside = g.left end
+    elseif g.inside and not resting then
+        g.out = stamp()
+    elseif not g.inside then
+        if resting then g.inside = stamp() else g.missed = stamp() end
+    end
+    if g.inside and not g.out then rec.st = "held" end              -- (held by the game: shown as such; nothing is ordered)
+    local why = g.out and "came out again" or g.missed and "the Going Home task ended, but they were not found indoors"
+        or (now >= (tonumber(rec.untilT) or 0)) and "the watch's time was up" or nil
+    if why then SH.free(sh, rec, u, r.task, why, false) end
+end
+-- the garrison test's notes in words (act = "look", weather_status)
+function SH.gline(g)
+    local function at(e) return e.s .. " s" .. (e.days and string.format(" (%.2f game days)", e.days) or "") end
+    local function seen(e) return "task " .. tostring(e.task) .. ", " .. tostring(e.d or "?") .. " m from the house, path points " .. tostring(e.points or "?") .. ", label " .. tostring(e.label) end
+    local bits = { "the Garrison task built by hand (UNTESTED way), " .. tostring(g.far or "?") .. " m from the house when given" }
+    if not g.left then
+        bits[#bits + 1] = g.on and ("still on it after " .. at(g.on) .. ": " .. seen(g.on)) or "not looked at yet"
+    else
+        bits[#bits + 1] = "the task ended after " .. at(g.left) .. ": " .. seen(g.left)
+        if g.inside then
+            bits[#bits + 1] = "WENT IN as far as can be read: at the house with no task after " .. at(g.inside) .. " (label " .. tostring(g.inside.label) .. ")"
+            if g.out then
+                bits[#bits + 1] = "CAME OUT after " .. at(g.out) .. ", " .. (g.out.s - g.inside.s) .. " s later"
+                    .. ((g.out.days and g.inside.days) and string.format(" (%.2f game days)", g.out.days - g.inside.days) or "") .. ": " .. seen(g.out)
+            else bits[#bits + 1] = "not out yet" end
+        elseif g.missed then bits[#bits + 1] = "DID NOT GO IN as far as can be read: at the next look " .. seen(g.missed)
+        else bits[#bits + 1] = "not found at the house with no task yet" end
+    end
+    return table.concat(bits, "; ")
+end
+-- no longer ours, without an order: gone from the game or from the village, or led by another feature
+function SH.drop(rec, why)
+    SH.mark(rec.key, false)
+    rec.st, rec.wait, rec.why, rec.out = nil, nil, why, why
+end
+-- the game gave them work that is not ours to take away
+function SH.away(rec, u)
+    rec.st, rec.wait = "away", nil
+    SH.label(u, nil)
+    SH.mark(rec.key, false)
+    return "away"
+end
+-- the looks after letting go, also when no weather tick comes any more (the plugin stopped)
+function SH.after()
+    if not Bridge.after then return end
+    local K = SH.K
+    Bridge.after((K.LAZY_S + 1) * 1000, function() pcall(SH.later) end)
+    Bridge.after((2 * K.LAZY_S + 2) * 1000, function() pcall(SH.later) end)
+end
+-- Let everyone go (testToo: the watched test person as well). Returns how many were let go; a second call finds nobody.
+function SH.release(why, again, testToo)
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.recs) ~= "table" then return 0 end
+    SH.state()
+    SH.classes()
+    local n = 0
+    local function one(rec)
+        if type(rec) ~= "table" or not rec.st then return end
+        n = n + 1
+        local ok = pcall(function()
+            local u = SH.unit(rec.key)
+            local r = u and SH.read(u) or nil
+            SH.free(sh, rec, u, r and r.task or -1, why, again)
+        end)
+        if not ok then SH.drop(rec, why); if again then rec.out = nil end end
+    end
+    for _, key in ipairs(sh.order) do one(sh.recs[key]) end
+    for _, rec in pairs(sh.recs) do one(rec) end                    -- (anyone the order list has lost)
+    if testToo then one(sh.test) end
+    sh.gen = (tonumber(sh.gen) or 0) + 1                            -- walk orders still waiting for their second half are dropped
+    if n > 0 then
+        sh.last = tostring(why) .. ": " .. n .. " let go"
+        SH.after()
+    end
+    return n
+end
+-- the calamity is over (or another game was loaded): the records are forgotten. After a load nothing is ordered
+-- by the old names (in the loaded game they may be other people); the loaded game is looked through once instead
+-- (SH.sweep). At a calamity's end the looks still due and the test person stay.
+function SH.forget(loaded)
+    local old = type(S.shelter) == "table" and S.shelter or {}
+    local sh = { recs = {}, order = {}, later = {}, n = 0, gen = (tonumber(old.gen) or 0) + 1 }
+    if loaded then
+        sh.sweep = true
+        if type(Bridge.G.taken) == "table" then for k, v in pairs(Bridge.G.taken) do if v == "weather" then Bridge.G.taken[k] = nil end end end
+    else
+        sh.later = type(old.later) == "table" and old.later or {}
+        sh.test, sh.clock, sh.pausedNow, sh.resumed, sh.last, sh.lazy, sh.sweep = old.test, old.clock, old.pausedNow, old.resumed, old.last, old.lazy, old.sweep
+    end
+    S.shelter = sh
+    return sh
+end
+-- Whoever was let go and still stands in Delaying gets a Lazy task. Not somebody taken again since, not somebody
+-- another feature leads or has put a label on.
+function SH.later()
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.later) ~= "table" or next(sh.later) == nil then return end
+    local K, now = SH.K, SH.now()
+    if not SH.classes() then return end
+    local due = {}
+    for key, e in pairs(sh.later) do if now >= (tonumber(e.at) or 0) then due[#due + 1] = key end end
+    for _, key in ipairs(due) do
+        local e, keep = sh.later[key], false
+        local rec = type(sh.recs) == "table" and sh.recs[key] or nil
+        local led = (rec and rec.st) or (type(sh.test) == "table" and sh.test.key == key and sh.test.st)
+        local u = SH.unit(key)
+        if u and not led and S.broken.SHELTER == nil and not SH.elsewhere(key, u) then
+            local r = SH.read(u)
+            if r and not r.dead and r.task == 19 and SH.unlabelled(u) then
+                local x, y, z = SH.pos(u)
+                if x then
+                    pcall(function() u:setTask(SH.task(30, x, y, z)) end)
+                    e.n = (tonumber(e.n) or 0) + 1
+                    sh.lazy = (tonumber(sh.lazy) or 0) + 1
+                    if e.n < K.LAZY_KICKS then e.at = now + K.LAZY_S; keep = true end
+                end
+            end
+        end
+        if not keep then sh.later[key] = nil end
+    end
+end
+-- Once after a game was loaded (and once when the Lua side starts): a save written while people were held brings
+-- them back with their Delaying and their label (both are kept in the save). Those labels are cleared, and whoever
+-- still stands in Delaying 15 s later gets a Lazy task. Only people in Delaying or Go To Location with one of the two
+-- labels are touched (the game uses the same labels itself, with tasks of its own).
+function SH.sweep(w)
+    local sh = SH.state()
+    sh.sweep = nil
+    if not proven("SHELTER") or not SH.classes() then return 0 end
+    local K, now, n = SH.K, SH.now(), 0
+    for _, p in ipairs(villagers(w)) do
+        if (p.task == 19 or p.task == 17) and isA(p.u, SH.UNIT) and not (sh.recs[p.key] and sh.recs[p.key].st) then
+            local s = nil
+            pcall(function() s = p.u.taskLabelOverride:ToString() end)
+            if s == K.GO_LABEL or s == K.HOME_LABEL then
+                SH.label(p.u, nil)
+                if p.task == 19 then sh.later[p.key] = { at = now + K.LAZY_S, n = 0 } end
+                n = n + 1
+            end
+        end
+    end
+    if n > 0 then
+        sh.last = "after a load: " .. n .. " found still labelled as sheltering, let go"
+        SH.after()
+    end
+    return n
+end
+-- One look at one person of ours. Returns "wait" when an order was due but the pass had none left.
+function SH.step(sh, rec, now, clock, B)
+    local K = SH.K
+    local u = SH.unit(rec.key)
+    if not u then return SH.drop(rec, "gone from the game") end
+    if SH.elsewhere(rec.key, u) then SH.label(u, nil); return SH.drop(rec, "led by another feature") end
+    local r = SH.read(u)
+    if not r or r.dead then return SH.drop(rec, "gone from the village") end
+    local task = r.task
+    if r.rallied or K.ARMS_TASK[task] then return SH.free(sh, rec, u, task, "called to arms or in danger", false) end
+    if task == K.FIRE_TASK then sh.fire = true; return end
+    if rec.test then
+        if now >= (tonumber(rec.untilT) or 0) then return SH.free(sh, rec, u, task, "the test's time was up", false) end
+    else
+        local max = tonumber(CONFIG.SHELTER_MAX_DAYS) or 0
+        if max > 0 and type(clock) == "number" and clock - (tonumber(rec.t0) or clock) >= max then return SH.free(sh, rec, u, task, "kept from work long enough", false) end
+    end
+    if rec.st == "go" and rec.wait then
+        if now >= rec.wait + 1 then SH.go(rec.key, sh.gen) end      -- (the queued second half never came: given here)
+        return
+    end
+    if K.HOME_TASK[task] then return end                             -- going home, eating or warming up there: the game's own shelter
+    if rec.st == "held" and task == 19 then return end              -- held, and the hold still stands: nothing more is read
+    local x, y, z = SH.pos(u)
+    if not x then return end
+    local d = math.sqrt((x - rec.hx) ^ 2 + (y - rec.hy) ^ 2) / 100
+    rec.d = math.floor(d)
+    if rec.st == "go" then
+        if d <= K.ARRIVE_M then return SH.hold(sh, rec, u, x, y, z, B) end
+        if task == 17 then
+            -- ours, by where it leads (a walk order of another feature or of the game is not fought)
+            local ours = false
+            pcall(function() local f = u.Tasks[1].finalLocation.Pos; ours = math.sqrt((num(f.X) - rec.hx) ^ 2 + (num(f.Y) - rec.hy) ^ 2) <= 300 end)
+            if not ours then return SH.away(rec, u) end
+            local points = nil
+            pcall(function() points = #u.Path end)
+            if points == 0 and now - math.max(tonumber(rec.at) or 0, tonumber(sh.resumed) or 0) >= K.NOPATH_S then
+                rec.kicks = (rec.kicks or 0) + 1
+                return SH.send(sh, rec, u, x, y, z, B, nil, task)
+            end
+            return
+        end
+        if SH.outside(task) or task == 19 then                       -- called away on the road, or the order did not take
+            if now - (tonumber(rec.at) or 0) >= K.RESEND_S then return SH.send(sh, rec, u, x, y, z, B, nil, task) end
+            return
+        end
+        return SH.away(rec, u)
+    end
+    -- held and the hold was replaced, or away at work
+    if not SH.outside(task) then
+        if rec.st == "held" then return SH.away(rec, u) end
+        return
+    end
+    if d <= K.DRIFT_M then return SH.hold(sh, rec, u, x, y, z, B) end
+    if now - (tonumber(rec.at) or 0) >= K.RESEND_S then return SH.send(sh, rec, u, x, y, z, B, nil, task) end
+end
+-- The send pass: everyone out of doors who is not ours yet, up to what the pass may still order.
+function SH.take(sh, list, now, clock, B)
+    local K = SH.K
+    local byHome = SH.homes(list)
+    local seen, more = {}, false
     for _, p in ipairs(list) do
-        if sent >= per then break end
-        local rec = done[p.key]
-        local again = type(rec) ~= "table" or (rec.n < (tonumber(CONFIG.SHELTER_TRIES) or 3) and now - rec.t >= 40)
-        local outside = OUT_TASKS[p.task] or p.task == 30 or p.task == 0 or p.task == 17
-        if again and outside and not heldElsewhere(p) and isA(p.u, UNIT) then
-            local home = nil
-            pcall(function() local h = p.u.Home; if isA(h, BM) then home = h end end)
-            if home then
-                local how = nil
-                local t = byHome[home:GetFullName()]
-                if t then
-                    local okc, task = pcall(copyTask, t)
-                    if okc and pull("SHELTER", function() p.u:setTask(task) end) then how = "home" end
-                end
-                if not how and W and W.pointTask and p.task ~= 17 then
-                    local okl, l = pcall(function() return home:K2_GetActorLocation() end)
-                    if okl and l then
-                        local okt, task = pcall(W.pointTask, 17, l.X, l.Y, l.Z)
-                        if okt and pull("SHELTER", function() p.u:setTask(task) end) then how = "door" end
-                    end
-                end
-                if how then
-                    done[p.key] = { n = (type(rec) == "table" and rec.n or 0) + 1, t = now, how = how }
-                    sent = sent + 1
-                    -- people, not sendings: a person sent home again is counted once ("131 people" in a town of 195,
-                    -- 2026-12-01, counted every sending)
-                    if type(rec) ~= "table" then cal.sheltered = (tonumber(cal.sheltered) or 0) + 1 end
+        seen[p.key] = true
+        local rec = sh.recs[p.key]
+        if not (rec and (rec.st or rec.out)) and SH.outside(p.task) and (K.CHILDREN or p.role == 0 or p.role == 1)
+            and not (type(sh.test) == "table" and sh.test.key == p.key and sh.test.st) then
+            if B.walk <= 0 then more = true
+            elseif isA(p.u, SH.UNIT) and not SH.elsewhere(p.key, p.u) then
+                local c = SH.person(p.u)
+                if c then
+                    rec = rec or { key = p.key }
+                    rec.hx, rec.hy, rec.hz, rec.t0 = c.hx, c.hy, c.hz, rec.t0 or clock
+                    local res
+                    if math.sqrt((c.x - c.hx) ^ 2 + (c.y - c.hy) ^ 2) / 100 <= K.ARRIVE_M then
+                        res = SH.hold(sh, rec, p.u, c.x, c.y, c.z, B)
+                        if res == "held" then B.walk = B.walk - 1 end
+                    else res = SH.send(sh, rec, p.u, c.x, c.y, c.z, B, byHome[c.home], p.task) end
+                    if res == "held" or res == "sent" then
+                        if not sh.recs[p.key] then sh.recs[p.key] = rec; sh.order[#sh.order + 1] = p.key end
+                        -- people, not sendings: a person is counted once in a calamity ("131 people" in a town of
+                        -- 195, 2026-12-01, counted every sending)
+                        if not rec.counted then rec.counted = true; sh.n = (tonumber(sh.n) or 0) + 1 end
+                    elseif res == "wait" then more = true end
                 end
             end
         end
     end
-    S.shelterSent = (S.shelterSent or 0) + sent
+    sh.more = more
+    -- no longer among the villagers (a soldier now, moved away, dead): let go without an order
+    for _, key in ipairs(sh.order) do
+        local rec = sh.recs[key]
+        if rec and rec.st and not seen[key] then
+            local u = SH.unit(key)
+            if u then SH.label(u, nil) end
+            SH.drop(rec, "no longer a villager")
+        end
+    end
 end
+function SH.burning(T)
+    for _, e in ipairs(T.all) do if e.fire and e.t ~= FIELD then return true end end
+    return false
+end
+-- One pass while a calamity rages (every weather tick). list: the villagers when they were read this tick already;
+-- fire: does a building of the village burn (nil: not looked at on this tick).
+function SH.pass(w, cal, list, fire)
+    local K = SH.K
+    local sh = SH.state()
+    if sh.cal ~= cal.id then
+        if sh.cal ~= nil then SH.release("another calamity", false); sh = SH.forget(false) end
+        sh.cal = cal.id
+    end
+    if fire ~= nil then sh.fire = fire end
+    if sh.failed or sh.pausedNow or sh.fire == nil then return end   -- an error ended it; the game stands still; no look at the village yet
+    if not sh.fire and SH.classes() then
+        local now, clock = SH.now(), w.clock
+        local B = { walk = math.max(1, math.floor(tonumber(CONFIG.SHELTER_PER_PASS) or 25)), hold = K.REHOLD }
+        -- the hold pass: everyone of ours, beginning where the last pass ran out of orders
+        local order = sh.order
+        local n = #order
+        if n > 0 then
+            local i = math.floor(tonumber(sh.cursor) or 1)
+            if i < 1 or i > n then i = 1 end
+            local first = nil
+            for _ = 1, n do
+                local rec = sh.recs[order[i]]
+                if rec and rec.st then
+                    if SH.step(sh, rec, now, clock, B) == "wait" and not first then first = i end
+                    if sh.fire then break end                         -- somebody of ours is fighting a fire
+                end
+                i = i % n + 1
+            end
+            sh.cursor = first or i
+        end
+        -- the send pass: on every tick while people wait their turn, else on every second tick
+        if not sh.fire then
+            if not list and (sh.more ~= false or S.ticks % 2 == 0) then list = villagers(w) end
+            if list then SH.take(sh, list, now, clock, B) end
+            if (tonumber(sh.n) or 0) > (tonumber(cal.sheltered) or 0) then cal.sheltered = sh.n; S.dirty = true end
+        end
+    end
+    if sh.fire and SH.any(false) then
+        SH.release("a building is on fire: everyone was let go to fight it", true)
+        sh.fires, sh.more = (tonumber(sh.fires) or 0) + 1, nil
+    end
+end
+-- an error in the pass: everyone is let go and nobody is taken again in this calamity
+function SH.fail(e)
+    local sh = SH.state()
+    sh.failed = tostring(e)
+    pcall(SH.release, "an error", false)
+end
+-- the test person's state in one line (weather_status, tests.shelter)
+function SH.line(rec)
+    local K = SH.K
+    local bits = { tostring(rec.name or "the test person") .. ": " .. (rec.st == "go" and "on the way" or rec.st == "held" and "held" or rec.st == "away" and "at other work (not held)"
+        or ("let go" .. (rec.why and (" (" .. tostring(rec.why) .. ")") or ""))) }
+    local u = SH.classes() and SH.unit(rec.key) or nil
+    if u then
+        local r = SH.read(u)
+        if r then bits[#bits + 1] = "task " .. r.task .. " (19 Delaying, 17 Go To Location, 53 Going Home, 30 Lazy, 0 none)" end
+        pcall(function() bits[#bits + 1] = "path points " .. #u.Path end)
+        local x, y = SH.pos(u)
+        if x and rec.hx then bits[#bits + 1] = math.floor(math.sqrt((x - rec.hx) ^ 2 + (y - rec.hy) ^ 2) / 100) .. " m from " .. (rec.spot and "the spot" or "the house") end
+        pcall(function() bits[#bits + 1] = "label " .. tostring(u.taskLabelOverride:ToString()) end)
+    else bits[#bits + 1] = "not found in the game" end
+    bits[#bits + 1] = "walk orders " .. (rec.sends or 0) .. " (for no path: " .. (rec.kicks or 0) .. "), Delaying orders " .. (rec.holds or 0)
+    if type(rec.g) == "table" then bits[#bits + 1] = SH.gline(rec.g) end
+    local sh = S.shelter
+    local e = type(sh) == "table" and type(sh.later) == "table" and sh.later[rec.key] or nil
+    if e then bits[#bits + 1] = "looked at again in " .. math.max(0, math.floor((tonumber(e.at) or 0) - SH.now())) .. " s (Lazy tasks given so far: " .. (tonumber(e.n) or 0) .. ")" end
+    if rec.st and rec.untilT then bits[#bits + 1] = "let go by itself in " .. math.max(0, math.floor(rec.untilT - SH.now())) .. " s" end
+    return table.concat(bits, ", ")
+end
+-- Every weather tick, calamity or not: is the game standing still; the looks after letting go; the one look
+-- through a loaded game; the lever switched off or set aside; the watched test person.
+function SH.tick(w)
+    local sh = SH.state()
+    local c = w.clock
+    -- paused: the game clock has not moved since the last tick (a clock in whole days cannot tell: taken as running)
+    local stood = type(c) == "number" and c == sh.clock and c % 1 ~= 0
+    if sh.pausedNow and not stood then sh.resumed = SH.now() end
+    sh.pausedNow, sh.clock = stood, c
+    if sh.sweep then SH.sweep(w) end
+    SH.later()
+    if not can("SHELTER") and SH.any(true) then SH.release("sheltering was switched off or set aside", true, true) end
+    local T = sh.test
+    if type(T) == "table" then
+        if T.st and not stood and SH.classes() then
+            -- (the garrison test is only watched: no order follows its one Garrison task)
+            if T.how == "garrison" then SH.gwatch(sh, T, SH.now(), c) else SH.step(sh, T, SH.now(), c, { walk = 1, hold = 1 }) end
+        end
+        local watch = S.watch.shelter
+        if type(watch) == "table" and watch.path == T.key then
+            watch.result = SH.line(T)
+            watch.open = T.st ~= nil or sh.later[T.key] ~= nil
+        end
+    end
+end
+-- The watched test (weather_step SHELTER): one person, by hand. args.act: "send" (the default: start one idle
+-- grown-up for home; how = "home" or "door" insists on a housemate's Going Home or on the kick), "hold" (hold the test
+-- person, or else one idle person, on the spot where they stand), "release", "look". child = true: a son or daughter.
+-- From then on the person is led like anybody in a storm, on every weather tick, with no calamity needed, until
+-- released by hand or TEST_S have passed.
+-- how = "garrison" (with act = "send"): the THIRD way, for this step only and UNTESTED LIVE: one Garrison task (53)
+-- built by hand, with the person's own Home as targetBuilding and the house's place as TargetLocation (SH.garrison).
+-- After that one order nothing more is ordered: the person is only watched (SH.gwatch) for GARRISON_S at most, and
+-- act = "look" says whether they went in and when they came out. It never marks the SHELTER lever proven, and a
+-- call that throws does not set the lever aside. act = "release" ends the watch (no order: the game takes them out).
+function SH.test(w, args)
+    local K, sh = SH.K, SH.state()
+    local act = tostring(args.act or "send"):lower()
+    if not SH.classes() then return { ok = false, error = "the unit or building class is not loaded" } end
+    local T = type(sh.test) == "table" and sh.test or nil
+    if act == "look" then
+        if not T then return { ok = false, error = "nobody is under test: run the step with act = \"send\" or \"hold\" first" } end
+        local res = { did = "looked at " .. tostring(T.name), saw = SH.line(T) }
+        if T.how == "garrison" then res.proves = false end
+        return res
+    end
+    if act == "release" then
+        if not (T and T.st) then return { ok = false, error = "nobody is under test" } end
+        local u = SH.unit(T.key)
+        local r = u and SH.read(u) or nil
+        if T.how == "garrison" then
+            Bridge.log("weather_step SHELTER: the garrison test's watch of " .. tostring(T.name) .. " ended by hand (no order is given)")
+            SH.free(sh, T, u, r and r.task or -1, "the watch was ended by hand", false)
+            return { did = "stopped watching " .. tostring(T.name) .. " (no order was given: the game takes them out of the house by itself)", saw = SH.line(T), proves = false }
+        end
+        Bridge.log("weather_step SHELTER: letting " .. tostring(T.name) .. " go (setTask(Delaying) at the own place, the label cleared)")
+        SH.free(sh, T, u, r and r.task or -1, "let go by hand", false)
+        SH.after()
+        S.watch.shelter = { open = true, path = T.key, at = os.time() }
+        return { did = "let " .. tostring(T.name) .. " go", saw = SH.line(T) .. ". Read weather_status, tests.shelter, in 20 s: the task should no longer be 19" }
+    end
+    if act ~= "send" and act ~= "hold" then return { ok = false, error = "act is one of: send, hold, release, look" } end
+    if not switchedOn("SHELTER") then return { ok = false, error = "USE_SHELTER is switched off (nothing was called)" } end
+    if S.broken.SHELTER then return { ok = false, error = "the lever was set aside after a failure: " .. tostring(S.broken.SHELTER) .. " (nothing was called)" } end
+    if act == "hold" and T and T.st and T.how == "garrison" then
+        return { ok = false, error = tostring(T.name) .. " is under the garrison test, which gives no second order: act = \"release\" first (nothing was called)" }
+    end
+    if act == "hold" and T and T.st then
+        local u = SH.unit(T.key)
+        local x, y, z = nil, nil, nil
+        if u then x, y, z = SH.pos(u) end
+        if not x or SH.nowhere(x, y, z) then return { ok = false, error = tostring(T.name) .. " could not be found (nothing was called)" } end
+        Bridge.log("weather_step SHELTER: setTask(Delaying) on " .. tostring(T.name))
+        u:setTask(SH.task(19, x, y, z))
+        T.st, T.wait, T.at, T.holds, T.spot, T.hx, T.hy, T.hz = "held", nil, SH.now(), (T.holds or 0) + 1, true, x, y, z
+        SH.label(u, K.HOME_LABEL)
+        return { did = "held " .. tostring(T.name) .. " on the spot", saw = SH.line(T) }
+    end
+    if T and T.st then return { ok = false, error = tostring(T.name) .. " is under test already: act = \"release\" first, or act = \"hold\" to hold them where they stand (nothing was called)" } end
+    local want = tostring(args.how or ""):lower()
+    local list = villagers(w)
+    local byHome = SH.homes(list)
+    local pick, c, t53 = nil, nil, nil
+    for _, p in ipairs(list) do
+        local grown = p.role == 0 or p.role == 1
+        if not pick and (p.task == 30 or p.task == 0) and grown == (args.child ~= true) and isA(p.u, SH.UNIT) and not SH.elsewhere(p.key, p.u)
+            and not (sh.recs[p.key] and sh.recs[p.key].st) then
+            local cc = SH.person(p.u)
+            local t = cc and byHome[cc.home] or nil
+            if cc and (act == "hold" or want ~= "home" or t) then pick, c, t53 = p, cc, (act ~= "hold" and want ~= "door" and want ~= "garrison") and t or nil end
+        end
+    end
+    if not pick then
+        return { ok = false, error = "nobody idle right now with empty hands and a house" .. ((act == "send" and want == "home") and " whose household has somebody going home" or "")
+            .. ": try again in a moment (nothing was called)" }
+    end
+    local name = personName(pick.u)
+    local rec = { key = pick.key, name = name, test = true, t0 = w.clock, untilT = SH.now() + K.TEST_S, sends = 0, at = SH.now() }
+    local did
+    if act == "hold" then
+        rec.hx, rec.hy, rec.hz, rec.spot = c.x, c.y, c.z, true
+        Bridge.log("weather_step SHELTER: setTask(Delaying) on " .. name)
+        pick.u:setTask(SH.task(19, c.x, c.y, c.z))
+        rec.st, rec.holds = "held", 1
+        SH.label(pick.u, K.HOME_LABEL)
+        did = "held " .. name .. " on the spot"
+    elseif want == "garrison" then
+        -- the third way, UNTESTED LIVE (see SH.garrison): one order, then only watched. Only where the lever's own
+        -- ways are proven: an unproven lever lets every test person go at the next tick (SH.tick)
+        if not proven("SHELTER") then return { ok = false, error = "run the plain SHELTER step first (without how): the garrison way is tried only once the lever itself is proven (nothing was called)" } end
+        local h = nil
+        pcall(function() h = pick.u.Home end)
+        if not isA(h, SH.BM) then return { ok = false, error = name .. "'s house could not be found (nothing was called)" } end
+        local bad = SH.houseBad(h)
+        if bad then return { ok = false, error = name .. ": " .. bad .. ", and the game puts nobody into such a house (nothing was called)" } end
+        local m = math.floor(math.sqrt((c.x - c.hx) ^ 2 + (c.y - c.hy) ^ 2) / 100)
+        rec.hx, rec.hy, rec.hz = c.hx, c.hy, c.hz
+        Bridge.log("weather_step SHELTER: setTask(Garrison 53 built by hand: targetBuilding the own house, TargetLocation the house's place) on " .. name)
+        local okg, err = pcall(function() pick.u:setTask(SH.garrison(h, c.hx, c.hy, c.hz)) end)
+        Bridge.log("weather_step SHELTER: the Garrison order returned " .. tostring(okg))
+        -- (a throw here does not set the SHELTER lever aside: this shape is not the lever's)
+        if not okg then return { ok = false, error = "setTask(Garrison) on " .. name .. " failed: " .. tostring(err), proves = false } end
+        SH.label(pick.u, K.GO_LABEL)                                 -- after the order: a setTask clears the label
+        rec.st, rec.how, rec.sends, rec.untilT = "go", "garrison", 1, SH.now() + K.GARRISON_S
+        rec.g = { t0 = SH.now(), c0 = w.clock, far = m }
+        sh.test = rec
+        sh.later[rec.key] = nil
+        SH.mark(rec.key, true)
+        S.watch.shelter = { open = true, path = rec.key, at = os.time() }
+        local r = SH.read(pick.u)
+        return { proves = false, did = "gave " .. name .. " one Garrison task to their own house, " .. m .. " m away (built by hand: the untested third way)",
+            saw = "task now " .. (r and tostring(r.task) or "unread") .. " (53 Going Home). Nothing more is ordered. Watch " .. name .. ": do they walk home, vanish indoors, and come out by themselves? "
+                .. "weather_step { step = \"SHELTER\", go = true, act = \"look\" } says what was read (looked at every 3 s for " .. K.GARRISON_S .. " s at most)" }
+    else
+        rec.hx, rec.hy, rec.hz = c.hx, c.hy, c.hz
+        local m = math.floor(math.sqrt((c.x - c.hx) ^ 2 + (c.y - c.hy) ^ 2) / 100)
+        if t53 then
+            local task = SH.copy(t53)
+            Bridge.log("weather_step SHELTER: setTask(Going Home) on " .. name)
+            pick.u:setTask(task)
+            rec.how = "home"
+        else
+            Bridge.log("weather_step SHELTER: setTask(Delaying) on " .. name .. ", then setTask(Go To Location) to the house half a second later")
+            pick.u:setTask(SH.task(19, c.x, c.y, c.z))
+            rec.how, rec.wait = "door", SH.now() + K.KICK_MS / 1000
+            local key, gen = rec.key, sh.gen
+            if Bridge.after then Bridge.after(K.KICK_MS, function() SH.go(key, gen) end) end
+        end
+        rec.st, rec.sends = "go", 1
+        SH.label(pick.u, K.GO_LABEL)
+        did = "sent " .. name .. " home, " .. m .. " m away (" .. (t53 and "a copy of a housemate's Going Home" or "Delaying, then Go To Location to the house") .. ")"
+    end
+    sh.test = rec
+    sh.later[rec.key] = nil
+    SH.mark(rec.key, true)
+    S.watch.shelter = { open = true, path = rec.key, at = os.time() }
+    local now = SH.read(pick.u)
+    return { did = did, saw = "task now " .. (now and tostring(now.task) or "unread") .. " (19 Delaying, 53 Going Home). From now on " .. name
+        .. " is led as in a storm: held within " .. K.ARRIVE_M .. " m of the house, held again when the game gives other outdoor work or idling. Let go after "
+        .. K.TEST_S .. " s, or with act = \"release\". Read weather_status, tests.shelter" }
+end
+-- for weather_status: how many are held, on the way, let go
+function SH.status()
+    local sh = S.shelter
+    if type(sh) ~= "table" or type(sh.recs) ~= "table" then return "nobody was taken in this session" end
+    local c = { go = 0, held = 0, away = 0, out = 0, free = 0 }
+    for _, rec in pairs(sh.recs) do
+        if rec.st and c[rec.st] then c[rec.st] = c[rec.st] + 1 elseif rec.out then c.out = c.out + 1 else c.free = c.free + 1 end
+    end
+    local looks = 0
+    for _ in pairs(type(sh.later) == "table" and sh.later or {}) do looks = looks + 1 end
+    return string.format("held at home %d, on the way %d, at indoor work %d, let go for the rest of it %d, let go for now %d; people taken in this calamity %d; %s%s%s%s",
+        c.held, c.go, c.away, c.out, c.free, tonumber(sh.n) or 0,
+        sh.fire == true and "a building is on fire: nobody is held; " or "", sh.pausedNow and "the game stands still; " or "",
+        sh.failed and ("ended by an error: " .. tostring(sh.failed) .. "; ") or "",
+        "looks still due after letting go " .. looks .. ", Lazy tasks given " .. (tonumber(sh.lazy) or 0) .. (sh.last and ("; last: " .. tostring(sh.last)) or ""))
+end
+if Bridge.TESTKIT then S.test = { SH = SH, CONFIG = CONFIG, pace = { set = setPace, release = releasePace, own = ownSpeed } } end
 
 -- ---------------------------------------------------------------- choosing what a calamity hits
 local function pickFire(T, lv, cal)
@@ -1415,10 +2229,14 @@ local function doStep(w, D, cal, st, T, lv)
     end
     local a = st.act
     if a == "strike" then
+        -- (2026-12-13, read from the game's code, untested in play) one call is at most one FLASH: nothing happens unless
+        -- the game's own thunderstorm switch is on and the rainfall is above 0.3, and it is never a strike on a chosen
+        -- building. toll.strikes therefore counts calls made, not strikes; the fires of a storm are the "fire" steps.
         if wants("THUNDER") and pull("THUNDER", function() w.tc:spawnThunder() end) then toll.strikes = toll.strikes + 1 end
     elseif a == "fire" then
         if #toll.burned + #toll.unroofed >= caps.buildings or not wants("FIRE") then return end
         local e = pickFire(T, lv, cal)
+        if e and not LEVERS.FIRE.may(e) then return end                          -- (refused and counted: weather_status, fireRefused)
         if e and pull("FIRE", function() e.obj:StartFire() end) then
             toll.burned[#toll.burned + 1] = "the " .. nameOf(e); cal.hit[e.key] = true; e.fire = true
             -- (its key, to see at the end whether the fire took the building or was put out: finish)
@@ -1544,6 +2362,14 @@ local function doStep(w, D, cal, st, T, lv)
         local got = take(w, T, ITEM_FIREWOOD, n)
         if got > 0 then toll.goods["216"] = (toll.goods["216"] or 0) + got end
     elseif a == "parch" then
+        -- (2026-12-13, read from the game's code, untested in play) the game's drought flag by itself adds 0.04 to the
+        -- food spoilage rate. Checked against SPOIL: a drought of ours makes no "damp" step, and the Burning Summer's
+        -- months between calamities hold the flag without SPOIL, so the two are not both applied by one cause. One
+        -- overlap is left as it is (no balance changed here): in a year of the Great Rains the damp of June to
+        -- September (SPOIL x1.3) stays on while a calamity rages, and the game's own drought may fall in such a month.
+        -- The game clears the flag at each month start (Weather Events not 0) and holdDrought sets it again on the
+        -- next tick: across a month start it is set anew, not held. droughtLevel is the game's to move: it eases to
+        -- the flag by itself, so our write of it lasts seconds.
         if wants("DROUGHT") then cal.parch = ({ 0.4, 0.7, 1.0 })[cal.sev] end   -- held from now on, every tick (see rage)
     end
 end
@@ -1601,6 +2427,8 @@ tr.CAUSE = { struck = "{name} was struck down by lightning in the open.", frozen
 local function tollText(cal)
     local t, bits = cal.toll, {}
     local en = tr.english()
+    -- (2026-12-13: t.strikes counts the calls of the game's thunder, each at most a flash; see doStep. The three lines
+    -- below are left as they read, in 19 languages; a strike the player can believe is on the list of wishes.)
     if t.strikes > 0 then bits[#bits + 1] = t.strikes == 1 and tr("Lightning struck once in and around the village.") or t.strikes == 2 and tr("Lightning struck twice in and around the village.")
         or tr("Lightning struck {n} times in and around the village.", { n = t.strikes }) end
     -- fires: the mod's own and those it did not light (the game's lightning, spread). At the end (finish) each is
@@ -1720,7 +2548,9 @@ local function letGo(w, D, cal)
     if S.spoilWhy == "calamity" then pcall(restoreSpoil) end
     releaseAllPace()
     wakeOwn(w, D)
-    if cal then S.sheltered[cal.id] = nil end
+    -- everyone held at home is let go (also with the lever switched off since), and the records of it forgotten
+    pcall(SH.release, "the weather eased", false)
+    SH.forget(false)
     if cal and cal.fogWas ~= nil then S.fogBack = tonumber(cal.fogWas) or 0 end
     if cal and cal.expoWas ~= nil then S.expoBack = tonumber(cal.expoWas) end
     -- the sky clears as quickly as it came: the game's own targets back, and the present state hurried to them for a while
@@ -1934,26 +2764,38 @@ local function rage(w, D, cal, lv, lvKey)
     end
     if cal.parch and can("DROUGHT") then pull("DROUGHT", function() holdDrought(w.tc, cal, cal.parch) end) end
     -- the steps that are due, one a tick (several in one tick only at the end)
+    local stepped = false
     for _, st in ipairs(cal.plan or {}) do
         if not st.done and progress >= st.at then
             st.done = true
+            stepped = true
             local ok, e = pcall(doStep, w, D, cal, st, survey(w), lv)
             if not ok then S.actProblem = st.act .. ": " .. tostring(e) end
             S.dirty = true
             break
         end
     end
+    -- the village and its people are each read once at most on a tick, for whoever needs them below
+    local T5, folk = nil, nil
+    local function village() T5 = T5 or survey(w); return T5 end
     -- what the game does meanwhile: the people under a fallen roof, the frost's dead, fires the mod did not light
     if type(cal.crush) == "table" and #cal.crush > 0 then pcall(KINDS.gale.lookCrushed, w, cal, false) end
     if cal.kind == "frost" and S.ticks % 5 == 0 then pcall(KINDS.frost.lookCold, w, cal) end
-    if (cal.kind == "thunder" or cal.kind == "drought") and S.ticks % 5 == 0 then pcall(function() KINDS.thunder.lookFires(cal, survey(w)) end) end
-    if K.standDown and can("PAUSE") and S.ticks % 5 == 0 then standDown(w, D, cal, survey(w)) end
+    if (cal.kind == "thunder" or cal.kind == "drought") and S.ticks % 5 == 0 then pcall(function() KINDS.thunder.lookFires(cal, village()) end) end
+    if K.standDown and can("PAUSE") and S.ticks % 5 == 0 then standDown(w, D, cal, village()) end
     if K.pace ~= 1 and can("PACE") then
-        if S.ticks % 2 == 0 then pace(w, K.pace) end
+        if S.ticks % 2 == 0 then folk = villagers(w); pace(w, K.pace, folk) end
     elseif next(S.speed) ~= nil then releaseAllPace() end          -- the pace switched off while it rages: put back now
-    if K.standDown and can("SHELTER") and S.ticks % 5 == 0 and (tonumber(cal.sev) or 1) >= (tonumber(CONFIG.SHELTER_MIN_SEV) or 2) then
-        local ok, e = pcall(shelter, w, cal)
-        if not ok then S.actProblem = "shelter: " .. tostring(e) end
+    -- people out of doors go home and are held there (SH): on every tick; is a building burning is looked at every
+    -- fifth tick, right after a step of the toll (it may have lit a fire), and before anybody is taken at all
+    if K.standDown and can("SHELTER") and (tonumber(cal.sev) or 1) >= (tonumber(CONFIG.SHELTER_MIN_SEV) or 2) then
+        local fire = nil
+        if S.ticks % 5 == 0 or stepped or SH.state().fire == nil then
+            local okf, T = pcall(village)
+            if okf then fire = SH.burning(T) end
+        end
+        local ok, e = pcall(SH.pass, w, cal, folk, fire)
+        if not ok then S.actProblem = "shelter: " .. tostring(e); SH.fail(e) end
     end
     if progress >= 1 then finish(w, D, cal, lv, lvKey) end
 end
@@ -2147,7 +2989,7 @@ local function watches(w)
         local fires = 0
         for _, b in ipairs(FindAllOf("SMBuildingMaster") or {}) do pcall(function() if b:IsValid() and b.onFire == true then fires = fires + 1 end end) end
         th.open = false
-        th.result = "buildings on fire 20 s after the strike: " .. fires .. " (before: " .. th.fires .. ")"
+        th.result = "buildings on fire 20 s after the flash: " .. fires .. " (before: " .. th.fires .. ")"
     end
     local fw = S.watch.fire
     if fw and fw.open and os.time() - fw.at >= 30 then
@@ -2156,13 +2998,7 @@ local function watches(w)
         if not b then fw.result = "30 s later the building is gone"
         else pcall(function() fw.result = string.format("30 s later: onFire %s, fireAmt %.2f", tostring(b.onFire), num(b.fireAmt)) end) end
     end
-    local sh = S.watch.shelter
-    if sh and sh.open and os.time() - sh.at >= 10 then
-        sh.open = false
-        local u = find(sh.path)
-        if not u then sh.result = "10 s later the villager could not be found"
-        else pcall(function() local t = u.Tasks; sh.result = "10 s later the task is " .. (#t > 0 and tostring(math.floor(num(t[1].Type))) or "none") .. " (53 = Going Home)" end) end
-    end
+    -- (the SHELTER test's person is led and described by SH.tick, on every tick)
 end
 
 -- ---------------------------------------------------------------- every few seconds
@@ -2184,6 +3020,7 @@ local function quietAll(w, D, why)
     end
     pcall(restoreSpoil)
     releaseAllPace()
+    pcall(SH.release, why, false, true)                              -- nobody stays held at home (the test person neither)
     -- step() does not run while the weather is off: the dark and the fog a storm left (letGo) are put back here, at
     -- once, and the sky is no longer hurried. (With SMOOTH_TASK on, a step toward the storm's dark may still be
     -- queued: dropped first, or it would be written over what is put back here.)
@@ -2218,12 +3055,18 @@ local function run()
         S.afterLoad = false
         pcall(restoreSpoil)
         releaseAllPace()
-        S.alive0, S.sheltered = {}, {}
+        S.alive0 = {}
+        -- the people held at home belong to the game that was left: forgotten without an order (the loaded game's
+        -- people are looked through once instead, SH.sweep)
+        SH.forget(true)
         -- (what was remembered to ease back belongs to the game that was left; a gale still blowing lapses by itself)
         S.expoBack, S.fogBack, S.clearing = nil, nil, nil
         if not (D.cal and D.cal.phase == "raging") then wakeOwn(w, D) end
         if D.cal and D.cal.droughtWas and D.cal.phase ~= "raging" and can("DROUGHT") then pcall(releaseDrought, w.tc, D.cal) end
     end
+    -- shelter, calamity or not: the looks after letting go, the lever switched off, the watched test person
+    local oks, es = pcall(SH.tick, w)
+    if not oks then S.actProblem = "shelter: " .. tostring(es); pcall(SH.release, "an error", false, true) end
     if not lvKey then
         if not S.quiet then quietAll(w, D, CONFIG.ENABLED and "the weather was set to off" or "the feature was switched off"); S.quiet = true end
         if next(D.paused) and S.ticks % 5 == 0 then wakeOwn(w, D) end
@@ -2268,8 +3111,8 @@ local STEPS = {
     { id = "DARK", needs = "SKY", where = "your save, right after saving", what = "lowers the sun's exposure (the map's DirectionalLightActor_C, globalExposure) to half for 30 seconds, then puts it back: does the day go dark?" },
     { id = "GLOOM", needs = "SKY", where = "your save, right after saving", what = "writes the game's fog level to 0.6 for 30 seconds, then puts back what it was (the first write of fogLevel): does the day turn darker and murkier?" },
     { id = "DROUGHT", where = "your save, right after saving", what = "writes the game's drought flag with the value it already has (no change). What the game does with a drought of ours is first seen in a real one: let that be on a throwaway save" },
-    { id = "SHELTER", where = "your save, right after saving", what = "sends one idle villager home with a copy of the Going Home task somebody of the same house is on" },
-    { id = "THUNDER", where = "a throwaway save", what = "calls the game's own lightning once (on Difficult weather it may start a fire)" },
+    { id = "SHELTER", where = "your save, right after saving", what = "sends one idle villager home (a copy of the Going Home task somebody of the same house is on, else a walk order to the house), holds them there, and lets them go after three minutes; act = \"hold\", \"release\" or \"look\" does each by hand" },
+    { id = "THUNDER", where = "a throwaway save", what = "calls the game's own thunder once: a flash and its sound near the camera, and only while the game's own thunderstorm is on and it rains hard, else nothing. By the reading of the game's code (untested in play) one flash in 50 sets a random building of the whole map on fire, only on Difficult weather, in a damaging rain, after day 300" },
     { id = "FIRE", where = "a throwaway save", what = "sets the most isolated small flammable workplace on fire" },
     { id = "DEMOLISH", where = "a throwaway save", what = "demolishes, with refund, an unfinished building site (or, with go = \"any\", the smallest finished workplace)" },
     { id = "COLLAPSE", where = "a throwaway save", what = "brings down the roof of a workplace that nobody works in" },
@@ -2385,26 +3228,11 @@ function RUN.DROUGHT(w)
     local back = tc.isDrought == true
     return { ok = back == v, did = "wrote the drought flag with its own value", saw = "before " .. tostring(v) .. ", after " .. tostring(back) .. ", drought level " .. tostring(tc.droughtLevel) }
 end
-function RUN.SHELTER(w)
-    local list = villagers(w)
-    local byHome = homeTasks(list)
-    for _, p in ipairs(list) do
-        if (p.task == 30 or p.task == 0) and (p.role == 0 or p.role == 1) and not heldElsewhere(p) then
-            local home = p.u.Home
-            local t = valid(home) and byHome[home:GetFullName()] or nil
-            if t then
-                local task = copyTask(t)
-                local name = personName(p.u)
-                Bridge.log("weather_step SHELTER: setTask(Going Home) on " .. name)
-                p.u:setTask(task)
-                local tasks = p.u.Tasks
-                S.watch.shelter = { open = true, path = p.key, at = os.time() }
-                return { did = "sent " .. name .. " home", saw = "task now " .. (#tasks > 0 and tostring(math.floor(num(tasks[1].Type))) or "none") .. " (53 = Going Home); checked again in 10 s (weather_status, tests.shelter)" }
-            end
-        end
-    end
-    return { ok = false, error = "nobody idle right now whose household has somebody going home: try again in a moment (nothing was called)" }
-end
+-- one person, watched: act = "send" (the default), "hold", "release" or "look"; how = "home" or "door"; child = true
+-- (see SH.test). how = "garrison": the game's own way indoors built by hand, UNTESTED LIVE, for this step only:
+--   weather_step { step = "SHELTER", go = true, how = "garrison" }     one Garrison task (53) to the person's own Home
+--   weather_step { step = "SHELTER", go = true, act = "look" }         did they go in, and when did they come out
+function RUN.SHELTER(w, args) return SH.test(w, args or {}) end
 function RUN.THUNDER(w)
     local fires = 0
     for _, b in ipairs(FindAllOf("SMBuildingMaster") or {}) do pcall(function() if b:IsValid() and b.onFire == true then fires = fires + 1 end end) end
@@ -2412,7 +3240,7 @@ function RUN.THUNDER(w)
     Bridge.log("weather_step THUNDER: spawnThunder()")
     w.tc:spawnThunder()
     S.watch.thunder = { open = true, at = os.time(), fires = fires }
-    return { did = "called the game's own lightning once", saw = string.format("raining %.2f at the time; buildings on fire before: %d; counted again after 20 s (weather_status, tests.thunder)", num(s.raining), fires) }
+    return { did = "called the game's own thunder once (a flash near the camera, if the game's thunderstorm is on and it rains hard; not a strike)", saw = string.format("raining %.2f at the time; buildings on fire before: %d; counted again after 20 s (weather_status, tests.thunder)", num(s.raining), fires) }
 end
 function RUN.FIRE(w)
     local T = survey(w)
@@ -2427,6 +3255,8 @@ function RUN.FIRE(w)
         end
     end
     if not best then return { ok = false, error = "no small flammable workplace found" } end
+    local may, whyNot = LEVERS.FIRE.may(best)
+    if not may then return { ok = false, error = "the " .. nameOf(best) .. " at " .. best.key .. " is not one the game itself would set on fire (" .. tostring(whyNot) .. "): no call made" } end
     Bridge.log("weather_step FIRE: StartFire() on the " .. nameOf(best) .. " at " .. best.key)
     best.obj:StartFire()
     local on, amt = best.obj.onFire, num(best.obj.fireAmt)
@@ -2508,6 +3338,8 @@ local function cmd_step(args)
     end
     res = type(res) == "table" and res or {}
     if res.ok == false then res.step = id; res.proven = false; return res end
+    -- (a run that says of itself that it proves nothing about the lever, the garrison test of SHELTER: answered, not recorded)
+    if res.proves == false then res.ok, res.step, res.proven, res.proves = true, id, proven(id), nil; return res end
     S.proven[id] = { at = os.date("%Y-%m-%d %H:%M:%S"), saw = tostring(res.saw or ""), level = Bridge.levelName(), day = w.day }
     saveProven()
     S.broken[id] = nil
@@ -2589,7 +3421,11 @@ local function cmd_status()
     end
     for _ in pairs(S.speed) do out.paceHeldNow = out.paceHeldNow + 1 end
     for _ in pairs(S.spoil) do out.spoilageRaisedRows = out.spoilageRaisedRows + 1 end
+    -- fires not started because the game's own test said no (LEVERS.FIRE.may), since the mod's Lua side started
+    out.fireRefused = type(S.fireRefused) == "table" and S.fireRefused or "none (before each fire of ours the building must be finished and its own isFlammable() true)"
+    out.thunderMeans = "the THUNDER lever is a flash, not a strike: 'Lightning struck N times' in a toll counts the calls made (read from the game's code on 2026-12-13, untested in play)"
     for k, v in pairs(S.watch) do out.tests[k] = v.result or (v.open and "watching") or "" end
+    pcall(function() out.shelter = SH.status() end)
     pcall(function()
         local tc = FindFirstOf("TemporalComponent")
         if valid(tc) then
@@ -2871,13 +3707,16 @@ return {
     version = "2.0.0",
     api = "1",
     feature = "weather",               -- its settings, records and game-update check keep the feature's old name
-    about = "Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill.",
+    about = "Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme.",
     author = "Domesday",
 
     start = function(api)
         Bridge.mods.weather = MODULE_ENTRY
         api.every(3, function()
-            if Bridge.featureOn and not Bridge.featureOn("weather") then return end       -- the game-update check
+            if Bridge.featureOn and not Bridge.featureOn("weather") then                    -- the game-update check
+                if SH.any(true) then pcall(SH.release, "the feature was switched off", false, true) end   -- nobody stays held at home
+                return
+            end
             tick()
         end, "tick")
         -- the same command names as before (weather_status, weather_soon, weather_calm, weather_step ...)
@@ -2894,6 +3733,9 @@ return {
     -- switched off or reloaded: the per-frame work stops (a storm in progress is kept in its records and goes on
     -- when the plugin starts again: a changed setting restarts it)
     stop = function(api)
+        -- everyone held at home is let go, on a reload too (a storm that goes on takes them in again on its next
+        -- ticks); the look 15 s later is queued on the game thread, should no tick of this plugin come any more
+        pcall(SH.release, "the plugin stopped or was loaded again", true, true)
         -- switched off for good on the Mods page (a line -weather in plugins.txt; the loader notes it before it calls
         -- this): everything this feature holds is put back, as ENABLED = false does. Not on a reload or a changed
         -- setting: the plugin starts again at once and the storm goes on.

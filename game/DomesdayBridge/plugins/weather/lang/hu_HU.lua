@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "Késői fagy szállt le az éjjel!",
     ["By every sign it will be a hard one."] = "Minden jel szerint kemény lesz.",
     ["The old folk say they have never seen the signs so plain."] = "Az öregek azt mondják, ilyen világos jeleket még sosem láttak.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Évszakhoz kötött csapások (nagy viharok, jégeső, szélviharok, árvizek, aszály, kemény fagyok), mindegyik napokkal előtte előjellel; a szabadtéri munka leáll, az emberek hazafutnak. Zord fokozaton enyhe; Kegyetlen és Szélsőséges fokozaton az időjárás ölhet.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Évszakhoz kötött csapások (nagy viharok, jégeső, szélviharok, árvizek, aszály, kemény fagyok), mindegyik napokkal előtte figyelmeztetéssel; Zord fokozaton enyhék, Kegyetlen és Szélsőséges fokozaton halálosak.",
 }

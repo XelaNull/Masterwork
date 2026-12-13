@@ -6,22 +6,64 @@
 -- or even to offer things for sale optionally that are not marked for Import. We could make it so when the other
 -- towns trader is present a flag appears at our trading post."
 --
--- What it does:
---   * Now and then (EVERY_DAYS) a trader from a real neighbouring region of the map (named, with its lord) comes to the
---     player's trading post and stays STAY_DAYS. With ARRIVE_WITH_MERCHANT the visit begins when one of the game's own
---     travelling merchants reaches the post (a real figure walking in; read only), or after MERCHANT_WAIT_DAYS anyway.
---   * While he is there, each game day he buys a share of every good the player marked for export (Export or Full at
---     the trading post), above what the player keeps (the trading post's own amount for that good when one is set, else
---     KEEP_UNSET of the stock), at the market price, out of a daily purse; trade route or not. He pays regional wealth.
---   * While he is there the trading post's own Trade tab carries a line under each good he deals in (-, a number, +,
---     Sell or Buy): sell him any good you do not import, and buy up to OFFER_COUNT goods the player has NOT marked for
---     import (nor export): food first to a hungry village, tools, shoes and salt cheaply to a young one. Optional.
---     (Until 2026-12-06 a click on the post opened a dialog with Buy buttons; the user had it removed for the tab.)
---   * Garden seed (the user, 2026-12-05): a small lot (GARDEN_LOT) of carrots, cabbages or beetroots, of every kind the
---     stores hold fewer than 3 of, marked for import or not: seed for the burgage plots' gardens. Once per kind a visit.
---   * No message, no popup, no letter (the user's message fatigue). He is seen through: the game's merchant walking in,
---     the hover card on the trading post, his lines on the Trade tab, the Mod page log, and his cart and a flag beside
---     the post.
+-- RESHAPED 2026-12-13 TO FOLLOW THE GAME'S OWN RULES (the owner approved; read from the game's decompiled program,
+-- untested in play: research\redundancy_audit_2026-12-13\D_work_trade_weather.md, the traders part of round one and
+-- of the second round, sections 1 to 3; knowledge\game\travelling-merchants-spawn-and-trade-in-code.md and
+-- consumegood-addtoinventory-and-regional-wealth-in-code.md).
+--
+-- WHAT THE GAME ALREADY DOES. It keeps its own travelling merchants (up to two for every trade point of the map,
+-- one more for each trade route of a region; seen: 8 trade points, 16 and 1). When a merchant's own Trade task
+-- brings him to a trading post he buys the region's exports, then sells it imports:
+--   * he buys only goods whose trade rule is Export or Full, only out of the trading post's OWN stock (goods have to
+--     be carried there first), about 10 units a visit (50 with a pack animal), and of each good only what lies above
+--     the amount the player set to keep; minor goods need no trade route, major goods need the route;
+--   * he pays the post's price times the region's export modifier, at least 1, and ALL OF IT GOES TO REGIONAL
+--     WEALTH (the game's trade tax is dormant: its rate key is never set);
+--   * he sells only goods on the import list, below the amount set, while the region can pay.
+--
+-- THE RULES OUR VISITOR FOLLOWS, the game's own:
+--   1. FOR SALE: a good is for sale only when its trade rule is Export or Full AND its stock is above the amount set
+--      to keep at the trading post; what is for sale is the stock minus that amount. NO AMOUNT SET (the list holds
+--      -1, the default of every good) MEANS KEEP EVERYTHING: such a good is not sold. (Until 2026-12-13 this plugin
+--      sold 75% of such a good, its own rule KEEP_UNSET, and by hand any good not imported. Both are retired.)
+--   2. MONEY: the whole price goes to regional wealth. No trade tax is taken or imitated, the treasury is not
+--      touched by a sale. (PROVEN.addWealth: the game's own region:addRegionalWealth, which marks the top bar for
+--      redraw, in place of the write of region.regionalWealth; step wealth_once.) When he SELLS to the player the
+--      region's wealth is read first. The game's consumeRegionalWealth is never called here: it takes the money
+--      even when it answers false.
+--   3. PRICES: (PROVEN.gamePrices) asked of the game: the trading post's getPriceOfGood and the region's export and
+--      import price modifiers; step prices shows them beside the plugin's own. Until proven the plugin's own price
+--      stands: the region's getPriceOfGood as before, and its own list when that gives nothing.
+--   4. TAKING GOODS: the game's consumeGood takes what there is even when it answers false, so the stock is counted
+--      first and never more is asked for than lies above the amount to keep.
+--
+-- WHAT THE VISITING TRADER ADDS OVER THE GAME'S OWN TRAVELLING MERCHANTS, and nothing more:
+--   * more than about ten units a visit: each game day of his stay (EVERY_DAYS between visits, STAY_DAYS long) he
+--     buys a share of what is for sale (SELL_SHARE, at most SELL_MAX of a good), out of a purse (PURSE_PER_DAY);
+--   * every store of the region: he buys from the storehouses and granaries, not only from the post's own shelf;
+--   * goods the game's merchants need a trade route for: he buys major goods too, route or not;
+--   * and he sells: up to OFFER_COUNT goods the player has NOT marked for import (nor export), food first to a
+--     hungry village, tools, shoes and salt cheaply to a young one; and garden seed (the user, 2026-12-05): a small
+--     lot (GARDEN_LOT) of carrots, cabbages or beetroots, of every kind the stores hold fewer than 3 of. Optional.
+--   While he is there the trading post's own Trade tab carries a line under each good he deals in (-, a number, +,
+--   Sell or Buy), and under a good marked for export with no amount set one quiet line saying why he takes none:
+--   "Set an amount to keep at the trading post and the trader buys what is above it."
+--   No message, no popup, no letter (the user's message fatigue). He is seen through: the game's merchant walking in
+--   (ARRIVE_WITH_MERCHANT: a visit begins when one of the game's own travelling merchants reaches the post, read
+--   only, or after MERCHANT_WAIT_DAYS anyway), the hover card on the trading post, his lines on the Trade tab, the
+--   Mod page log, and his cart and a flag beside the post.
+--   (Until 2026-12-06 a click on the post opened a dialog with Buy buttons; the user had it removed for the tab.)
+--
+-- Notes from the same reading of the game's code:
+--   * ARRIVE_WITH_MERCHANT: at the very moment the game's merchant reaches the post he makes his own purchases and
+--     sales, so the stock this plugin reads at the visit's start may already be less by his hand. No conflict.
+--   * engine:spawnFreeMerchant (the never-call step spawn_merchant): the game calls it itself every day through its
+--     own rule above, so there is no need for it. With a region it makes a ROUTE merchant for that region, not "a
+--     merchant here"; with a region on a map that has no trade points it divides by zero; with no regular road its
+--     place is never set. Its blocked-place loop is bounded (100 tries), unlike SpawnLivestock's. It makes its unit
+--     through the same general spawn routine as the calls that hung this game. It stays on the never-call list.
+--   * setTask on a merchant (the never-call step merchant_walk): his trading hangs on his own Trade task arriving;
+--     a walk order replaces that task. Never-call, as before.
 --
 -- Game writes made by the automatic behaviour (all proven in this game by the companies plugin, 2026-12-01..05):
 --   region:consumeGood(item, n, store, false, true, false)   goods out of the stores (his purchases)
@@ -31,11 +73,30 @@
 --   the game's card and buttons (BigTooltipGeneric_C, menuButton_C) as the company camp's dialog and hover card
 -- Behind PROVEN below (off until the test steps have passed with the player):
 --   sign  -> spawn and destroy plain StaticMeshActors with already loaded meshes (the company camp's calls; NEW place)
---   walk  -> (no automatic use yet) setTask(GoToLocation 17) on one of the game's free merchants
+--   walk  -> (never automatic, never run: on the never-call list) setTask(GoToLocation 17) on one of the game's free merchants
+--   hold  -> (never automatic, never run) one write of a free merchant's Speed, put back afterwards (step merchant_hold)
+--   addWealth  -> region:addRegionalWealth(n) in place of the write of region.regionalWealth (step wealth_once; never run)
+--   gamePrices -> post:getPriceOfGood(good), region:GetRegionalExportPriceModifierForGoodType(good, base) and
+--                 region:GetRegionalImportPriceModifierForGoodType(good, base): reads (step prices; never run)
 -- NEVER used here: LoadAsset, SpawnLivestock, breedAnimal, the cheat manager, ExecuteWithDelay, LoopAsync, closures in
--- key binds, the pak files. engine:spawnFreeMerchant is only a gated, never-automatic test step (spawn_merchant).
+-- key binds, the pak files; the game's consumeRegionalWealth, changeTreasury and changeTaxRate.
+-- engine:spawnFreeMerchant is only a gated, never-automatic test step (spawn_merchant).
 -- All work runs on the game thread: the plugin's 3-second timer, api.onDay, and the core's world click and hover
 -- (both run from the frame service); a click only reads the mouse and queues the work with Bridge.after.
+--
+-- THE TRADER AS A PERSON (decided at the desk, 2026-12-13; nothing of it was tried in the game that day):
+--   (a) CHOSEN: no person of our own. The figure the player sees walk in is one of the game's own travelling merchants
+--       with his pack animal (ARRIVE_WITH_MERCHANT: reads only, engine.freeMerchants and each one's realPos); the
+--       trader himself is his cart, flag and barrel (PROVEN.sign). Nothing is spawned, nobody is given an order.
+--   (b) KEPT READY, OFF: the step merchant_hold (by hand, go = true; nothing automatic uses it). The merchant who
+--       walked in stands by the post while the trader is there: ONE write of his Speed (a kind of write the pack
+--       has proven on villagers and oxen, new on a merchant), put back when the visit ends, when the plugin stops
+--       and by { release = true }. No setTask: his own trade task is left as the game made it.
+--   (c) NEVER: a person made by us. spawn_merchant (engine:spawnFreeMerchant makes a unit; the three calls that hung
+--       this game all make a unit through one routine, knowledge/game/inside-spawnlivestock.md, and by the reading
+--       of 2026-12-13 this call makes its unit through that same routine; see the note above) and merchant_walk (setTask over a game merchant's own trade
+--       task: setTask ends the task he has, knowledge/game/inside-settask.md) stay on the never-call list. No
+--       automatic code path reaches either; the desk tests of tools\testkit hold that line.
 
 -- Which kinds of game write the AUTOMATIC behaviour may do beyond the proven ones above. Set one to true only after its
 -- test steps have passed with the user in play (traders_step). The test steps themselves run with go = true regardless.
@@ -44,7 +105,18 @@ local PROVEN = {
                     -- PASSED 2026-12-06 (Mistlitz, day 912-914): 3 pieces put twice 12 m from the post, taken down
                     -- twice (visit_end, and the tick while this flag was still false), no errors. How it LOOKS is
                     -- the user's to judge (setting SIGN switches it off).
-    walk = false,   -- a free merchant walked to the post's side (step merchant_walk); nothing automatic uses it yet
+    walk = false,   -- a free merchant walked to the post's side (step merchant_walk); NEVER RUN, on the never-call
+                    -- list, and nothing automatic uses it
+    hold = false,   -- a free merchant held at the post by his Speed (step merchant_hold); never run. Nothing
+                    -- automatic holds a merchant whatever this says: only the put-back is automatic
+    addWealth = false,   -- regional wealth moved by the game's own region:addRegionalWealth(n) (wealth + n, never
+                         -- below 0, and the lord's top bar marked for redraw) in place of the write of
+                         -- region.regionalWealth. NEVER RUN. Set true only after step wealth_once has passed with
+                         -- amount = 1 AND with amount = -1 (he pays in, and your purchases take out, by this one
+                         -- call). Until then the proven direct write stands.
+    gamePrices = false,  -- prices asked of the game: post:getPriceOfGood(good) and the region's export and import
+                         -- price modifiers. NEVER RUN. Set true only after step prices has passed and its numbers
+                         -- were looked at. Until then the plugin's own price stands (priceOf).
 }
 
 local TRADING_POST = 6                              -- building type (function 14 Trader); type 85 (function 9) are the map's edge tradepoints
@@ -59,6 +131,12 @@ local LIMIT_LOCAL = 2
 local MIN_LOT = 3                                   -- he does not bother with fewer than this of a good
 local ARRIVE_M = 25                                 -- a free merchant this close to the post brings the trader
 local T_GOTO = 17
+-- (step merchant_hold) the Speed written to a merchant who is held: an odd number of our own, so that a merchant we
+-- hold is known again by it after a load (no object is ever kept). The pack's own pace writers leave a Speed outside
+-- 1 to 100 alone (weather_pace, weather, animal_handling: sane()), so none of them takes this for a pace of the game's.
+-- The co-op mod held livestock merchants at 0.01 this way (knowledge/techniques/merchants-from-lua.md).
+local HOLD_SPEED = 0.0137
+local HOLD_BASE = 15.625                            -- a merchant's own Speed as the co-op mod read it on every one; ours is read first
 local DEFAULT_FEE = 10                              -- TradeSettings.importFee (read 2026-12-05: 10)
 
 -- not goods for a trader's cart: livestock, carts and harness (EItemType, 0.8.117). Oxen (234) can be marked for trade.
@@ -312,10 +390,60 @@ local function stockOf(w, id, minusReserved)
     local ok, v = pcall(function() return tonumber(w.region:getStockOfGood(id, minusReserved == true, false)) end)
     return ok and v or 0
 end
+-- the plugin's own list price of a good (the item table's Value as copied in ITEM, times 2): the last fallback
+local function listPrice(id) return math.max(1, math.floor((ITEM[id] and ITEM[id][2] or 1) * 2 + 0.5)) end
+-- The plugin's own price of a good, as before 2026-12-13: the region's getPriceOfGood (a proven read), and the list
+-- price when that gives nothing. It holds neither of the game's two price modifiers.
 local function priceOf(w, id)
     local ok, v = pcall(function() return tonumber(w.region:getPriceOfGood(id)) end)
     if ok and v and v > 0 then return v end
-    return math.max(1, math.floor((ITEM[id] and ITEM[id][2] or 1) * 2 + 0.5))
+    return listPrice(id)
+end
+-- THE GAME'S OWN PRICE (read from its code on 2026-12-13, untested in play). Its travelling merchant pays, for a good
+-- he buys at a trading post: round(export modifier x the post's price), at least 1. He asks, for a good he sells:
+-- round(import modifier x the price at the map's first trade point), at least 1, plus the import fee.
+--   the post's price:  ASMBuildingMaster:getPriceOfGood(goodType) -> a whole number (it asks the engine, which asks
+--                      the building's region: by that reading the same number as region:getPriceOfGood);
+--   the modifiers:     ARegion:GetRegionalExportPriceModifierForGoodType(goodType, InBaseModifier) -> a float, and
+--                      ...Import...: the base handed in plus the region's perk values for that good.
+-- (return kinds from UE4SS_ObjectDump.txt.) Which base the game's merchant hands in is not shown by the reading
+-- (likely TradeSettings.baseTradeValue or 1.0): PRICE.BASE is 1.0 until step prices has shown baseTradeValue.
+-- THREE NEW KINDS OF READ, all in PRICE.game: nothing automatic calls it while PROVEN.gamePrices is false; the step
+-- prices calls it by hand. The trade point's own price (for what he sells) is not read: the post's price stands for it.
+local PRICE = { BASE = 1.0, MOD_MIN = 0.05, MOD_MAX = 20 }
+-- post: the player's trading post (optional; without it the region's own getPriceOfGood, a proven read, is the base).
+-- Returns plain numbers { base, from = "post" | "region", exportMod, importMod, export, import } (export = what the
+-- game's merchant would pay for one, import = what he would ask for one before the import fee), or nil and why.
+function PRICE.game(w, id, post)
+    if not isA(w.region, classOf("/Script/ManorLords.Region")) then return nil, "the region is not a Region: nothing was asked" end
+    local out = {}
+    if post ~= nil then
+        if not isA(post, classOf("/Script/ManorLords.SMBuildingMaster")) then return nil, "the trading post is not a building: nothing was asked" end
+        local ok, v = pcall(function() return tonumber(post:getPriceOfGood(id)) end)
+        if ok and v and v > 0 then out.base, out.from = v, "post" end
+    end
+    if not out.base then
+        local ok, v = pcall(function() return tonumber(w.region:getPriceOfGood(id)) end)
+        if ok and v and v > 0 then out.base, out.from = v, "region" end
+    end
+    if not out.base then return nil, "the game gave no price" end
+    local oke, e = pcall(function() return tonumber(w.region:GetRegionalExportPriceModifierForGoodType(id, PRICE.BASE)) end)
+    local oki, i = pcall(function() return tonumber(w.region:GetRegionalImportPriceModifierForGoodType(id, PRICE.BASE)) end)
+    local function sane(ok, v) return ok and v ~= nil and v == v and v >= PRICE.MOD_MIN and v <= PRICE.MOD_MAX end
+    if sane(oke, e) then out.exportMod, out.export = e, math.max(1, math.floor(e * out.base + 0.5)) end
+    if sane(oki, i) then out.importMod, out.import = i, math.max(1, math.floor(i * out.base + 0.5)) end
+    if not (out.export or out.import) then return nil, "the game gave no price modifier" end
+    return out
+end
+-- The price of one of a good for a deal with him. side: "export" (he buys it from you) or "import" (he sells it to
+-- you). The game's own when PROVEN.gamePrices and the game could be asked; else the plugin's own. Second value: true
+-- when it is the game's.
+local function marketOf(w, id, side, post)
+    if PROVEN.gamePrices then
+        local p = PRICE.game(w, id, post)
+        if p and p[side] then return p[side], true end
+    end
+    return priceOf(w, id), false
 end
 local function importFee()
     if S.fee == nil then
@@ -350,11 +478,19 @@ local function marks(w, fresh)
     S.marks = m
     return m
 end
--- what the player keeps of a good marked for export: the trading post's amount when one is set, else a share of the stock
-local function keepOf(m, id, stock)
+-- THE GAME'S RULE FOR WHAT IS FOR SALE (2026-12-13; read from its code: the merchant's buying and
+-- GetTargetInventory). A good is for sale only when its trade rule is Export (2) or Full (3) AND its stock is above
+-- the amount set to keep at the trading post; what is for sale is the stock minus that amount. No amount set (the
+-- list holds -1, the default of every good; an amount that could not be read counts the same) means the game keeps
+-- everything: nothing of such a good is for sale.
+-- Returns what is for sale (0 or more), what is kept, and, when the marks themselves put nothing up for sale, why:
+-- "rule" (not marked Export or Full) or "unset" (no amount to keep set).
+local function forSale(m, id, stock)
+    local rule = m.rule[id]
+    if rule ~= 2 and rule ~= 3 then return 0, stock, "rule" end
     local t = m.target[id]
-    if t and t >= 0 then return t, true end
-    return math.floor(stock * clamp(n0(cfg().KEEP_UNSET), 0, 1) + 0.5), false
+    if type(t) ~= "number" or t < 0 then return 0, stock, "unset" end
+    return math.max(0, stock - t), t, nil
 end
 
 -- How hungry the village is ("starving", "short", "fed"), from the region's stock of everything people eat; read at
@@ -378,11 +514,12 @@ end
 local function hungry(w) return cfg().READ_HUNGER ~= false and hunger(w) ~= "fed" end
 
 -- ---------------------------------------------------------------- his purchases: your export goods
--- The lots he would buy for `days` days now. Returns lots { item, stock, keep, keepSet, qty, each, market, total } and
+-- The lots he would buy for `days` days now. Returns lots { item, stock, keep, qty, each, market, total } and
 -- the goods he leaves, with why. B (a scan, optional): goods with no storehouse or granary of their kind to be taken
 -- from are left out before his purse is shared (sellDay could not take them; rewards audit 2026-12-06).
 -- cap (optional): what is left of the purse he brought for the whole visit (purseOf), when that is less than the days' share.
-local function exportPlan(w, m, days, B, cap)
+-- post (optional; else B's): the trading post, for the game's price once PROVEN.gamePrices.
+local function exportPlan(w, m, days, B, cap, post)
     days = days or 1
     local C = cfg()
     local lots, skipped = {}, {}
@@ -393,17 +530,19 @@ local function exportPlan(w, m, days, B, cap)
         elseif B and not (inGranary(g) and B.granary or (not inGranary(g)) and B.store) then
             skipped[#skipped + 1] = { item = g, why = inGranary(g) and tr("you have no granary for him to take it from") or tr("you have no storehouse for him to take it from") }
         else
+            -- the game's rule: only what lies above the amount set to keep; no amount set, nothing for sale
             local stock = stockOf(w, g, true)
-            local keep, set = keepOf(m, g, stock)
-            local surplus = stock - keep
-            if surplus < MIN_LOT then
-                skipped[#skipped + 1] = { item = g, why = set and tr("nothing above what you keep ({stock} in store, {keep} kept, as set at the trading post)", { stock = stock, keep = keep })
-                    or tr("nothing above what you keep ({stock} in store, {keep} kept)", { stock = stock, keep = keep }) }
+            local surplus, keep, no = forSale(m, g, stock)
+            if no then
+                -- (m.export holds only goods marked Export or Full, so the reason here is always: no amount set)
+                skipped[#skipped + 1] = { item = g, unset = true, why = tr("set an amount to keep at the trading post and the trader buys what is above it") }
+            elseif surplus < MIN_LOT then
+                skipped[#skipped + 1] = { item = g, why = tr("nothing above what you keep ({stock} in store, {keep} kept, as set at the trading post)", { stock = stock, keep = keep }) }
             else
                 local qty = math.floor(surplus * clamp(n0(C.SELL_SHARE), 0, 1) * days + 0.5)
                 qty = math.min(math.max(MIN_LOT, qty), math.max(1, math.floor(n0(C.SELL_MAX) * days)), surplus)
-                local market = priceOf(w, g)
-                lots[#lots + 1] = { item = g, stock = stock, keep = keep, keepSet = set, qty = qty, market = market, each = market * n0(C.EXPORT_PRICE) }
+                local market = marketOf(w, g, "export", post or (B and B.post) or nil)
+                lots[#lots + 1] = { item = g, stock = stock, keep = keep, qty = qty, market = market, each = market * n0(C.EXPORT_PRICE) }
             end
         end
     end
@@ -432,12 +571,45 @@ local function soldWords(v)
     for _, id in ipairs(ids) do bits[#bits + 1] = tr("{n} {item}", { n = v.sold[tostring(id)], item = itemName(id) }) end
     return #bits > 0 and andList(bits) or nil
 end
+-- A write to the game that did not take (read back after it): one line in the log, at most MISS_LINES a game run.
+-- Nothing is tried again and nothing is shown to the player: the line is for whoever reads the log after a game
+-- update or beside another mod that writes the same numbers (2026-12-13).
+local MISS_LINES = 20
+local function missed(text)
+    S.misses = (S.misses or 0) + 1
+    if S.misses <= MISS_LINES then Bridge.log("traders: a write did not take: " .. tostring(text) .. (S.misses == MISS_LINES and " (no more such lines in this game run)" or "")) end
+end
+-- Regional wealth up or down by n (never below 0). The value is read back after the write: what is returned is what
+-- the region's wealth really changed by, so a write that did not take is neither counted as paid nor as earned.
+-- THE WHOLE PRICE moves here and nowhere else: no share of a sale is held back as a tax and none goes to the
+-- treasury (the game's own trade tax is dormant; it is never imitated).
+-- How it is moved: by the write of region.regionalWealth (proven); once PROVEN.addWealth, by the game's own
+-- region:addRegionalWealth(n) on a region whose class was checked (wealth + n, never below 0, and the top bar is
+-- marked for redraw). The game's consumeRegionalWealth is never called: it takes the money even when it fails.
 local function payWealth(w, n)
     local have = wealthOf(w)
     local now = math.max(0, have + n)
-    if now ~= have then pcall(function() w.region.regionalWealth = math.floor(now) end) end
+    if now == have then return 0 end
+    local want = math.floor(now)
+    local okw, e, how
+    if PROVEN.addWealth and isA(w.region, classOf("/Script/ManorLords.Region")) then
+        local by = want - math.floor(have)
+        how = "addRegionalWealth(" .. by .. ") on a regional wealth of " .. tostring(have) .. " should give " .. want
+        okw, e = pcall(function() w.region:addRegionalWealth(by) end)
+    else
+        how = "regional wealth was set from " .. tostring(have) .. " to " .. want
+        okw, e = pcall(function() w.region.regionalWealth = want end)
+    end
+    local okr, got = pcall(function() return tonumber(w.region.regionalWealth) end)
+    if okr and got and math.abs(got - want) >= 1 then
+        missed(how .. " and reads " .. tostring(got) .. (okw and "" or " (" .. tostring(e) .. ")"))
+        -- what it really moved by, in the direction asked for and no further than asked
+        if n > 0 then return math.max(0, math.min(got - have, now - have)) end
+        return math.min(0, math.max(got - have, now - have))
+    end
     return now - have
 end
+if Bridge.TESTKIT then S.kit = { payWealth = payWealth, missed = missed, MISS_LINES = MISS_LINES } end   -- (the desk tests of tools\testkit)
 -- His purse for the whole visit (2026-12-06, with the Trade tab's hand sales): PURSE_PER_DAY for each day of his stay,
 -- set at his arrival. The daily sale spends at most a day's share of it; a sale by hand may spend whatever is left.
 -- A visit begun before this existed gets a purse for the days it has left.
@@ -445,21 +617,26 @@ local function purseOf(w, v)
     if v.purse == nil then v.purse = math.floor(n0(cfg().PURSE_PER_DAY) * math.max(1, n0(v.leave) - n0(w.day))) end
     return math.max(0, n0(v.purse))
 end
--- One day's (or `days` days') purchases: each lot is taken from the stores first (consumeGood says nothing back: the
--- stock is read before and after) and paid for in proportion to what really left. Returns the words, or nil.
-local function sellDay(w, L, v, days)
+-- One day's (or `days` days') purchases: each lot is taken from the stores first and paid for in proportion to what
+-- really left (the stock is read before and after). THE STOCK IS COUNTED FIRST: the game's consumeGood takes what
+-- there is even when it answers false, so never more is asked for than lies above the amount to keep at that moment.
+-- Returns the words, or nil.
+-- B (optional): the day's look at the buildings, when the caller has made one already.
+local function sellDay(w, L, v, days, B)
     local m = marks(w, true)
-    local B = scan(w)
+    B = B or scan(w)
     local plan = exportPlan(w, m, days, B, purseOf(w, v))
     if #plan == 0 then return nil end
     local did, earned = {}, 0
     for _, lot in ipairs(plan) do
         local store = inGranary(lot.item) and B.granary or B.store
-        if store then
+        local ask = store and math.min(math.floor(lot.qty), math.floor(stockOf(w, lot.item, true) - lot.keep)) or 0
+        if ask >= 1 then
             local before = stockOf(w, lot.item, false)
-            pcall(function() w.region:consumeGood(lot.item, math.floor(lot.qty), store, false, true, false) end)
+            pcall(function() w.region:consumeGood(lot.item, ask, store, false, true, false) end)
             local after = stockOf(w, lot.item, false)
-            local taken = math.max(0, math.min(lot.qty, before - after))
+            local taken = math.max(0, math.min(ask, before - after))
+            if taken < ask then missed("consumeGood(" .. lot.item .. ", " .. ask .. ") for the day's sale: the stock went from " .. before .. " to " .. after) end
             if taken > 0 then
                 local pay = math.max(1, math.floor(lot.total * taken / lot.qty + 0.5))
                 local paid = payWealth(w, pay)
@@ -546,9 +723,10 @@ local function addFoodIfHungry(w, v, m)
     return true
 end
 -- an offer's terms now: { qty, each, total, pay = "wealth"|"silver", market, text } (qty 0: cannot pay for any)
-local function offerTerms(w, o)
+-- post (optional): the trading post, for the game's price once PROVEN.gamePrices
+local function offerTerms(w, o, post)
     local C = cfg()
-    local market = priceOf(w, o.item)
+    local market = marketOf(w, o.item, "import", post)
     local share = clamp(n0(C.OFFER_FEE_SHARE), 0, 1)
     local kind = ""
     if isEarly(w) then for _, e in ipairs(EARLY_GOODS) do if e == o.item then share = share * 0.5; kind = " " .. tr("(a young village's price)") end end end
@@ -599,7 +777,8 @@ local function buyLot(w, L, v, o, expect, want)
     if offerLeft(o) < 1 then return false, tr("you bought that already") end
     local m = marks(w, true)
     if not o.seed and m.rule[o.item] then return false, tr("you trade {item} at the trading post yourself now", { item = itemName(o.item) }) end
-    local t = offerTerms(w, o)
+    local B = scan(w)
+    local t = offerTerms(w, o, B.post)
     if want then
         t.qty = math.floor(clamp(n0(want), 0, t.qty))
         t.total = math.ceil(t.qty * t.each)
@@ -608,19 +787,32 @@ local function buyLot(w, L, v, o, expect, want)
         return false, tr("his terms have changed since you looked; nothing was bought")
     end
     if t.qty < 1 then return false, tr("you cannot pay for that now") end
-    local B = scan(w)
     local store = inGranary(o.item) and B.granary or B.store
     if not store then
         return false, inGranary(o.item) and tr("you have no granary to put it in; nothing changed hands") or tr("you have no storehouse to put it in; nothing changed hands")
     end
+    -- THE PURSE IS LOOKED AT FIRST, before any goods move: the region's wealth (or the silver) must cover the whole
+    -- price now. Nothing here ever calls the game's consumeRegionalWealth, which takes the money even when it fails.
+    if (t.pay == "silver" and silverOf(w) or wealthOf(w)) < t.total then return false, tr("you cannot pay for that now") end
     local before = stockOf(w, o.item, false)
     pcall(function() store:addToInventory({ Type = o.item, amt = math.floor(t.qty) }) end)
     local after = stockOf(w, o.item, false)
     local got = math.max(0, math.min(t.qty, after - before))
+    if got < math.floor(t.qty) then missed("addToInventory(" .. o.item .. ", " .. math.floor(t.qty) .. ") for a purchase: the stock went from " .. before .. " to " .. after) end
     if got <= 0 then return false, tr("the goods could not be put in your stores; nothing was paid") end
-    local price = math.max(1, math.ceil(t.total * got / t.qty))
-    if t.pay == "silver" then pcall(function() w.me:changeSilver(-price) end)
-    else payWealth(w, -price) end
+    local asked = math.max(1, math.ceil(t.total * got / t.qty))
+    -- what is counted as spent is what really left the treasury or the region's wealth (read back), never more than
+    -- asked: a payment that did not take is not written into the visit's sums as if it had (2026-12-13)
+    local price = asked
+    if t.pay == "silver" then
+        local had = silverOf(w)
+        local oks, e = pcall(function() w.me:changeSilver(-asked) end)
+        local has = silverOf(w)
+        if had > 0 and math.abs((had - has) - asked) >= 1 then
+            missed("changeSilver(-" .. asked .. ") for a purchase: the silver went from " .. had .. " to " .. has .. (oks and "" or " (" .. tostring(e) .. ")"))
+            price = math.floor(clamp(had - has, 0, asked) + 0.5)
+        end
+    else price = math.floor(clamp(-payWealth(w, -asked), 0, asked) + 0.5) end
     if o.seed then
         v.seedBought = type(v.seedBought) == "table" and v.seedBought or {}
         local k = tostring(o.item)
@@ -718,9 +910,51 @@ local function signDown(why)
     S.signTries = 0
     say("the trader's cart and flag taken down (" .. tostring(why) .. "), " .. n .. " pieces")
 end
+-- ---------------------------------------------------------------- a merchant held at the post (step merchant_hold only)
+-- Nothing here runs unless the step merchant_hold was run by hand in this save: L.hold is its record (plain numbers,
+-- kept with the save). The automatic part is the put-back alone.
+-- every travelling merchant of the game, class checked: fn(unit, number in the list). Reads only.
+local function eachMerchant(fn)
+    local eng = FindFirstOf("RTSMultiEngineCPP")
+    if not valid(eng) then return false end
+    local UNIT = classOf("/Script/ManorLords.SMUnit")
+    if not UNIT then return false end
+    local ok = pcall(function()
+        local fm = eng.freeMerchants
+        for i = 1, #fm do
+            local u = fm[i]
+            if isA(u, UNIT) then fn(u, i) end
+        end
+    end)
+    return ok
+end
+-- Give every merchant we hold his own pace back: a free merchant whose Speed still reads our mark (HOLD_SPEED) gets
+-- the Speed that was read before the hold; one whose Speed reads anything else is the game's or another mod's and
+-- is left alone. The record goes once the merchants could be looked through (with no engine to ask, as in the main
+-- menu, it stays and the next look tries again). Returns how many were let go, or nil when they could not be read.
+local function holdRelease(L)
+    local h = type(L) == "table" and L.hold or nil
+    local base = type(h) == "table" and tonumber(h.base) or HOLD_BASE
+    if not (base > 1 and base < 100) then base = HOLD_BASE end
+    local n = 0
+    local read = eachMerchant(function(u)
+        local cur = tonumber(u.Speed)
+        if cur and math.abs(cur - HOLD_SPEED) < 0.0005 then
+            u.Speed = base
+            local now = tonumber(u.Speed)
+            if now and math.abs(now - base) < 0.01 then n = n + 1
+            else missed("a held merchant's Speed was set back to " .. base .. " and reads " .. tostring(now)) end
+        end
+    end)
+    if not read then return nil end
+    if type(L) == "table" then L.hold = nil end
+    if h then say("the merchant held at the trading post has his own pace again (" .. n .. " found with our mark)") end
+    return n
+end
 local function endVisit(w, L, why)
     local v = L.visit
     if not v then return end
+    if L.hold then pcall(holdRelease, L) end
     -- what was spent, silver and regional wealth apart (a visit begun before they were kept apart: its whole sum as wealth)
     local spentSilver = v.spentSilver or 0
     local spentWealth = v.spentWealth or math.max(0, (v.spent or 0) - spentSilver)
@@ -774,8 +1008,9 @@ end
 -- choose"; then "Yes, try Trade tab". While a trader is there, the trading post's own Trade tab (the game's
 -- generalMarketTradeWidget_C: one targetStockWidget_tradeTarget_C row per good of the chosen category) gets one of the
 -- game's own text buttons (menuButton_C) on a second line under each good he deals in:
---   Sell: any good of yours he can carry that you do not import, above what you keep (the post's amount for an export
---         good, else KEEP_UNSET of the stock), up to SELL_MAX a click, paid from his purse for the visit (purseOf)
+--   Sell: a good you marked Export or Full that he can carry, above the amount you set to keep at the trading post
+--         (the game's rule, forSale), up to SELL_MAX a click, paid from his purse for the visit (purseOf). Under a good
+--         marked for export with no amount set: one quiet line of words saying why he takes none
 --   Buy:  his wares and garden seed lots (buyLot)
 -- Proven with the user on 2026-12-06 (a test button under Planks): AddChild to the row's VerticalBox_0 shows, the game
 -- leaves it alone and enabled, and Button_35:IsPressed() reads the click. A row is 830 wide and full, hence the
@@ -794,10 +1029,11 @@ local function className(o) local ok, s = pcall(function() return o:GetClass():G
 -- With nil comes, where there is one worth telling, why (in the player's language, the words exportPlan uses): the
 -- Trade tab says it under a good marked for export that he does not take.
 -- stores = { store = bool, granary = bool } (is there a storehouse / a granary to take it from).
-local function handTerms(w, m, v, g, stores)
+-- post (optional): the trading post, for the game's price once PROVEN.gamePrices.
+local function handTerms(w, m, v, g, stores, post)
     if not isGood(g) then return nil end
     local rule = m.rule[g]
-    if rule == 1 then return nil end                                   -- you import it: he does not buy it back
+    if rule ~= 2 and rule ~= 3 then return nil end                     -- the game's rule: only a good marked Export or Full is for sale
     if m.limit[g] == LIMIT_OWNED then return nil, tr("you trade it with your own regions only") end
     if m.limit[g] == LIMIT_LOCAL then return nil, tr("you trade it with local partners only") end
     if stores and not ((inGranary(g) and stores.granary) or (not inGranary(g) and stores.store)) then
@@ -805,14 +1041,15 @@ local function handTerms(w, m, v, g, stores)
     end
     local C = cfg()
     local stock = stockOf(w, g, true)
-    local keep, set
-    if rule == 2 or rule == 3 then keep, set = keepOf(m, g, stock) else keep = math.floor(stock * clamp(n0(C.KEEP_UNSET), 0, 1) + 0.5) end
-    local surplus = stock - keep
+    local surplus, keep, no = forSale(m, g, stock)
+    -- no amount set: the game keeps everything, and so does he. The Trade tab says why under that good, with a capital
+    -- and a full stop: "Set an amount to keep at the trading post and the trader buys what is above it."
+    if no == "unset" then return nil, tr("set an amount to keep at the trading post and the trader buys what is above it") end
+    if no then return nil end
     if surplus < MIN_LOT then
-        return nil, set and tr("nothing above what you keep ({stock} in store, {keep} kept, as set at the trading post)", { stock = stock, keep = keep })
-            or tr("nothing above what you keep ({stock} in store, {keep} kept)", { stock = stock, keep = keep })
+        return nil, tr("nothing above what you keep ({stock} in store, {keep} kept, as set at the trading post)", { stock = stock, keep = keep })
     end
-    local each = priceOf(w, g) * n0(C.EXPORT_PRICE)
+    local each = marketOf(w, g, "export", post) * n0(C.EXPORT_PRICE)
     if each <= 0 then return nil end
     local qty = math.min(surplus, math.max(MIN_LOT, math.floor(n0(C.SELL_MAX))), math.floor(purseOf(w, v) / each))
     if qty < MIN_LOT then return nil, tr("his purse is spent") end
@@ -821,10 +1058,13 @@ end
 -- Sell one lot of good g to him by hand (the Trade tab's Sell button). expect: the terms the button showed { qty, total };
 -- when they differ now, nothing is sold. Goods first (stock read before and after), then his payment for what left.
 -- want (optional): the quantity chosen with the line's - and +.
+-- A sale by hand is the lot the button named or nothing: THE STOCK IS COUNTED FIRST (the game's consumeGood takes
+-- what there is even when it answers false), and when it no longer covers the lot above the amount to keep, nothing
+-- is taken.
 local function sellHand(w, L, v, g, expect, want)
     local m = marks(w, true)
     local B = scan(w)
-    local t = handTerms(w, m, v, g, { store = B.store ~= nil, granary = B.granary ~= nil })
+    local t = handTerms(w, m, v, g, { store = B.store ~= nil, granary = B.granary ~= nil }, B.post)
     if not t then return false, tr("he takes none of that now") end
     if want then                                       -- the Trade tab's - and +: this many and no more
         t.qty = math.floor(clamp(n0(want), 0, t.qty))
@@ -833,11 +1073,13 @@ local function sellHand(w, L, v, g, expect, want)
     end
     if expect and (expect.qty ~= t.qty or expect.total ~= t.total) then return false, tr("his terms have changed since you looked; nothing was sold") end
     local store = inGranary(g) and B.granary or B.store
+    if stockOf(w, g, true) - t.keep < t.qty then return false, tr("his terms have changed since you looked; nothing was sold") end
     local before = stockOf(w, g, false)
     Bridge.log("traders: hand sale, consumeGood(" .. g .. ", " .. t.qty .. ")")
     pcall(function() w.region:consumeGood(g, math.floor(t.qty), store, false, true, false) end)
     local after = stockOf(w, g, false)
     local taken = math.max(0, math.min(t.qty, before - after))
+    if taken < math.floor(t.qty) then missed("consumeGood(" .. g .. ", " .. math.floor(t.qty) .. ") for a sale by hand: the stock went from " .. before .. " to " .. after) end
     if taken <= 0 then return false, tr("the goods could not be taken from your stores; nothing was paid") end
     local paid = payWealth(w, math.max(1, math.floor(t.total * taken / t.qty + 0.5)))
     v.sold = type(v.sold) == "table" and v.sold or {}
@@ -1004,6 +1246,9 @@ local function tabMakeLine(row, box, lib, cls, pc)
     local function small(src)
         local b, img = tabNew("Button", row), tabNew("Image", row)
         if not (b and img) then return nil end
+        -- (SetStyle takes the style BY VALUE: the engine's UButton::SetStyle copies the whole FButtonStyle struct
+        -- into the new button, so ours keeps its own copy and nothing done to it later reaches the game's button.
+        -- The pictures the brushes point at are the game's own objects, shared, and are never changed here.)
         pcall(function() b:SetStyle(src.WidgetStyle) end)
         local picture = pictureIn(src)
         pcall(function() if picture then img:SetBrush(picture.Brush) end; img:SetVisibility(2) end)   -- hidden: it only gives the size
@@ -1078,8 +1323,8 @@ local function eachWords(each)
     if each == math.floor(each) then return string.format("%d", each) end
     return string.format("%.1f", each)
 end
--- the lines for good g: what stands under its row
-local function tabLines(w, m, v, g, seeds, now)
+-- the lines for good g: what stands under its row (post: the tab's own trading post, only once PROVEN.gamePrices)
+local function tabLines(w, m, v, g, seeds, now, post)
     local C, T = cfg(), S.tab
     local lines = {}
     local selling = false
@@ -1087,7 +1332,7 @@ local function tabLines(w, m, v, g, seeds, now)
         for i, o in ipairs(v.offers or {}) do
             if o.item == g and offerLeft(o) >= 1 then
                 selling = true
-                local t = offerTerms(w, o)
+                local t = offerTerms(w, o, post)
                 if t.qty >= 1 then lines[#lines + 1] = { kind = "buy", item = g, offer = i, max = t.qty, each = t.each, pay = t.pay, note = t.kind } end
             end
         end
@@ -1095,13 +1340,13 @@ local function tabLines(w, m, v, g, seeds, now)
     for _, o in ipairs(seeds) do
         if o.item == g then
             selling = true
-            local t = offerTerms(w, o)
+            local t = offerTerms(w, o, post)
             if t.qty >= 1 then lines[#lines + 1] = { kind = "seed", item = g, max = t.qty, each = t.each, pay = t.pay, note = t.kind } end
         end
     end
     local whyNot = nil
     if not selling then
-        local t, why = handTerms(w, m, v, g, T.stores)
+        local t, why = handTerms(w, m, v, g, T.stores, post)
         if t then lines[#lines + 1] = { kind = "sell", item = g, max = t.qty, each = t.each }
         elseif why and (m.rule[g] == 2 or m.rule[g] == 3) then whyNot = why end
     end
@@ -1115,7 +1360,8 @@ local function tabLines(w, m, v, g, seeds, now)
         -- the reason for a kinder price stands after it: " (a young village's price)", " (he sees your people are hungry)" ...
         else l.words, l.act = tr("He asks {each} each", a) .. (l.note or ""), tr("Buy") end
     end
-    -- a good you marked for export that he does not take: one quiet line of words saying why (no - / +, no button)
+    -- a good you marked for export that he does not take: one quiet line of words saying why (no - / +, no button).
+    -- With no amount to keep set it reads "Set an amount to keep at the trading post and the trader buys what is above it."
     if whyNot then lines[#lines + 1] = { kind = "sell", item = g, flash = true, flashOnly = true, words = cap(whyNot) .. "." } end
     -- what the last click on this good did, shown in its line's words for a moment (and no click taken meanwhile)
     local f = T.flash and T.flash[g]
@@ -1176,7 +1422,11 @@ local function tabNote(tw, text)
         pcall(function() note:SetWidthOverride(TAB.NOTE_W); note:SetContent(words) end)
         -- the lettering of the list's own headings ("minor trade"): the game's choice for words on this background
         pcall(function()
-            local head = list:GetChildAt(0):GetChildAt(0)
+            -- (each child is checked before a call on it: pcall does not catch a call on a widget that is not there)
+            local first = list:GetChildAt(0)
+            if not valid(first) then return end
+            local head = first:GetChildAt(0)
+            if not valid(head) then return end
             local src = nil
             for k = 0, head:GetChildrenCount() - 1 do
                 local c = head:GetChildAt(k)
@@ -1241,10 +1491,13 @@ local function tabLook(now)
     local okp, pc = pcall(FindFirstOf, "PlayerController")
     if not (lib and cls and okp and valid(pc)) then T.error = "no widget library, button class or player controller"; return end
     local active, seen = {}, {}
+    -- (the tab's own trading post, checked by tabWidget above: asked for its prices only once PROVEN.gamePrices)
+    local post = nil
+    if PROVEN.gamePrices then pcall(function() post = tw.building end) end
     tabRows(tw, function(row, box)
         local g = math.floor(n0(row.ItemId))
         seen[g] = true
-        local lines = tabLines(w, m, v, g, seeds, now)
+        local lines = tabLines(w, m, v, g, seeds, now, post)
         local ours = tabOurs(box)
         -- anything of ours that is not a whole line (an older button, a broken line) goes, and is made again
         local whole = {}
@@ -1427,6 +1680,8 @@ local function tick()
     local L = levelRec(level, true)
     local v = L.visit
     S.active = v ~= nil
+    -- (a merchant held by the step merchant_hold in a visit that is over, as after loading an older save: let go)
+    if L.hold and not v and holdRelease(L) then save() end
     if not v and not L.due then
         if P and P.signAny() then signDown("no trader") end
         return
@@ -1454,8 +1709,8 @@ local function tick()
     local Origin = cap(originWords(v))
     local bits = { stay <= 1 and tr("{Origin}. He has set up beside your trading post for a day more.", { Origin = Origin })
         or tr("{Origin}. He has set up beside your trading post for about {n} more days.", { Origin = Origin, n = stay }) }
-    bits[#bits + 1] = (C.OFFERS and #(v.offers or {}) > 0) and tr("He buys what you mark for export and sells goods you do not import.")
-        or tr("He buys what you mark for export.")
+    bits[#bits + 1] = (C.OFFERS and #(v.offers or {}) > 0) and tr("He buys the goods you mark for export, above the amount you set to keep, and sells goods you do not import.")
+        or tr("He buys the goods you mark for export, above the amount you set to keep.")
     -- what the dialog used to say, kept short: what he has taken so far, and where to deal with him
     local sold = soldWords(v)
     if sold then bits[#bits + 1] = tr("So far he has bought {sold} for {n} regional wealth.", { sold = sold, n = v.earned or 0 }) end
@@ -1472,10 +1727,14 @@ local function onDay(cal)
     local day = tonumber(cal and cal.daysTotal) or w.day
     local v = L.visit
     if v then
+        -- a trader stands at a trading post: with the post pulled down (or lost with the region) he packs up and
+        -- goes, and nothing is bought that day (2026-12-13; until then he went on buying from a village with no post)
+        local B = scan(w)
+        if not B.post then endVisit(w, L, tr("your trading post is gone")); save(); return end
         local days = math.min(2, day - (v.lastSale or day))
         if days > 0 then
             v.lastSale = day
-            local ok, e = pcall(sellDay, w, L, v, days)
+            local ok, e = pcall(sellDay, w, L, v, days, B)
             if not ok then S.sellError = tostring(e) end
         end
         if day >= v.leave then endVisit(w, L, tr("his days were up")) end
@@ -1521,6 +1780,7 @@ local function cmdStatus()
         for i = #L.log, math.max(1, #L.log - 14), -1 do out.lately[#out.lately + 1] = "day " .. tostring(L.log[i].day) .. ": " .. tostring(L.log[i].text) end
         out.signStanding = Post and Post.signStanding() or 0
         out.purseLeft = L.visit and L.visit.purse or nil
+        out.merchantHeld = L.hold and ("since day " .. tostring(L.hold.day) .. ", his own Speed " .. tostring(L.hold.base) .. " (step merchant_hold)") or "none"
     end)
     local T = S.tab
     out.tradeTab = { on = C.TAB_BUTTONS ~= false, linesShown = T.active and #T.active or 0, made = T.made or 0, clicks = T.clicks or 0, last = T.last,
@@ -1553,22 +1813,27 @@ local function cmdDry(args)
     out.marks = { export = {}, import = {}, readError = m.error }
     for _, g in ipairs(m.export) do out.marks.export[#out.marks.export + 1] = itemName(g) .. " (" .. g .. ", " .. RULE_NAMES[m.rule[g]] .. ", keep " .. tostring(m.target[g]) .. ", partners " .. tostring(LIMIT_NAMES[m.limit[g] or 0]) .. ")" end
     for _, g in ipairs(m.import) do out.marks.import[#out.marks.import + 1] = itemName(g) .. " (" .. g .. ", up to " .. tostring(m.target[g]) .. ")" end
-    local plan, skipped = exportPlan(w, m, 1, nil, L.visit and L.visit.purse or nil)
+    local plan, skipped = exportPlan(w, m, 1, nil, L.visit and L.visit.purse or nil, B.post)
     out.wouldBuyADay = {}
     for _, l in ipairs(plan) do
-        out.wouldBuyADay[#out.wouldBuyADay + 1] = l.qty .. " " .. itemName(l.item) .. " for " .. l.total .. " (in store " .. l.stock .. ", kept " .. l.keep .. (l.keepSet and " as set" or " by KEEP_UNSET") .. ", market " .. l.market .. ")"
+        out.wouldBuyADay[#out.wouldBuyADay + 1] = l.qty .. " " .. itemName(l.item) .. " for " .. l.total .. " (in store " .. l.stock .. ", kept " .. l.keep .. " as set at the trading post, for sale " .. (l.stock - l.keep) .. ", price " .. l.market .. ")"
     end
+    -- beside the game's own merchants (read from the game's code on 2026-12-13, untested in play; the head of this file)
+    out.besideTheGame = "the game's own travelling merchants already buy exports (about 10 units a visit, 50 with a pack animal, from the trading post's own stock, above the amount you set) and sell imports at the post. This trader follows the same rules: only a good marked Export or Full, only what lies above the amount set to keep, and a good with no amount set (-1) is not sold at all. What he adds: more than about ten units a visit, every store of the region, and goods the game's merchants need a trade route for; and he sells goods you do not import. The whole price goes to regional wealth: no trade tax, nothing to or from the treasury for a sale"
+    out.prices = PROVEN.gamePrices and "asked of the game (the trading post's getPriceOfGood and the region's export and import modifiers); the plugin's own price where the game gives none"
+        or "the plugin's own (the region's getPriceOfGood, else its list): asking the game for the post's price and the two modifiers is not proven yet (step prices)"
+    out.wealthMovedBy = PROVEN.addWealth and "the game's addRegionalWealth" or "a write of regionalWealth (the game's addRegionalWealth is not proven yet: step wealth_once)"
     out.leaves = {}
     for _, s in ipairs(skipped) do out.leaves[#out.leaves + 1] = itemName(s.item) .. ": " .. s.why end
     local offers = (L.visit and L.visit.offers) or rollOffers(w, m, w.level .. ":" .. w.day)
     out.wouldOffer = {}
     for _, of in ipairs(offers) do
-        local t = offerTerms(w, of)
+        local t = offerTerms(w, of, B.post)
         out.wouldOffer[#out.wouldOffer + 1] = t.text .. (t.qty >= 1 and (" -> buy " .. t.qty .. " for " .. t.total .. " " .. t.pay) or "")
     end
     out.gardenSeed = {}
     for _, of in ipairs(seedOffers(w, L.visit and { seedBought = L.visit.seedBought } or {})) do
-        local t = offerTerms(w, of)
+        local t = offerTerms(w, of, B.post)
         out.gardenSeed[#out.gardenSeed + 1] = t.text .. (t.qty >= 1 and (" -> buy " .. t.qty .. " for " .. t.total .. " " .. t.pay) or "")
     end
     if #out.gardenSeed == 0 then out.gardenSeed = C.GARDEN_SEEDS and "none: your stores hold carrots, cabbages and beetroots (3 or more of each)" or "off (GARDEN_SEEDS)" end
@@ -1583,12 +1848,15 @@ local STEPS = {
     { "visit_start", "records only: a trader arrives now: { go = true } ({ from = 'Schwarzholz' } to choose the town)" },
     { "sell_day", "proven writes (consumeGood, regional wealth): one day's purchases now: { go = true }" },
     { "buy", "proven writes (addToInventory, regional wealth or silver): buy offer n: { offer = 1, go = true }, or a garden seed lot: { seed = 337, go = true }" },
+    { "wealth_once", "NEW CALL, never run: region:addRegionalWealth(amount) once on your region, and regional wealth read back: { amount = 1, go = true } (a whole number from -50 to 50, not 0; a negative one only when the region's wealth covers it). The game's own way to move regional wealth: it marks the top bar for redraw" },
+    { "prices", "READ ONLY, NEW READS, never run: for each good he would deal in, the game's price (post:getPriceOfGood, the region's export and import price modifiers) beside the plugin's own: { go = true }" },
     { "sign_site", "read only (line traces as the company camp): where his cart and flag would stand" },
     { "sign_put", "NEW HERE (the company camp's spawn calls, proven there): put his cart, flag and barrel beside the post: { go = true }" },
     { "sign_take", "take them down again (K2_DestroyActor on our own pieces): { go = true }" },
-    { "merchant_watch", "read only: the game's travelling merchants: where, their task, which head to your post, how far" },
+    { "merchant_watch", "read only: the game's travelling merchants: where, their task, which head to your post, how far, their pace, pack animal, and your region's trade route merchants" },
+    { "merchant_hold", "NEW KIND OF WRITE, never run, never automatic: the travelling merchant standing within 25 m of your trading post is held there while the trader stays, by ONE write of his Speed: { go = true }. Put back by { release = true, go = true }, when the visit ends and when the plugin stops. It keeps one of the game's merchants from his rounds for those days" },
     { "merchant_walk", "WARNING, never run: setTask(GoToLocation) on the game's own free merchant nearest your post, to the sign's place: { go = true }. It may stop that merchant trading for the rest of the game run" },
-    { "spawn_merchant", "DANGER, never automatic: engine:spawnFreeMerchant(your region). Ran once for companies (17 -> 18), but spawn calls (SpawnLivestock) hung the game today: save first. { go = true, sure = true }" },
+    { "spawn_merchant", "DANGER, never automatic, and not needed: engine:spawnFreeMerchant(your region). The game calls it itself every day and keeps two travelling merchants a trade point (read from the game's code, untested in play); with a region it makes a trade ROUTE merchant for that region, and on a map with no trade points it divides by zero. Ran once for companies (17 -> 18), but spawn calls (SpawnLivestock) hung the game on 2026-12-05: save first. { go = true, sure = true }" },
     { "visit_end", "records (and the sign down): the trader leaves now: { go = true }" },
 }
 local function record(step, w, ok, result)
@@ -1650,6 +1918,69 @@ local function cmdStep(args)
         local ok, words = buyLot(w, L, L.visit, o)
         save()
         return record(step, w, ok, words)
+    elseif step == "wealth_once" then
+        -- ONE NEW CALL, BY HAND ONLY: region:addRegionalWealth(amount), once, on the player's main region (its class
+        -- checked), then regional wealth is read back. Nothing else is called. What the live look must tell: the
+        -- number moved by exactly the amount, and the top bar shows it at once. Nothing automatic uses the call
+        -- until PROVEN.addWealth is set by hand in this file.
+        local amount = math.floor(tonumber(args.amount) or 1)
+        if amount == 0 or amount < -50 or amount > 50 then return { ok = false, error = "amount: a whole number from -50 to 50, not 0 (1 when left out)" } end
+        local have = wealthOf(w)
+        if amount < 0 and have < -amount then return { ok = false, error = "regional wealth is " .. have .. ": it does not cover " .. (-amount) .. "; nothing was called" } end
+        if not go then
+            return { ok = true, would = "call region:addRegionalWealth(" .. amount .. ") once on " .. regionName(w.region) .. " (regional wealth " .. have .. " -> " .. (have + amount) .. ") and read regional wealth back. NEW CALL, never run. { step = 'wealth_once', amount = " .. (-amount) .. ", go = true } puts it back" }
+        end
+        if not isA(w.region, classOf("/Script/ManorLords.Region")) then return { ok = false, error = "the region is not a Region: nothing was called" } end
+        Bridge.log("traders step wealth_once: region:addRegionalWealth(" .. amount .. ") on a regional wealth of " .. have)
+        local ok, e = pcall(function() w.region:addRegionalWealth(amount) end)
+        local okr, now = pcall(function() return tonumber(w.region.regionalWealth) end)
+        local took = ok and okr and now == have + amount
+        return record(step, w, took == true, "regional wealth " .. have .. " -> " .. tostring(okr and now or "not read") .. (ok and "" or (" (" .. tostring(e) .. ")"))
+            .. (took and (". Look at the top bar: did the number change at once? { step = 'wealth_once', amount = " .. (-amount) .. ", go = true } puts it back") or ": NOT as asked; PROVEN.addWealth stays false"))
+    elseif step == "prices" then
+        -- READ ONLY, BY HAND ONLY. THREE NEW KINDS OF READ (PRICE.game: the post's getPriceOfGood and the region's two
+        -- price modifiers) and one new field of a default object already read for the import fee
+        -- (TradeSettings.baseTradeValue). For each good he would deal in (your export goods, his wares, garden seed)
+        -- the game's price stands beside the plugin's own. Nothing is written, bought or sold.
+        local m = marks(w, true)
+        local goods, had, names = {}, {}, {}
+        local function add(g, deal)
+            if had[g] or not isGood(g) then return end
+            had[g] = true
+            goods[#goods + 1] = { good = g, deal = deal }
+            names[#names + 1] = itemName(g)
+        end
+        for _, g in ipairs(m.export) do add(g, "he buys it") end
+        for _, o in ipairs((v and v.offers) or (cfg().OFFERS and rollOffers(w, m, w.level .. ":" .. w.day)) or {}) do add(o.item, "he sells it") end
+        if cfg().GARDEN_SEEDS then for _, g in ipairs(GARDEN_SEED) do add(g, "he sells it as garden seed") end end
+        if #goods == 0 then return { ok = false, error = "he would deal in no goods now: nothing to ask a price for" } end
+        if not go then
+            return { ok = true, would = "for " .. #goods .. " goods (" .. table.concat(names, ", ") .. "): post:getPriceOfGood(good), region:GetRegionalExportPriceModifierForGoodType(good, " .. PRICE.BASE .. "), region:GetRegionalImportPriceModifierForGoodType(good, " .. PRICE.BASE .. "), and one read of TradeSettings.baseTradeValue. Reads only: nothing is written, bought or sold. NEW READS, never run" }
+        end
+        local B = scan(w)
+        if not B.post then return { ok = false, error = "no finished trading post" } end
+        Bridge.log("traders step prices: post:getPriceOfGood and the region's export and import price modifiers for " .. #goods .. " goods")
+        local C = cfg()
+        local fee, share = importFee(), clamp(n0(C.OFFER_FEE_SHARE), 0, 1)
+        local out = { goods = {}, importFee = fee, baseHandedIn = PRICE.BASE, usedByTheTraderToday = PROVEN.gamePrices and "the game's prices" or "the plugin's own prices (PROVEN.gamePrices is false)" }
+        pcall(function() local t = StaticFindObject("/Script/ManorLords.Default__TradeSettings"); if valid(t) then out.baseTradeValue = tonumber(t.baseTradeValue) end end)
+        local read = 0
+        for _, e in ipairs(goods) do
+            local own = priceOf(w, e.good)
+            local row = { good = e.good, name = itemName(e.good), deal = e.deal, pluginPrice = own, pluginListPrice = listPrice(e.good),
+                pluginTraderPays = own * n0(C.EXPORT_PRICE), pluginTraderAsks = own + fee * share }
+            local p, why = PRICE.game(w, e.good, B.post)
+            if p then
+                read = read + 1
+                row.gamePostPrice, row.gamePriceFrom, row.gameExportModifier, row.gameImportModifier = p.base, p.from, p.exportMod, p.importMod
+                row.gameMerchantPays, row.gameMerchantAsks = p.export, p.import and (p.import + fee) or nil
+            else
+                row.gameError = why
+            end
+            out.goods[#out.goods + 1] = row
+        end
+        out.note = "gameMerchantPays = round(export modifier x the post's price), at least 1; gameMerchantAsks = round(import modifier x the post's price), at least 1, plus the import fee (the game itself takes the price at the map's first trade point there, which is not read). A modifier is the base handed in plus the region's perk values: with another base b it would read b + (modifier - " .. PRICE.BASE .. ")"
+        return record(step, w, read == #goods, out)
     elseif step == "sign_site" then
         if not postLib() then return { ok = false, error = "post.lua: " .. tostring(S.postLoadError) } end
         local B = scan(w)
@@ -1701,11 +2032,82 @@ local function cmdStep(args)
                         if p then e.toYourPost = math.sqrt((e.toX - p.x) ^ 2 + (e.toY - p.y) ^ 2) < 2000 end
                     end
                     if p then e.metresFromPost = math.floor(math.sqrt((e.x - p.x) ^ 2 + (e.y - p.y) ^ 2) / 100) end
+                    -- (2026-12-13, for the trader as a person: each a plain read of a listed field, each in its own
+                    -- pcall) his pace, whether the game counts him dead, and whether his pack animal is with him
+                    pcall(function() e.speed = tonumber(u.Speed) end)
+                    pcall(function() e.dead = u.dead == true end)
+                    pcall(function() e.packAnimal = valid(u.mountActor) end)
+                    if p and e.metresFromPost and e.metresFromPost <= ARRIVE_M then
+                        e.atYourPost = true
+                        out.atYourPost = (out.atYourPost or 0) + 1
+                    end
+                    if e.toYourPost then out.headedToYourPost = (out.headedToYourPost or 0) + 1 end
                     out.merchants[#out.merchants + 1] = e
+                    pcall(function() out.names = out.names or {}; out.names[u:GetFullName()] = i end)
                 end
             end
         end)
+        -- the merchants of your region's own trade routes (ARegion.tradeRouteMerchants): how many, and whether each
+        -- is one of the travelling merchants above (then a visit that waits for a merchant sees him too)
+        pcall(function()
+            local rm = w.region.tradeRouteMerchants
+            out.routeMerchants = { count = #rm, alsoTravelling = 0 }
+            for i = 1, #rm do
+                local u = rm[i]
+                if isA(u, UNIT) and out.names and out.names[u:GetFullName()] then out.routeMerchants.alsoTravelling = out.routeMerchants.alsoTravelling + 1 end
+            end
+        end)
+        out.names = nil
+        out.visit = v and ("a trader is here until day " .. tostring(v.leave) .. " (came by: " .. tostring(v.how) .. ")") or (L.due and ("due since day " .. tostring(L.due.since) .. ": the next merchant within " .. ARRIVE_M .. " m of the post brings him") or "none due")
+        out.held = L.hold and "one is held (merchant_hold)" or "none"
         return record(step, w, out.count ~= nil, out)
+    elseif step == "merchant_hold" then
+        -- Way (b) of the trader as a person (see the head of this file): the game's own merchant who walked in stands
+        -- by the post while the trader is there. One write, u.Speed (the pack's pace writers and the co-op mod's hold
+        -- of a livestock merchant are this kind of write; NEW on a travelling merchant, never run). No setTask: his
+        -- trade task stays the game's. BY HAND ONLY: nothing automatic calls this; the put-back alone is automatic
+        -- (endVisit, the plugin's stop, a look with no trader). What the live look must tell: does he stand, does his
+        -- pack animal stand with him, does he walk on when let go, and does the game take him off its list meanwhile.
+        if args.release == true then
+            if not L.hold then return { ok = true, result = "no merchant is held" } end
+            if not go then return { ok = true, would = "give the held merchant his own Speed (" .. tostring(L.hold.base) .. ") back" } end
+            Bridge.log("traders step merchant_hold: release, Speed back to " .. tostring(L.hold.base))
+            local n = holdRelease(levelRec(w.level))
+            save()
+            return record(step, w, n ~= nil, n and (n .. " merchant(s) let go") or "the merchants could not be read; the record is kept and the next look tries again")
+        end
+        if not v then return { ok = false, error = "no trader here: a merchant is held only while one stays (visit_start first)" } end
+        if L.hold then return { ok = false, error = "one is held already: { step = 'merchant_hold', release = true, go = true } lets him go" } end
+        local B = scan(w)
+        local p = B.post and posOf(B.post) or nil
+        if not p then return { ok = false, error = "no finished trading post" } end
+        local best, bd, bi, speed = nil, nil, nil, nil
+        eachMerchant(function(u, i)
+            if u.dead == true then return end
+            local r = u.realPos
+            local d = math.sqrt((n0(r.X) - p.x) ^ 2 + (n0(r.Y) - p.y) ^ 2) / 100
+            if d <= ARRIVE_M and (not bd or d < bd) then best, bd, bi, speed = u, d, i, tonumber(u.Speed) end
+        end)
+        if not best then return { ok = false, error = "no travelling merchant stands within " .. ARRIVE_M .. " m of the trading post now (merchant_watch shows where they are)" } end
+        if not (speed and speed > 1 and speed < 100) then return { ok = false, error = "his Speed reads " .. tostring(speed) .. " (another hand holds it, or it is not a pace): nothing was written" } end
+        if not go then return { ok = true, would = "travelling merchant no. " .. bi .. " (" .. math.floor(bd) .. " m from the post, Speed " .. speed .. ") would be held: Speed " .. HOLD_SPEED .. " until the trader leaves on day " .. tostring(v.leave) .. ". NEW kind of write on a merchant; he is kept from his rounds meanwhile" } end
+        Bridge.log("traders step merchant_hold: Speed " .. speed .. " -> " .. HOLD_SPEED .. " on free merchant " .. bi)
+        -- the record first, kept with the save: a hold with no record could not be put back after a load
+        L = levelRec(w.level)
+        L.hold = { base = speed, day = w.day, no = bi }
+        save()
+        local ok, e = pcall(function() best.Speed = HOLD_SPEED end)
+        local now = nil
+        pcall(function() now = tonumber(best.Speed) end)
+        if not (ok and now and math.abs(now - HOLD_SPEED) < 0.0005) then
+            missed("a merchant's Speed was set to " .. HOLD_SPEED .. " and reads " .. tostring(now) .. (ok and "" or " (" .. tostring(e) .. ")"))
+            -- (a Speed that reads as neither his own nor our mark would not be known again: his own is written back)
+            if now and math.abs(now - speed) > 0.01 then pcall(function() best.Speed = speed end) end
+            L.hold = nil
+            save()
+            return record(step, w, false, "the write did not take (Speed reads " .. tostring(now) .. "); nothing is held")
+        end
+        return record(step, w, true, "merchant no. " .. bi .. " held " .. math.floor(bd) .. " m from the post (Speed " .. speed .. " -> " .. HOLD_SPEED .. "); watch him, then { step = 'merchant_hold', release = true, go = true }")
     elseif step == "merchant_walk" then
         local B = scan(w)
         local p = B.post and posOf(B.post) or nil
@@ -1727,6 +2129,9 @@ local function cmdStep(args)
         end)
         if not best then return { ok = false, error = "no free merchant found" } end
         local metres = math.floor(bd / 100)
+        -- (a walk to (0, 0, 0) is ended by the game at once, knowledge/game/inside-settask.md: none is given there.
+        -- ID -1 below is right for a walk: it is a work-slot number for field work only. No label is set.)
+        if n0(to.x) == 0 and n0(to.y) == 0 and n0(to.z) == 0 then return { ok = false, error = "the place to walk to reads as (0, 0, 0): nothing was called" } end
         if not go then return { ok = true, would = "free merchant no. " .. bi .. " (" .. metres .. " m from the post) would be given a GoToLocation to x " .. to.x .. ", y " .. to.y .. ". WARNING: it may stop trading for the rest of this game run" } end
         Bridge.log("traders step merchant_walk: setTask(GoToLocation) on free merchant " .. bi)
         local task = { Type = T_GOTO, TargetLocation = { Pos = { X = to.x, Y = to.y, Z = to.z }, floor = 0, Rotation = { Pitch = 0, Yaw = 0, Roll = 0 } },
@@ -1738,7 +2143,7 @@ local function cmdStep(args)
         local eng = FindFirstOf("RTSMultiEngineCPP")
         if not valid(eng) then return { ok = false, error = "no engine" } end
         if not (go and args.sure == true) then
-            return { ok = true, would = "engine:spawnFreeMerchant(" .. regionName(w.region) .. "): one more travelling merchant. DANGER: spawn calls hung the game on 2026-12-05 (SpawnLivestock); this one ran once for companies. Save first; needs { go = true, sure = true }" }
+            return { ok = true, would = "engine:spawnFreeMerchant(" .. regionName(w.region) .. "): one more merchant, by the reading of the game's code a trade ROUTE merchant for this region (the game makes its own every day, so this is not needed; on a map with no trade points the call divides by zero). DANGER: spawn calls hung the game on 2026-12-05 (SpawnLivestock); this one ran once for companies. Save first; needs { go = true, sure = true }" }
         end
         Bridge.log("traders step spawn_merchant: engine:spawnFreeMerchant(" .. regionName(w.region) .. ")")
         local before = #eng.freeMerchants
@@ -1753,43 +2158,85 @@ local function cmdStep(args)
     return { ok = false, error = "unknown step; try { step = 'list' }" }
 end
 
+-- (the desk tests of tools\testkit: the plugin's own rules, handed out only there, never in the game)
+if Bridge.TESTKIT and S.kit then
+    local K = S.kit
+    K.world, K.levelRec, K.marks, K.scan, K.exportPlan, K.handTerms, K.sellHand = world, levelRec, marks, scan, exportPlan, handTerms, sellHand
+    K.buyLot, K.offerTerms, K.offerLeft, K.seedOffers, K.purseOf, K.HOLD_SPEED, K.ARRIVE_M = buyLot, offerTerms, offerLeft, seedOffers, purseOf, HOLD_SPEED, ARRIVE_M
+    K.PROVEN, K.PRICE, K.forSale, K.priceOf, K.marketOf, K.sellDay, K.tabLines = PROVEN, PRICE, forSale, priceOf, marketOf, sellDay, tabLines
+end
+
 -- ---------------------------------------------------------------- the plugin
 return {
     name = "traders",
     title = "Travelling traders",
-    version = "0.1.0",
+    version = "0.3.0",
     api = "1",
-    about = "Now and then a trader from a neighbouring town brings his cart to your trading post for a few days: he buys the goods you mark for export, trade route or not, and sells goods you do not import. While he is there, deal with him on the trading post's Trade tab.",
+    about = "A visiting trader with a cart buys what you mark for export: more than the game's own traders, from every store, route or not. He sells goods you do not import.",
     author = "Domesday",
 
+    -- The rows on the game's Settings > Mods tab (the row fields of PLUGINS.md: label, text as the line of meaning
+    -- under it, step, unit, scale, group, order, hide). Labels and headings are those of the hand-written entry in
+    -- Scripts\domesday_settingsmenu.lua, word for word, so their translations (plugins\_platform\lang) still fit; a
+    -- row with no label has its text as its label. Three tuning numbers stay in the editor (hide). While that
+    -- hand-written entry stands, the menu uses it and not these fields; both now say the same, but for the lower
+    -- end of SELL_MAX, which is 3 here and was 5 there.
     settings = {
         ENABLED = { type = "bool", default = true, text = "Traders from other towns visit your trading post" },
-        EVERY_DAYS = { type = "number", default = 30, min = 10, max = 120, text = "About this many game days between two visits (each gap varies by a quarter either way)" },
-        STAY_DAYS = { type = "number", default = 6, min = 2, max = 20, text = "About how many days a trader stays at your trading post (a change counts from the next trader)" },
-        FIRST_AFTER_DAYS = { type = "number", default = 10, min = 1, max = 120, text = "The first trader comes about this many days after you first play the village with this mod" },
-        MIN_PEOPLE = { type = "number", default = 10, min = 0, max = 200, text = "No traders come to a village smaller than this" },
-        ARRIVE_WITH_MERCHANT = { type = "bool", default = true, text = "A visit begins when one of the game's own travelling merchants reaches your trading post, so you can see him walk in (if none comes for a few days, the trader arrives anyway)" },
-        MERCHANT_WAIT_DAYS = { type = "number", default = 5, min = 0, max = 30, text = "How many days a trader who is due waits for one of the game's travelling merchants before he arrives unseen" },
-        SELL_SHARE = { type = "number", default = 0.2, min = 0.05, max = 1, text = "Each day the trader buys this share of an export good's stock above what you keep (0.2 = a fifth; never fewer than 3 of a good, so a small surplus may go whole)" },
-        SELL_MAX = { type = "number", default = 40, min = 3, max = 500, text = "Most of one good he buys in a day" },
-        PURSE_PER_DAY = { type = "number", default = 60, min = 5, max = 1000, text = "Regional wealth he brings for each day of his stay; all of it is his purse for the visit, and every sale to him is paid from it" },
-        EXPORT_PRICE = { type = "number", default = 1.0, min = 0.3, max = 2, text = "What he pays for your exports, against the market price (1 = the market price)" },
-        KEEP_UNSET = { type = "number", default = 0.25, min = 0, max = 1, text = "For a good with no amount to keep set at the trading post: the share of your stock he always leaves you (0.25 = a quarter)" },
-        OFFERS = { type = "bool", default = true, text = "The trader also sells goods you do not import (on the trading post's Trade tab)" },
-        OFFER_COUNT = { type = "number", default = 3, min = 1, max = 6, text = "How many kinds of goods he offers" },
-        OFFER_FEE_SHARE = { type = "number", default = 0.5, min = 0, max = 1, text = "His prices: the market price plus this share of the game's import fee (1 = what importing costs)" },
-        GARDEN_SEEDS = { type = "bool", default = true, text = "He sells a few carrots, cabbages or beetroots of any kind your stores hold fewer than 3 of (marked for import or not): they go into your stores, and the burgage plots' gardens may take them up as seed" },
-        GARDEN_LOT = { type = "number", default = 4, min = 1, max = 20, text = "How many of one vegetable kind he sells as garden seed" },
-        READ_HUNGER = { type = "bool", default = true, text = "He sees when your people go hungry and offers food first, at a kinder price (food you do not mark at the trading post; when none of his wares is food, he adds one kind of provisions, once a visit)" },
-        FOOD_SHORT_PER_HEAD = { type = "number", default = 2, min = 0.5, max = 10, text = "Food in store per person below which the village counts as short of food" },
-        EARLY_PEOPLE = { type = "number", default = 60, min = 0, max = 300, text = "A village smaller than this is young: tools, shoes and salt at a kinder price" },
-        HOVER_CARD = { type = "bool", default = true, text = "While a trader is there, resting the mouse on the trading post shows a small card saying who he is" },
-        SIGN = { type = "bool", default = true, text = "His cart and a flag stand beside the trading post while he is there" },
-        TAB_BUTTONS = { type = "bool", default = true, text = "While a trader is there, the trading post's Trade tab shows a line under each good he deals in: choose how many with - and +, then Sell or Buy" },
+
+        EVERY_DAYS = { type = "number", default = 30, min = 10, max = 120, step = 5, unit = "days", group = "How often they come", order = 1,
+            label = "Days between two visits", text = "About this many game days between two visits (each gap varies by a quarter either way)" },
+        STAY_DAYS = { type = "number", default = 6, min = 2, max = 20, step = 1, unit = "days", group = "How often they come", order = 2,
+            label = "Days a trader stays at your trading post", text = "About how many days a trader stays at your trading post (a change counts from the next trader)" },
+        MIN_PEOPLE = { type = "number", default = 10, min = 0, max = 200, step = 5, group = "How often they come", order = 3,
+            text = "No traders come to a village smaller than this" },
+        ARRIVE_WITH_MERCHANT = { type = "bool", default = true, group = "How often they come", order = 4,
+            label = "He walks in with one of the game's merchants", text = "A visit begins when one of the game's own travelling merchants reaches your trading post, so you can see him walk in (if none comes for a few days, the trader arrives anyway)" },
+        MERCHANT_WAIT_DAYS = { type = "number", default = 5, min = 0, max = 30, step = 1, unit = "days", group = "How often they come", order = 5,
+            label = "Longest wait for a merchant", text = "How many days a trader who is due waits for one of the game's travelling merchants before he arrives unseen" },
+        FIRST_AFTER_DAYS = { type = "number", default = 10, min = 1, max = 120, hide = true, text = "The first trader comes about this many days after you first play the village with this mod" },
+
+        SELL_SHARE = { type = "number", default = 0.2, min = 0.05, max = 1, scale = 100, unit = "%", step = 5, group = "What he buys", order = 6,
+            label = "Share of your spare export goods he buys a day", text = "Each day the trader buys this share of an export good's stock above the amount you set to keep at the trading post; never fewer than 3 of a good, so a small surplus may go whole." },
+        SELL_MAX = { type = "number", default = 40, min = 3, max = 500, step = 5, group = "What he buys", order = 7,
+            label = "Most of one good he buys at a time", text = "In his daily round, and again at each sale by hand on the Trade tab. His purse is the limit on the whole visit." },
+        PURSE_PER_DAY = { type = "number", default = 60, min = 5, max = 1000, step = 5, group = "What he buys", order = 8,
+            label = "His purse for each day of his stay", text = "Regional wealth he brings for each day of his stay; all of it is his purse for the visit, and every sale to him is paid from it" },
+        EXPORT_PRICE = { type = "number", default = 1.0, min = 0.3, max = 2, step = 0.05, unit = "x", group = "What he buys", order = 9,
+            label = "What he pays for your exports", text = "What he pays for your exports, against the market price (1 = the market price)" },
+        -- RETIRED 2026-12-13: nothing reads KEEP_UNSET any more (the game's rule stands: no amount set, nothing for
+        -- sale). The row itself is still here only because tools\testkit\tests\settings_own_rows_test.lua holds the
+        -- tab's rows as they stood (20 rows, this one among them, with this label): take the row and that test's
+        -- line out together.
+        KEEP_UNSET = { type = "number", default = 0.25, min = 0, max = 1, scale = 100, unit = "%", step = 5, group = "What he buys", order = 10,
+            label = "Share of an export good he always leaves you", text = "No longer used. He follows the game's own rule now: he buys only what is above the amount you set to keep at the trading post, and a good with no amount set is not sold." },
+
+        OFFERS = { type = "bool", default = true, group = "What he sells", order = 11,
+            label = "He sells goods too", text = "The trader also sells goods you do not import (on the trading post's Trade tab)" },
+        OFFER_COUNT = { type = "number", default = 3, min = 1, max = 6, step = 1, group = "What he sells", order = 12,
+            text = "How many kinds of goods he offers" },
+        OFFER_FEE_SHARE = { type = "number", default = 0.5, min = 0, max = 1, scale = 100, unit = "%", step = 5, group = "What he sells", order = 13,
+            label = "His mark-up, as a share of the import fee", text = "His prices are the market price plus this share of the game's import fee. 100% is what importing costs." },
+        GARDEN_SEEDS = { type = "bool", default = true, group = "What he sells", order = 14,
+            label = "He sells garden vegetables for seed", text = "He sells a few carrots, cabbages or beetroots of any kind your stores hold fewer than 3 of (marked for import or not): they go into your stores, and the burgage plots' gardens may take them up as seed" },
+        GARDEN_LOT = { type = "number", default = 4, min = 1, max = 20, step = 1, group = "What he sells", order = 15,
+            text = "How many of one vegetable kind he sells as garden seed" },
+        READ_HUNGER = { type = "bool", default = true, group = "What he sells", order = 16,
+            label = "Food first, and cheaper, for a hungry village", text = "He sees when your people go hungry and offers food first, at a kinder price (food you do not mark at the trading post; when none of his wares is food, he adds one kind of provisions, once a visit)" },
+        FOOD_SHORT_PER_HEAD = { type = "number", default = 2, min = 0.5, max = 10, hide = true, text = "Food in store per person below which the village counts as short of food" },
+        EARLY_PEOPLE = { type = "number", default = 60, min = 0, max = 300, hide = true, text = "A village smaller than this is young: tools, shoes and salt at a kinder price" },
+
+        TAB_BUTTONS = { type = "bool", default = true, group = "On the building panel", order = 17,
+            label = "Sell and Buy lines on the Trade tab", text = "While a trader is there, the trading post's Trade tab shows a line under each good he deals in: choose how many with - and +, then Sell or Buy" },
+        HOVER_CARD = { type = "bool", default = true, group = "On the building panel", order = 18,
+            label = "A card when the mouse rests on the trading post", text = "While a trader is there, resting the mouse on the trading post shows a small card saying who he is" },
+        SIGN = { type = "bool", default = true, group = "On the building panel", order = 19,
+            label = "His cart and flag beside the trading post", text = "His cart and a flag stand beside the trading post while he is there" },
     },
 
     start = function(api)
         API = api
+        S.misses = nil            -- (the lines about writes that did not take: counted anew)
         api.every(3, function()
             if Bridge.featureOn and not Bridge.featureOn("traders") then return end
             tick()
@@ -1811,11 +2258,19 @@ return {
     end,
 
     -- switched off, a setting changed, or the file changed: the hover card closes, the Trade tab's lines go, the cart and flag come down (the
-    -- next start puts them up again while a trader is there), and the hover is left with nothing to do
+    -- next start puts them up again while a trader is there), and the hover is left with nothing to do. A merchant
+    -- held by the step merchant_hold gets his own pace back (looked for only when this save's record says one is
+    -- held). Goods and money are never held: every sale and purchase is settled when it is made, and the visit's
+    -- record stays with the save, so a trader who is there is there again at the next start.
     stop = function(api)
         pcall(hoverHide)
         pcall(function() if Post and Post.signAny() then Post.signTake() end end)
         pcall(function() if S.tab.dirty then tabSweep() end end)
+        pcall(function()
+            if not API then return end
+            local L = levelRec(Bridge.levelName(), true)
+            if L.hold and holdRelease(L) then save() end
+        end)
         local D = Bridge.Domesday
         if D then
             pcall(D.onFrame, "plugin:" .. api.name, function() end)

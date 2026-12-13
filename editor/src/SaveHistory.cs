@@ -265,7 +265,7 @@ namespace Domesday
             w.Key("mod");
             string bridge = GameLink.BridgeDir();
             string f = bridge == null ? null : Path.Combine(bridge, "data", "saves", slot + ".lua");
-            if (f == null || !File.Exists(f)) { w.Obj().P("ok", false).P("why", bridge == null ? "the game was not found" : "the mod has no records for this save (it was made before the mod kept them, or without the mod)").End(); }
+            if (f == null || !File.Exists(f)) { w.Obj().P("ok", false).P("why", bridge == null ? "the game was not found" : !GameLink.ModInstalled() ? "the mod is not installed, so it has no records of this save" : "the mod has no records for this save (it was made before the mod kept them, or without the mod)").End(); }
             else
             {
                 try

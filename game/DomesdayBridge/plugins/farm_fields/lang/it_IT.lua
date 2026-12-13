@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Campi propri",
     ["None chosen"] = "Nessuno scelto",
     ["Place a small work area on a field to choose it"] = "Ponete una piccola area di lavoro su un campo per sceglierlo",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Scegliete quali campi lavora ogni fattoria. Ponete l'area di lavoro della fattoria, ridotta, su un campo per aggiungerlo; fate lo stesso di nuovo per toglierlo. La fattoria si attiene allora ai propri campi, uno dopo l'altro se sono distanti fra loro.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Scegliete quali campi lavora ogni fattoria: ponete la sua area di lavoro, ridotta, su un campo per aggiungerlo, e di nuovo per toglierlo.",
 }

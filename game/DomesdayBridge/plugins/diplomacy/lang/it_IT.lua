@@ -1,7 +1,7 @@
 -- Italian (it_IT): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Signori e lettere",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Gli altri signori leggono le vostre lettere, rispondono in pochi giorni e vi scrivono di loro iniziativa: inviate doni, prestiti, insulti, giuramenti di pace o un legame di nozze, e serbate un buon nome, che ogni signore mette sulla bilancia.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Gli altri signori leggono le vostre lettere, rispondono in pochi giorni e vi scrivono di loro iniziativa: inviate doni, prestiti, insulti, giuramenti di pace o un legame di nozze.",
     ["A courtesy. Improves relations a little."] = "Una cortesia. Migliora un poco le relazioni.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Un saluto cortese, cortesemente ricambiato. Spero che saremo amici.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Un banchetto con una borsa simile sarebbe un digiuno con la musica. Tenetevi il vostro argento.",

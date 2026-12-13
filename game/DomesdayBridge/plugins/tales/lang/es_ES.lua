@@ -1,5 +1,5 @@
 -- Spanish (es_ES): Domesday texts of tales. Keys are the English (research\i18n\source\tales.txt).
 return {
     ["Tales"] = "Relatos",
-    ["Stories that branch and remember: a friar with a doubtful relic, a mercenary's goat. Being built; nothing in it shows in the game yet."] = "Historias que se ramifican y recuerdan: un fraile con una reliquia dudosa, la cabra de un mercenario. En obras; nada de esto aparece aún en el juego.",
+    ["Not in play yet: stories that branch and remember you, such as a friar with a doubtful relic or a mercenary's goat."] = "Aún no está en el juego: historias que se ramifican y te recuerdan, como un fraile con una reliquia dudosa o la cabra de un mercenario.",
 }

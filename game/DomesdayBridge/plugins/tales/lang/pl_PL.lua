@@ -1,5 +1,5 @@
 -- Polish (pl_PL): Domesday texts of tales. Keys are the English (research\i18n\source\tales.txt).
 return {
     ["Tales"] = "Opowieści",
-    ["Stories that branch and remember: a friar with a doubtful relic, a mercenary's goat. Being built; nothing in it shows in the game yet."] = "Historie, które się rozgałęziają i pamiętają: braciszek z wątpliwą relikwią, koza najemnika. W budowie; nic z tego nie widać jeszcze w grze.",
+    ["Not in play yet: stories that branch and remember you, such as a friar with a doubtful relic or a mercenary's goat."] = "Jeszcze nie w grze: historie, które się rozgałęziają i pamiętają ciebie, na przykład braciszek z wątpliwą relikwią albo koza najemnika.",
 }

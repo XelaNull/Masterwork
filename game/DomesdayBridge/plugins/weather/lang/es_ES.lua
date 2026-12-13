@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "¡Una helada tardía ha caído durante la noche!",
     ["By every sign it will be a hard one."] = "Según todas las señales, será cosa seria.",
     ["The old folk say they have never seen the signs so plain."] = "Los viejos dicen que nunca han visto señales tan claras.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "Calamidades de temporada (grandes tormentas, granizo, vendavales, inundaciones, sequía, heladas duras), cada una con un presagio días antes; el trabajo al aire libre se detiene y la gente corre a casa. Leves en Duro; en Brutal y Extremo el tiempo puede matar.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Calamidades de temporada (grandes tormentas, granizo, vendavales, inundaciones, sequía, heladas duras), cada una con un aviso días antes; leves en Duro, mortales en Brutal y Extremo.",
 }

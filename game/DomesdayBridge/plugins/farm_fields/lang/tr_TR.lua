@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Kendi tarlaları",
     ["None chosen"] = "Hiçbiri seçilmedi",
     ["Place a small work area on a field to choose it"] = "Seçmek için tarlaya küçük bir çalışma alanı koyun",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Her çiftlik evinin hangi tarlaları işleyeceğini seçin. Bir tarlayı eklemek için çiftlik evinin çalışma alanını küçülterek o tarlanın üzerine yerleştirin; çıkarmak için aynısını bir kez daha yapın. Çiftlik evi bundan sonra kendi tarlalarına bağlı kalır, birbirinden uzaktaysalar onları sırayla işler.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Her çiftlik evinin hangi tarlaları işleyeceğini seçin: bir tarlayı eklemek için çiftlik evinin çalışma alanını küçülterek o tarlanın üzerine yerleştirin, çıkarmak için bir kez daha yerleştirin.",
 }

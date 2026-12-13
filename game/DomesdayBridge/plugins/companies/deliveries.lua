@@ -601,7 +601,12 @@ function Cart.real()
     end
     local function point(x, y, z) return { Pos = { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 }, floor = 0, Rotation = { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 } } end
     -- a GoToLocation as the game's own (read live 2026-12-01) and events' walk (proven): the point three times, ID -1
+    -- (Read from the decompiled game code on 2026-12-13, knowledge/game/inside-settask.md, untested live: ID is a
+    -- work-slot number for field work only, so -1 is right; a task to (0, 0, 0) is ended by the game at once, so no
+    -- such task is built: this throws instead, and every caller gives the order inside pcall and takes that as an
+    -- order that failed. No label is set by these walks; one would have to be set AFTER setTask, which clears it.)
     function R.goTask(x, y, z)
+        if (tonumber(x) or 0) == 0 and (tonumber(y) or 0) == 0 and (tonumber(z) or 0) == 0 then error("no walk is ordered to (0, 0, 0): the place could not be read", 0) end
         return { Type = K.GOTO, TargetLocation = point(x, y, z), finalLocation = point(x, y, z), targetEntityLocation = { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 },
             resourceType = 0, resourceAmt = 0, executed = false, ID = -1, bPaidInAdvance = false }
     end
@@ -657,6 +662,9 @@ function Cart.real()
     end
     -- features that hold a person's pace or walk (as events' heldElsewhere)
     local function heldElsewhere(key, u)
+        -- (a person another feature has marked as taken, e.g. sheltering from a storm, 2026-12-13)
+        local tk = Bridge.G.taken
+        if type(tk) == "table" and tk[key] ~= nil then return true end
         local ah = Bridge.G.animal_handling
         if type(ah) == "table" and type(ah.mem) == "table" and ah.mem[key] then return true end
         local we = Bridge.G.workshop_expertise

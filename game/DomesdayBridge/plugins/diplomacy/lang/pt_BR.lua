@@ -1,7 +1,7 @@
 -- Brazilian Portuguese (pt_BR): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Senhores e cartas",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Os outros senhores leem suas cartas, respondem em poucos dias e também escrevem por conta própria: envie presentes, empréstimos, insultos, juras de paz ou um laço de casamento, e mantenha um bom nome, que todo senhor leva em conta.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Os outros senhores leem suas cartas, respondem em poucos dias e também escrevem por conta própria: envie presentes, empréstimos, insultos, juras de paz ou um laço de casamento.",
     ["A courtesy. Improves relations a little."] = "Uma cortesia. Melhora um pouco as relações.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Saudação justa, justamente respondida. Espero que sejamos amigos.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Um banquete com tal bolsa seria um jejum com música. Guardai vossa prata.",

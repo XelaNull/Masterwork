@@ -5,8 +5,12 @@
 -- plugin.lua returns a table:
 --     return {
 --         name = "<name>",  title = "...",  version = "1.0.0",  api = "1",  about = "...",  author = "...",
---         settings = { KEY = { type = "number"|"bool"|"text", default = ..., text = "what it means" } },   (optional)
---         start = function(api) ... end,      -- required: register what the plugin does
+--         settings = { KEY = { type = "number"|"bool"|"text", default = ..., text = "what it means" } },   (optional;
+--                                              -- the row's own fields, label, step, unit ...: P.settingsSchema below)
+--         enums = { { "ETaskType", "PlantTree", 57 }, ... },   (optional: the game's numbers it relies on; enumCheck below)
+--         native = { ["<Steam build>"] = { ... } },   (optional: what it would like of the native service; nativeDeclare below)
+--         needsCore = "1.2.0",                        (optional: the framework version it needs at least; coreCheck below)
+--         start =function(api) ... end,      -- required: register what the plugin does
 --         stop  = function(api) ... end,      -- optional: tidy up (its handlers are removed for it anyway)
 --     }
 -- The `api` handed to start() is the plugin's own handle on the platform: everything it registers carries the
@@ -50,12 +54,49 @@ local function myBuildings(types)
     return out
 end
 local STOREHOUSES = { [72] = true, [99] = true }
+local GRANARIES = { [80] = true, [68] = true }          -- (the numbers the herds' and the companies' own gives use)
+-- store.give with a region or a kind of store named (2026-12-13). The region is told the way the herds and the
+-- companies tell it: the building's own Region, by its full name. `region` is the region object, or its key as a
+-- plugin keeps it: the region's full name, or that name without its first word (the path). `store` is "storehouse"
+-- (72, 99; what the lever always used) or "granary" (80, 68). Goods never go to another region than the one asked
+-- for: no such store there is an error, not a reason to look elsewhere.
+local function giveWhere(a, item, n)
+    local kind = a.store == nil and "storehouse" or a.store
+    if kind ~= "storehouse" and kind ~= "granary" then error("store.give: store is \"storehouse\" or \"granary\"") end
+    local key = nil
+    if a.region ~= nil then
+        if type(a.region) == "string" then key = a.region
+        elseif valid(a.region) then pcall(function() key = a.region:GetFullName() end) end
+        if type(key) ~= "string" or key == "" then error("store.give: region is a region of the game, or its key (its full name or path)") end
+    end
+    for _, s in ipairs(myBuildings(kind == "granary" and GRANARIES or STOREHOUSES)) do
+        local here = s.built
+        if here and key then
+            here = false
+            pcall(function()
+                local reg = s.obj.Region
+                if not valid(reg) then return end
+                local full = reg:GetFullName()
+                here = full == key or (full:gsub("^%S+%s+", "")) == key
+            end)
+        end
+        if here then
+            s.obj:addToInventory({ Type = item, amt = n })
+            local where = kind == "granary" and "the granary" or (s.type == 99 and "the large storehouse" or "the storehouse")
+            return { item = item, amount = n, where = where, store = kind, region = key }
+        end
+    end
+    error("you have no finished " .. kind .. (key and " in that region" or "") .. " to put it in")
+end
 local IMPL = {
     -- goods into the player's storehouse: { item = <goods number>, amount = 1..500 }
+    -- optional: region = <the region, or its key>, store = "storehouse" | "granary" (giveWhere above); with neither,
+    -- the first finished storehouse of the player's in any region, exactly as before
     ["store.give"] = function(a)
         local item, n = math.floor(num(a.item)), math.floor(num(a.amount))
         if item <= 0 then error("store.give needs item = a goods number (216 is firewood)") end
         if n < 1 or n > 500 then error("store.give takes amount 1 to 500") end
+        if a.region ~= nil or a.store ~= nil then return giveWhere(a, item, n) end
         for _, s in ipairs(myBuildings(STOREHOUSES)) do
             if s.built then
                 s.obj:addToInventory({ Type = item, amt = n })
@@ -76,6 +117,265 @@ local IMPL = {
         return { type = t, pause = pause, buildings = n }
     end,
 }
+
+-- ---------------------------------------------------------------- a plugin's settings, as the platform keeps them
+-- What is kept of one entry of a plugin's `settings` (PLUGINS.md, "Settings"): type, default, min, max, text and hide
+-- as always, and since 2026-12-13 what the setting's row on the game's Settings > Mods tab is made from. Each of the
+-- new fields is optional, and one of the wrong kind is dropped, so a plugin that sets none gets the row it always had
+-- (the lesson: knowledge\techniques\settings-declared-in-a-data-file.md):
+--   label    a short name for the row; `text` is then the line under it
+--   step     the slider's step, in the numbers shown
+--   unit     after the number: "days", "s", "%", "x" (a multiple: shown with the multiple sign), or a word of the plugin's own
+--   scale    shown = value x scale (a value 0.2 with scale 100 and unit "%" reads 20%); min and max stay the value's own
+--   choices  a text setting with a row of buttons: { { value, label }, ... }, also { value = , label = } or a bare text
+--   group    the heading the row stands under
+--   order    its place among the plugin's rows (lower first)
+--   since    the plugin version the setting came with (the row says so while that is the plugin's version)
+function P.settingsSchema(settings)
+    local schema = {}
+    if type(settings) ~= "table" then return schema end
+    local function text(v) return type(v) == "string" and v ~= "" end
+    local function size(v) return type(v) == "number" and v > 0 and v < math.huge end
+    for k, s in pairs(settings) do
+        if type(k) == "string" and type(s) == "table" then
+            -- (hide = true: a developer's setting, kept off the game's Settings > Mods tab; the editor shows it)
+            local e = { type = s.type, default = s.default, min = s.min, max = s.max, text = s.text, hide = s.hide }
+            if text(s.label) then e.label = s.label end
+            if size(s.step) then e.step = s.step end
+            if text(s.unit) then e.unit = s.unit end
+            if size(s.scale) then e.scale = s.scale end
+            if text(s.group) then e.group = s.group end
+            if type(s.order) == "number" and s.order == s.order then e.order = s.order end
+            if text(s.since) or type(s.since) == "number" then e.since = tostring(s.since) end
+            if type(s.choices) == "table" then
+                local list = {}
+                for _, c in ipairs(s.choices) do
+                    local v, l = c, nil
+                    if type(c) == "table" then v, l = c.value or c[1], c.label or c[2] end
+                    if text(v) then list[#list + 1] = { v, text(l) and l or v } end
+                end
+                if #list > 0 then e.choices = list end
+            end
+            schema[k] = e
+        end
+    end
+    return schema
+end
+
+-- ---------------------------------------------------------------- the game's numbers a plugin relies on
+-- A plugin names the enum numbers its code holds:  enums = { { "ETaskType", "PlantTree", 57 }, ... }  (PLUGINS.md).
+-- They are checked when the plugin starts, by compat.lua's checkEnums (the read a contract's `enums` have always
+-- had: the enum by its path, the name it gives the number). A number the plugin acts on that now means something
+-- else refuses the plugin with the reason, as a contract switches a feature off; one marked warn = true only says
+-- so. Nothing is refused when the check itself cannot be made (compat.lua unreadable, the checks switched off).
+-- commands.lua reads compat.lua at its first pass, which comes after the plugins' first start: so it is read here
+-- when Bridge.compat is not there yet (or is an older one without checkEnums), and kept until its text changes.
+local function compatLib()
+    if Bridge.compat and type(Bridge.compat.checkEnums) == "function" then return Bridge.compat end
+    local text = Bridge.readFile(Bridge.dir .. "Scripts/compat.lua")
+    if not text then return nil end
+    if G.compatText ~= text then
+        G.compatText, G.compatLib = text, nil
+        local chunk = load(text, "=compat.lua", "t", _ENV)
+        local ok, lib = false, nil
+        if chunk then ok, lib = pcall(chunk) end
+        if ok and type(lib) == "table" and type(lib.checkEnums) == "function" then G.compatLib = lib end
+    end
+    return G.compatLib
+end
+-- one line in io\compat_log.txt (the file commands.lua keeps for what a game update switched off), once per text
+local function compatSay(name, text)
+    G.said = G.said or {}
+    if G.said[name] == text then return end
+    G.said[name] = text
+    pcall(function()
+        if not Bridge.io then return end
+        local f = io.open(Bridge.io .. "compat_log.txt", "a")
+        if f then f:write(os.date("%Y-%m-%d %H:%M:%S ") .. text .. "\n"); f:close() end
+    end)
+end
+-- returns the refusal (text) or nil; rec.warnings gets what is only worth saying
+local function enumCheck(rec, list)
+    rec.warnings = {}
+    if type(list) ~= "table" or #list == 0 then return nil end
+    if ((Bridge.G.compat or {}).settings or {}).CHECKS_ON == false then return nil end     -- the player switched the update checks off
+    local okL, lib = pcall(compatLib)
+    if not okL or not lib then rec.warnings[1] = "its enum numbers were not checked: Scripts/compat.lua could not be read"; return nil end
+    local ok, res = pcall(lib.checkEnums, list)
+    if not ok or type(res) ~= "table" then rec.warnings[1] = "its enum numbers were not checked: " .. tostring(res); return nil end
+    for _, w in ipairs(res.warnings or {}) do rec.warnings[#rec.warnings + 1] = "the game changed: " .. tostring(w) .. " (the plugin only reports with this number, so it still runs)" end
+    for _, e in ipairs(res.errors or {}) do rec.warnings[#rec.warnings + 1] = "its enum numbers could not be fully checked: " .. tostring(e) end
+    local m = res.missing or {}
+    if #m == 0 then return nil end
+    return "the game changed: " .. table.concat(m, "; ")
+end
+P.enumCheck = enumCheck
+
+-- ---------------------------------------------------------------- the framework version a plugin needs (2026-12-13)
+-- `api = "1"` names the API a plugin was written for: the major number, within which calls are only ever added. A
+-- plugin that uses a call added later says from which version of the framework on it works:
+--     needsCore = "1.2.0"          (compared with what the plugin reads as api.coreVersion)
+-- A framework older than that refuses the plugin when it starts: nothing of it runs, and its line on the Mods page
+-- names both numbers, as the refusal over a moved enum number does (enumCheck above). The numbers are compared part by
+-- part ("1.10.0" is newer than "1.9.3"); a part left out counts as 0 ("1.2" is "1.2.0").
+-- A needsCore that is not a version ("soon", the number 1.2) cannot be compared: the plugin runs, and its card says so.
+local function versionParts(v)
+    if type(v) ~= "string" then return nil end
+    local a, b, c = v:match("^%s*(%d+)%s*$")
+    if not a then a, b = v:match("^%s*(%d+)%.(%d+)%s*$") end
+    if not a then a, b, c = v:match("^%s*(%d+)%.(%d+)%.(%d+)%s*$") end
+    if not a then return nil end
+    return { tonumber(a), tonumber(b) or 0, tonumber(c) or 0 }
+end
+-- is version `have` at least version `want`? true or false; nil when either is not a version
+function P.versionAtLeast(have, want)
+    local h, w = versionParts(have), versionParts(want)
+    if not (h and w) then return nil end
+    for i = 1, 3 do
+        if h[i] ~= w[i] then return h[i] > w[i] end
+    end
+    return true
+end
+-- returns the refusal (text) or nil, and what is only worth saying (text) or nil
+local function coreCheck(def)
+    local want = def.needsCore
+    if want == nil then return nil end
+    local enough = P.versionAtLeast(D.version, want)
+    if enough == nil then return nil, "its needsCore (" .. tostring(want) .. ") is not a version such as \"1.2.0\", so it was not checked" end
+    if enough then return nil end
+    return "needs Domesday " .. tostring(want) .. " or newer; this is " .. tostring(D.version)
+end
+P.coreCheck = coreCheck
+
+-- ---------------------------------------------------------------- the native service (2026-12-13)
+-- Scripts\domesday_native.lua (game\research\native_service_design_2026-12-13.md): a plugin states as data what it
+-- would like changed inside the game's own program, and the service checks, logs, writes and puts back. The file is
+-- read here (commands.lua does not know it) and kept until its text changes; before a changed copy is read, the old
+-- one puts everything back (its stop). A plugin gets it as api.native, and declares its needs in plugin.lua:
+--     native = { ["26185246"] = { program = ..., routines = ..., patches = ..., groups = ... } }     (PLUGINS.md)
+-- or  native = "native.lua"    a data file beside plugin.lua that returns that table.
+-- A need that cannot be met never refuses the plugin: the plugin must work without the service. What is wrong with
+-- a declaration is a line on the plugin's card. A plugin that declares nothing is started exactly as before.
+local function nativeData(rec)
+    local n = rec.def.native
+    if type(n) ~= "string" then return n end
+    if not n:match("^[%w_]+%.lua$") then return nil, "native = \"" .. n .. "\" is not a file name of letters, digits and _ that ends in .lua" end
+    local text = Bridge.readFile(DIR .. rec.name .. "/" .. n)
+    if not text then return nil, "no file plugins/" .. rec.name .. "/" .. n end
+    local chunk, err = load(text, "=" .. rec.name .. "/" .. n, "t", {})        -- data only: it runs with nothing in reach
+    if not chunk then return nil, n .. ": " .. tostring(err) end
+    local ok, t = pcall(chunk)
+    if not ok or type(t) ~= "table" then return nil, n .. " must return a table" end
+    return t
+end
+-- each of the plugin's groups is a `nice.native` entry of its contract (compat.lua): a native part that is not
+-- available is then a line in compat_status and io\compat_log.txt, and never switches the plugin off.
+-- groups = nil: the plugin stopped, and the entry goes. (Kept in Bridge.G.nativeNice, so a compat.lua that is read
+-- again finds them: its last lines.)
+local function nativeContract(rec, groups)
+    local feature = (rec.def and rec.def.feature) or rec.name
+    Bridge.G.nativeNice = Bridge.G.nativeNice or {}
+    local reg = (groups and #groups > 0) and { plugin = rec.name, groups = groups, about = (rec.def and rec.def.title) or rec.name } or nil
+    Bridge.G.nativeNice[feature] = reg
+    for _, lib in ipairs({ Bridge.compat or false, G.compatLib or false }) do
+        if lib and type(lib.registerNative) == "function" then pcall(lib.registerNative, feature, reg) end
+    end
+    pcall(function() Bridge.commands.compat_recheck({ module = feature }) end)
+end
+-- returns what was wrong with the declaration, as lines for the plugin's card (none: all of it was accepted)
+local function nativeDeclare(rec)
+    local lib, problems = Bridge.Native, {}
+    local data, why = nativeData(rec)
+    rec.native = true
+    if not (lib and type(lib.declare) == "function") then problems[1] = "its native needs were not looked at: Scripts/domesday_native.lua could not be read"
+    elseif data == nil then problems[1] = "its native needs were not accepted: " .. tostring(why)
+    else
+        local ok, errs = pcall(lib.declare, rec.name, data, { title = rec.def.title, feature = rec.def.feature })
+        if not ok then problems[1] = "its native needs were not accepted: " .. tostring(errs)
+        else for _, e in ipairs(errs or {}) do problems[#problems + 1] = "its native needs were not accepted: " .. tostring(e) end end
+    end
+    local groups = {}
+    pcall(function() for _, l in ipairs(lib.lines(rec.name)) do if l.id ~= "" then groups[#groups + 1] = l.id end end end)
+    nativeContract(rec, groups)
+    return problems
+end
+local function nativeRelease(rec)
+    if not rec.native then return end
+    rec.native = nil
+    if Bridge.Native and type(Bridge.Native.release) == "function" then pcall(Bridge.Native.release, rec.name) end
+    pcall(nativeContract, rec, nil)
+end
+local function nativeLib()
+    local text = Bridge.readFile(Bridge.dir .. "Scripts/domesday_native.lua")
+    if not text then return Bridge.Native end
+    if G.nativeText ~= text then
+        if Bridge.Native and type(Bridge.Native.stop) == "function" then pcall(Bridge.Native.stop) end
+        G.nativeText = text
+        local chunk, err = load(text, "=domesday_native", "t", _ENV)
+        local ok, lib = false, err
+        if chunk then ok, lib = pcall(chunk) end
+        if ok and type(lib) == "table" and type(lib.api) == "table" then
+            Bridge.Native = lib
+            log("native service loaded")
+            -- the plugins that are running declared their needs to the copy before: said again to this one
+            for _, rec in pairs(G.list) do
+                if rec.state == "running" and rec.def and rec.def.native ~= nil then pcall(nativeDeclare, rec) end
+            end
+        else
+            log("native service could not be loaded: " .. tostring(lib))       -- the copy before (or none) stays
+        end
+    elseif Bridge.Native and type(Bridge.Native.refresh) == "function" then
+        pcall(Bridge.Native.refresh)                                            -- its one setting may have changed
+    end
+    return Bridge.Native
+end
+-- The spare copy of the settings and records outside the loader's folder (Scripts\domesday_mirror.lua, 2026-12-13):
+-- read here the way the native service is, when its text changed; otherwise its one setting is looked at again.
+-- It has nothing to do with plugins beyond that: a plugin's store is one of the files it copies, by itself.
+local function mirrorLib()
+    local text = Bridge.readFile(Bridge.dir .. "Scripts/domesday_mirror.lua")
+    if not text then return Bridge.Mirror end
+    if G.mirrorText ~= text then
+        if Bridge.Mirror and type(Bridge.Mirror.stop) == "function" then pcall(Bridge.Mirror.stop) end
+        G.mirrorText = text
+        local chunk, err = load(text, "=domesday_mirror", "t", _ENV)
+        local ok, lib = false, err
+        if chunk then ok, lib = pcall(chunk) end
+        if ok and type(lib) == "table" and type(lib.tick) == "function" then
+            Bridge.Mirror = lib
+            log("spare copy loaded")
+        else
+            log("spare copy could not be loaded: " .. tostring(lib))            -- the copy before (or none) stays
+        end
+    elseif Bridge.Mirror and type(Bridge.Mirror.refresh) == "function" then
+        pcall(Bridge.Mirror.refresh)                                            -- its one setting may have changed
+    end
+    return Bridge.Mirror
+end
+-- the quiet lines of a plugin's native groups, for the Settings tab, the Mods page and the status commands
+-- (nil: it has none): { { id, title, state, text, key, args, instead } }
+function P.nativeLines(name)
+    local lib = Bridge.Native
+    if not (lib and type(lib.lines) == "function") then return nil end
+    local ok, lines = pcall(lib.lines, name)
+    if ok and type(lines) == "table" and #lines > 0 then return lines end
+    return nil
+end
+-- the same lines as the player reads them, in the player's language: { "Roads matter more in snow: on.", ... }
+-- (none: an empty list). The line's pattern is the platform's text; the group's name and its "instead" sentence are
+-- the plugin's own words, looked up in the plugin's language files.
+function P.nativeText(name)
+    local out = {}
+    for _, l in ipairs(P.nativeLines(name) or {}) do
+        local args = {}
+        for k, v in pairs(l.args or {}) do args[k] = v end
+        args.what = D.t and D.t(l.title, nil, name) or l.title
+        local line = D.t and D.t(l.key, args, "_platform") or l.text
+        if l.instead then line = line .. " " .. (D.t and D.t(l.instead, nil, name) or l.instead) end
+        out[#out + 1] = line
+    end
+    return out
+end
 
 -- ---------------------------------------------------------------- the api one plugin gets
 local function makeApi(rec)
@@ -138,6 +438,22 @@ local function makeApi(rec)
         while #rec.pulls > 20 do table.remove(rec.pulls, 1) end
         return ok, r
     end
+    -- the native service (PLUGINS.md, "Native needs"): what the plugin declared in `native`, asked for by id. Every
+    -- call answers ok, what and never raises. With no service or no helper: false and the reason ("off: no helper").
+    -- The service is looked up at each call, so a copy read again later is the one that answers.
+    local function native(verb)
+        return function(...)
+            local lib = Bridge.Native
+            if not (lib and lib.api and lib.api[verb]) then return false, "off: no helper" end
+            return lib.api[verb](name, ...)
+        end
+    end
+    api.native = { ready = native("ready"), apply = native("apply"), undo = native("undo"), call = native("call"), set = native("set"),
+        status = function()
+            local lib = Bridge.Native
+            if not (lib and lib.api and lib.api.status) then return { available = false, why = "off: no helper", can = {} } end
+            return lib.api.status(name)
+        end }
     -- the plugin's own data: a table kept in data\plugin_<name>.lua, which follows the save like the mod's records.
     -- A built-in plugin (one of the mod's own features, moved here) keeps the file its feature had (storeFile), so
     -- the copies kept with older saves still fit.
@@ -169,14 +485,7 @@ local function makeApi(rec)
     -- settings: the player's values over the plugin's defaults (the editor shows and changes them)
     api.settings = {}
     if type(rec.def.settings) == "table" then
-        local schema = {}
-        for k, s in pairs(rec.def.settings) do
-            if type(k) == "string" and type(s) == "table" then
-                -- (hide = true: a developer's setting, kept off the game's Settings > Mods tab; the editor shows it)
-                schema[k] = { type = s.type, default = s.default, min = s.min, max = s.max, text = s.text, hide = s.hide }
-            end
-        end
-        api.settings = D.settings("plugin_" .. name, schema)
+        api.settings = D.settings("plugin_" .. name, P.settingsSchema(rec.def.settings))
     end
     return api, owner
 end
@@ -184,6 +493,7 @@ end
 -- ---------------------------------------------------------------- loading, reloading, stopping
 local function stop(rec, why)
     if rec.api and rec.def and type(rec.def.stop) == "function" then pcall(rec.def.stop, rec.api) end
+    nativeRelease(rec)                   -- what it had changed through the native service is put back (after its own stop)
     D.off("plugin:" .. rec.name)
     for full in pairs(rec.commands or {}) do Bridge.commands[full] = nil end
     for service in pairs(rec.services or {}) do
@@ -211,6 +521,41 @@ local function start(name, text)
     if def.name and def.name ~= name then rec.state, rec.err = "failed", "its name is \"" .. tostring(def.name) .. "\" but its folder is \"" .. name .. "\""; return end
     local want = tonumber(tostring(def.api or "1"):match("^(%d+)")) or 1
     if want ~= API_MAJOR then rec.state, rec.err = "refused", "written for Domesday API " .. tostring(def.api) .. "; this is " .. D.version; return end
+    -- the framework version it needs (def.needsCore, see coreCheck above): an older framework refuses it
+    local tooOld, coreSays = coreCheck(def)
+    if tooOld then
+        rec.state, rec.err = "refused", tooOld
+        log(name .. " refused: " .. tooOld)
+        return
+    end
+    -- the game's own numbers it relies on (def.enums, see enumCheck above): checked before anything of it runs
+    local refusal = enumCheck(rec, def.enums)
+    if coreSays then table.insert(rec.warnings, 1, coreSays) end
+    for _, w in ipairs(rec.warnings) do
+        rec.log[#rec.log + 1] = os.date("%H:%M:%S ") .. w
+        log(name .. ": " .. w)
+    end
+    while #rec.log > 20 do table.remove(rec.log, 1) end
+    if #rec.warnings > 0 then compatSay(name .. ":warn", "plugin " .. name .. ": " .. table.concat(rec.warnings, "; ")) end
+    if refusal then
+        rec.state, rec.err = "refused", refusal
+        log(name .. " refused: " .. refusal)
+        compatSay(name, "plugin " .. name .. " refused: " .. refusal)
+        return
+    end
+    if G.said and G.said[name] then compatSay(name, "plugin " .. name .. " is fine with the game again"); G.said[name] = nil end
+    -- what it would like of the native service (def.native, see nativeDeclare above): declared, never a refusal
+    if def.native ~= nil then
+        pcall(nativeLib)
+        local okN, problems = pcall(nativeDeclare, rec)
+        if not okN then problems = { "its native needs were not looked at: " .. tostring(problems) } end
+        for _, w in ipairs(problems) do
+            rec.warnings[#rec.warnings + 1] = w
+            rec.log[#rec.log + 1] = os.date("%H:%M:%S ") .. w
+            log(name .. ": " .. w)
+        end
+        while #rec.log > 20 do table.remove(rec.log, 1) end
+    end
     local api = makeApi(rec)
     rec.api = api
     local okS, e = pcall(def.start, api)
@@ -232,6 +577,8 @@ function P.scan()
     -- `order`: the order they load in, the built-in ones first in their file's order (the order the features loaded
     -- in as modules, since one may expect another to be there), then plugins.txt's
     local want, off, order, listed = {}, {}, {}, {}
+    pcall(nativeLib)                     -- the native service: read when its text changed; its setting looked at again
+    pcall(mirrorLib)                     -- the spare copy of settings and records: the same
     G.builtin = {}
     for line in (Bridge.readFile(BUILTIN) or ""):gmatch("[^\r\n]+") do
         local n = line:match("^%s*([%w_]+)%s*$")
@@ -316,7 +663,9 @@ function Bridge.commands.plugins_status()
         local d = rec.def or {}
         out[#out + 1] = { name = name, state = rec.state, error = rec.err, title = d.title, version = d.version, about = d.about, author = d.author, builtin = rec.builtin == true,
             api = d.api, loadedAt = rec.loadedAt, listens = handlers, calls = calls, ms = math.floor(ms * 10 + 0.5) / 10, failing = failing,
-            commands = cmds, services = svcs, levers = rec.pulls or {}, log = rec.log or {}, settings = "plugin_" .. name }
+            commands = cmds, services = svcs, levers = rec.pulls or {}, log = rec.log or {}, settings = "plugin_" .. name,
+            warnings = rec.warnings or {},           -- (what its enum check found that did not refuse it)
+            native = (function() local t = {}; for _, l in ipairs(P.nativeLines(name) or {}) do t[#t + 1] = l.text end; return t end)() }
     end
     table.sort(out, function(a, b) return a.name < b.name end)
     return { folder = DIR, list = LIST, api = D.version, levers = P.leverNames(), plugins = out }
@@ -345,12 +694,13 @@ function Bridge.commands.mods_list() return P.modsListing() end
 -- plugin name ("retinue" is the retinue's settings, which have no plugin). A mod in no group comes last, under no
 -- heading. The headings are shown in the player's language (plugins\_platform\lang).
 P.GROUP_LIST = {
-    { group = "Village and weather", mods = { "events", "weather", "weather_pace", "tales", "journal", "villager" } },
-    { group = "Work and land", mods = { "workshop_expertise", "animal_handling", "farm_fields", "forester", "stewardship", "herd_growth", "breed_release", "herds", "buildings_wip" } },
+    { group = "Village and weather", mods = { "events", "weather", "weather_pace", "journal", "villager", "alerts", "chronicle" } },
+    { group = "Work and land", mods = { "workshop_expertise", "animal_handling", "farm_fields", "forester", "stewardship", "breed_release", "herds" } },
     { group = "Trade and lords", mods = { "traders", "companies", "diplomacy" } },
+    { group = "War", mods = { "fair_fight", "provisions", "claims" } },
     { group = "Retinue", mods = { "retinue", "training", "quirks", "service_record", "retinue_skills", "retinue_ui" } },
-    { group = "Comfort", mods = { "popups", "keep_speed", "keys", "game_texts", "editor" } },
-    { group = "Examples and reports", mods = { "popwatch", "rainwatch", "windfall", "frontier" } },
+    { group = "Comfort", mods = { "popups", "keys", "game_texts", "editor" } },
+    { group = "Reports and unfinished work", mods = { "popwatch", "rainwatch", "windfall", "frontier", "tales", "buildings_wip" } },
 }
 -- a mod's group heading (English; nil for none) and its place in the order (99 for none)
 function P.groupOf(name)
@@ -409,7 +759,8 @@ function P.catalog()
         local on
         if builtin then on = not minus[n] else on = plain[n] == true and not minus[n] end
         out[#out + 1] = { name = n, title = d.title or n, version = d.version, author = d.author, about = d.about, builtin = builtin,
-                          on = on, state = rec and rec.state or "off", error = rec and rec.err }
+                          on = on, state = rec and rec.state or "off", error = rec and rec.err,
+                          native = P.nativeLines(n) }                 -- (the quiet lines of its native groups; nil: none)
     end
     for n in pairs(G.builtin or {}) do entry(n, true) end
     for _, n in ipairs(added) do entry(n, false) end

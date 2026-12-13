@@ -1,5 +1,5 @@
 -- Dutch (nl_NL): Domesday texts of tales. Keys are the English (research\i18n\source\tales.txt).
 return {
     ["Tales"] = "Vertellingen",
-    ["Stories that branch and remember: a friar with a doubtful relic, a mercenary's goat. Being built; nothing in it shows in the game yet."] = "Verhalen die vertakken en onthouden: een bedelmonnik met een twijfelachtige relikwie, de geit van een huurling. In aanbouw; er is nog niets van te zien in het spel.",
+    ["Not in play yet: stories that branch and remember you, such as a friar with a doubtful relic or a mercenary's goat."] = "Nog niet in het spel: verhalen die vertakken en u onthouden, zoals een bedelmonnik met een twijfelachtige relikwie of de geit van een huurling.",
 }

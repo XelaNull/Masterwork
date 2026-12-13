@@ -378,7 +378,7 @@ namespace Domesday
                 n++;
             }
             bool lua = RetinueXp.Save(Slot, S(Doc.Root, "saveName"), xp);
-            return "Experience stored for " + n + " retainer" + (n == 1 ? "" : "s") + (lua ? "; the game bridge applies it while the game runs" : "; the game folder was not found, so it is kept in Domesday only");
+            return "Experience stored for " + n + " retainer" + (n == 1 ? "" : "s") + (lua ? "; the mod applies it while the game runs" : "; the mod is not installed in the game, so it is kept in Domesday only");
         }
     }
 }

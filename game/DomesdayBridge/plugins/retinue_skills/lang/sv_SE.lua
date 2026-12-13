@@ -1,7 +1,7 @@
 -- Swedish (sv_SE): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Gardets färdigheter",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Gardeskärmens låsta färdighetsrader öppnas allteftersom dina gardister får erfarenhet: fyra nivåer, en färdighet vald på varje (som Svärdsövning eller Håll linjen), en liten förstärkning för varje gardist.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Gardeskärmens låsta färdighetsrader öppnas allteftersom dina gardister får erfarenhet: fyra nivåer, med en färdighet efter eget val på varje.",
     ["Drill"] = "Exercis",
     ["Sword drill"] = "Svärdsövning",
     ["Shield drill"] = "Sköldövning",

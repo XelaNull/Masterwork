@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Vlastní pole",
     ["None chosen"] = "Žádná nezvolena",
     ["Place a small work area on a field to choose it"] = "Pole zvolíte umístěním malé pracovní oblasti",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Vyberte, která pole každý statek obdělává. Umístěte na pole zmenšenou pracovní oblast statku a přidáte je; stejným způsobem je zase odeberete. Statek se pak drží svých vlastních polí, a leží-li daleko od sebe, bere je střídavě.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Vyberte, která pole každý statek obdělává: umístěte na pole jeho zmenšenou pracovní oblast a přidáte je, podruhé je zase odeberete.",
 }

@@ -1,7 +1,7 @@
 -- Simplified Chinese (zh_CN): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "领主与书信",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "其他领主会读你的信，几天内回复，也会主动给你写信：可以送礼、借贷、出言羞辱、立誓议和或结为姻亲，还要维护每位领主都看重的好名声。",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "其他领主会读你的信，几天内回复，也会主动给你写信：可以送礼、借贷、出言羞辱、立誓议和或结为姻亲。",
     ["A courtesy. Improves relations a little."] = "一番礼数。关系略有改善。",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "阁下以礼相问，我亦以礼相答。愿你我能成为朋友。",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "这点钱办宴席，只能办成一场有乐声伴奏的斋戒。银币请阁下收回。",

@@ -18,7 +18,7 @@ return {
     ["Core"] = "Vármag",
     ["Fortifications"] = "Erődítések",
     ["Add-ons"] = "Kiegészítők",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Pótolja a szavakat, amelyeket a játék kihagyott: naplósorokat, neveket és leírásokat, amelyeket puszta kódnévként, üres sorként vagy Todo-ként mutat.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Szavakat ad oda, ahol a játék puszta kódnevet mutat: naplósorokat, neveket és leírásokat.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "A játék saját szavainak kiírása az oktatóüzenet jelölőnégyzetére, ahol a játék kódnevet mutat.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "A vártervező három fülének elnevezése, ahol a játék kódneveket mutat.",
 }

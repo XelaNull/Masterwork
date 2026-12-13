@@ -7,7 +7,7 @@ return {
     title = "Rain watch",
     version = "1.0.0",
     api = "1",
-    about = "Counts rainy days in a row and remembers the longest run.",
+    about = "A small example mod: counts rainy days in a row and remembers the longest run. It changes nothing in play.",
     author = "Domesday samples",
 
     settings = {

@@ -1,7 +1,7 @@
 -- Polish (pl_PL): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "Umiejętności świty",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "Zablokowane wiersze umiejętności na ekranie świty otwierają się, gdy dworzanie zdobywają doświadczenie: cztery poziomy, w każdym jedna wybrana umiejętność (np. Ćwiczenia z mieczem albo Utrzymać szyk), mała premia dla każdego dworzanina.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "Zablokowane wiersze umiejętności na ekranie świty otwierają się, gdy dworzanie zdobywają doświadczenie: cztery poziomy, w każdym jedna umiejętność do wyboru.",
     ["Drill"] = "Musztra",
     ["Sword drill"] = "Ćwiczenia z mieczem",
     ["Shield drill"] = "Ćwiczenia z tarczą",

@@ -1,7 +1,7 @@
 -- German (de_DE): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Fürsten und Briefe",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Andere Herren lesen Eure Briefe, antworten binnen Tagen und schreiben Euch auch selbst: Schickt Geschenke, Darlehen, Beleidigungen, Friedenseide oder ein Eheband und wahrt einen guten Namen, den jeder Herr in die Waagschale wirft.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Andere Herren lesen Eure Briefe, antworten binnen Tagen und schreiben Euch auch selbst: Schickt Geschenke, Darlehen, Beleidigungen, Friedenseide oder ein Eheband.",
     ["A courtesy. Improves relations a little."] = "Eine Höflichkeit. Verbessert die Beziehungen ein wenig.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Ein freundlicher Gruß, freundlich erwidert. Ich hoffe, wir werden Freunde sein.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Ein Festmahl aus solch einer Börse wäre ein Fasten mit Musik. Behaltet Euer Silber.",

@@ -698,6 +698,9 @@ end
 -- ---------------------------------------------------------------- the walker (shape of companies' deliveries.lua)
 -- A walk: { kind = "trip" | "look", herd, key (the unit's path, this session only), name, fam, session, legs = { { x, y,
 -- z, near, what } }, li, legSince, prog, progD, best, sends, stuck, at, carried, yield, noGoods, camp }. Plain values.
+-- (Read from the decompiled game code on 2026-12-13, knowledge/game/inside-settask.md, untested live: ID is -1, a
+-- work-slot number for field work only; a task to (0, 0, 0) is ended by the game at once, so sendLeg gives none
+-- there; no label is set by these walks, and one would have to be set AFTER setTask, which clears it.)
 local function goTask(x, y, z)
     local function point() return { Pos = { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 }, floor = 0, Rotation = { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 } } end
     return { Type = T_GOTO, TargetLocation = point(), finalLocation = point(), targetEntityLocation = { X = x + 0.0, Y = y + 0.0, Z = z + 0.0 },
@@ -726,10 +729,13 @@ local function sendLeg(u, wk, first)
     local leg = wk.legs[wk.li]
     wk.sends, wk.at = num(wk.sends) + 1, os.time()
     if first then Bridge.log("herds: setTask(GoToLocation " .. m(leg.x) .. "," .. m(leg.y) .. ") for " .. tostring(wk.name) .. " (" .. wk.kind .. ", " .. tostring(leg.what) .. ")") end
-    local ok = pcall(function() u:setTask(goTask(leg.x, leg.y, leg.z)) end)
+    -- (never to a place that reads as (0, 0, 0): counted as an order that failed, so the caps on orders still end it)
+    local nowhere = num(leg.x) == 0 and num(leg.y) == 0 and num(leg.z) == 0
+    local ok = not nowhere and pcall(function() u:setTask(goTask(leg.x, leg.y, leg.z)) end)
     if not ok then wk.failed = num(wk.failed) + 1 end
-    return ok
+    return ok == true
 end
+if Bridge.TESTKIT then S.kit = { sendLeg = sendLeg, goTask = goTask } end   -- (the desk tests of tools\testkit)
 local function beginLeg(W, u, wk)
     wk.legSince, wk.prog, wk.progD, wk.best, wk.sends, wk.stuck = W.clock, W.clock, nil, nil, 0, 0
     -- the leg's time limit grows with its length: a hunter covers about 58 m a game day (measured 2026-12-06), so the
@@ -883,6 +889,9 @@ end
 
 -- ---------------------------------------------------------------- who goes
 local function heldElsewhere(key, u)
+    -- (a person another feature has marked as taken, e.g. sheltering from a storm, 2026-12-13)
+    local tk = Bridge.G.taken
+    if type(tk) == "table" and tk[key] ~= nil then return true end
     local ah = Bridge.G.animal_handling
     if type(ah) == "table" and type(ah.mem) == "table" and ah.mem[key] then return true end
     local we = Bridge.G.workshop_expertise
@@ -1425,7 +1434,7 @@ return {
     title = "Hidden herds",
     version = "0.2.0",
     api = "1",
-    about = "While your village is young, rumours tell of hidden hares in the woods of your home region. Go there yourself, or let your soldiers or villagers pass close by, and the hares are found. Your hunting camp then hunts them for Small Game through the first year. The rumour stands on your hunting camp's panel.",
+    about = "Experimental: while your village is young, rumours tell of hidden hares in the woods; find them and your hunting camp hunts them through the first year.",
     author = "Domesday",
 
     settings = {

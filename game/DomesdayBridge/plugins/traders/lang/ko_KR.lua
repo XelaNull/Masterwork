@@ -69,7 +69,7 @@ return {
     ["Bought: {words}"] = "구입 완료: {words}",
     ["So far he has bought {sold} for {n} regional wealth."] = "지금까지 사 간 것: {sold}, 지역 자산 {n}.",
     ["Open the trading post's Trade tab to sell to him or buy from him."] = "교역소의 거래 탭을 열어 그에게 팔거나 그에게서 살 수 있다.",
-    ["Now and then a trader from a neighbouring town brings his cart to your trading post for a few days: he buys the goods you mark for export, trade route or not, and sells goods you do not import. While he is there, deal with him on the trading post's Trade tab."] = "이따금 이웃 도시의 상인이 수레를 끌고 교역소에 와서 며칠 머문다. 교역로가 있든 없든 수출로 지정한 물품을 사들이고, 수입하지 않는 물품을 판다. 그가 있는 동안 교역소의 거래 탭에서 거래할 수 있다.",
+    ["Now and then a trader brings his cart to your trading post for a few days, buys the goods you mark for export and sells goods you do not import."] = "이따금 상인이 수레를 끌고 교역소에 와서 며칠 머물며, 수출로 지정한 물품을 사들이고 수입하지 않는 물품을 판다.",
     ["While a trader is there, the trading post's Trade tab shows a line under each good he deals in: choose how many with - and +, then Sell or Buy"] = "상인이 와 있는 동안 교역소의 거래 탭에는 그가 거래하는 물품마다 그 아래에 줄이 하나씩 표시된다. - 와 + 로 수량을 고른 뒤 판매 또는 구입을 누른다",
     ["About how many days a trader stays at your trading post (a change counts from the next trader)"] = "상인이 교역소에 머무는 대략의 일수(변경은 다음 상인부터 적용된다)",
     ["The first trader comes about this many days after you first play the village with this mod"] = "이 모드와 함께 마을을 처음 플레이한 뒤 대략 이 일수가 지나면 첫 상인이 온다",

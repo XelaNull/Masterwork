@@ -6,6 +6,29 @@
 -- What the game already does (checked in the live game, v0.8.117):
 --   * every building has an expertise number, 0 to 500, +5 per finished craft (ProficiencySettings), saved
 --     by the game; five artisan ranks of 100 points each; nothing in the game uses it.
+--     MADE EXACT 2026-12-13 (read from the game's decompiled program, research\redundancy_audit_2026-12-13\
+--     D_work_trade_weather.md section 1; untested in play): NO NATIVE CODE of the game uses it. Its only readers
+--     are the two script getters, the rank update and a monthly callback; a blueprint may listen to its change
+--     event (not readable from the program). Only a finished craft that was not botched adds to it (and a cheat).
+--     IT NEVER DECAYS: the monthly callback subtracts the decay amount only when the number is at zero. The values
+--     +5, 500 and five ranks of 100 are the game's settings as read live here; the code shows where they are
+--     used, not the numbers.
+--   * LABOR SPEED AND EFFICIENCY ARE THE GAME'S OWN LEVERS, AND GAMEPLAY READS THEM NATIVELY, NOT THROUGH THE
+--     GETTERS THIS FILE HOOKS (the same reading). Labor Speed = 100 + the active modifiers (perks by building type
+--     and the maintenance state), kept within 10 and 200; when a work animation starts the game sets the worker's
+--     targetRepetitions once to max(1, round(the animation's strokes / (1 + sum x 0.01))) from the modifier list
+--     itself, and speeds the animation up with it. Efficiency: every Nth craft gives 2 items (or 0), N from the
+--     yield modifier list. The two script getters (GetTotalProductivityValueInPercents and
+--     GetSummedYieldModifierValue) are called by the game's screens only: OUR HOOKS ON THEM ARE DISPLAY ONLY and
+--     can be nothing else. Neither list has a free number per building: only perks, policies and maintenance feed
+--     them, so cutting strokes and giving the odd extra item ourselves is the only way open from Lua.
+--     What follows for this file: (a) the proof against "the game reads our raised figure and cuts twice"
+--     (recordOwn, ownComparison, S.gameReadsFigure, DOUBLE_COUNT_RATIO) watches for something the code shows cannot
+--     happen; it is left in place until the owner decides. (b) The stroke cut is written by polling, and the game
+--     writes targetRepetitions once at an animation's start: a cut written during the animation works, some
+--     animations are missed and some are cut late. (c) Our cut ends the work sooner without the faster animation
+--     the game's own Labor Speed brings. (d) The game's bonus item comes on every Nth craft exactly; ours is a
+--     chance. (e) The per-building "proficiency" figure of the game feeds nothing native and has no expertise in it.
 --   * It cannot be written from Lua (no property on the live building). A cheat that adds to it was tried
 --     once, could not be undone and left one malt house at 500. A building on the data file's "void" list
 --     has its game number ignored (the list is empty in the current data; nothing adds to it any more).
@@ -371,18 +394,26 @@ local function flush(now)
     S.flushPieceMax = 0
 end
 
+-- The game's two data tables read here, found by their paths (as the weather, companies, events and traders plugins
+-- find them). Until 2026-12-13 every data table of the game was walked and its name compared.
+local TABLES = { STATS = "/Game/NotStronghold/Data/buildingStats.buildingStats", ITEMS = "/Game/NotStronghold/Data/DT_Items.DT_Items" }
+local function tableAt(path)
+    local ok, t = pcall(StaticFindObject, path)
+    if ok and valid(t) then return t end
+    return nil
+end
+
 -- buildingStats rows that are workplaces (isWork), by building type -> the row's name. Plain values only.
 local workRows
 local function workName(bType)
     if not workRows then
         local rows, n = {}, 0
-        for _, t in ipairs(FindAllOf("DataTable") or {}) do
-            if t:IsValid() and t:GetFullName():match("[^.]+$") == "buildingStats" then
-                t:ForEachRow(function(rowName, row)
-                    local id = tonumber(rowName)
-                    if id and row.isWork == true then rows[id] = row.DisplayName:ToString(); n = n + 1 end
-                end)
-            end
+        local t = tableAt(TABLES.STATS)
+        if t then
+            t:ForEachRow(function(rowName, row)
+                local id = tonumber(rowName)
+                if id and row.isWork == true then rows[id] = row.DisplayName:ToString(); n = n + 1 end
+            end)
         end
         if n == 0 then return nil end          -- table not there yet: ask again next time
         workRows = rows
@@ -1021,34 +1052,52 @@ end
 -- production (tried with one unit, which was taken out again), so what we give can never feed back.
 -- For each unit the log shows as newly made, a fraction of a unit is owed (by rank); whole units are
 -- handed over, fractions are kept in the record. Nothing is ever given for production we did not see happen.
+-- The copy is read again on a new game day (and no more often than every RECIPE_REREAD_S of real time, for a game run
+-- fast): another mod may change a recipe while a game runs (a brewing mod writes the item table at the start, others
+-- when one of their settings changes; knowledge/mods/beverage-production-fix.md). Read once, the copy went stale.
 local itemInputs, itemOutAmt      -- item id -> list of input item ids; item id -> units of it one craft gives
-local function inputsOf(item)
-    if not itemInputs then
-        local map, outs, n = {}, {}, 0
-        for _, t in ipairs(FindAllOf("DataTable") or {}) do
-            if t:IsValid() and t:GetFullName():match("[^.]+$") == "DT_Items" then
-                t:ForEachRow(function(rowName, row)
-                    local id = tonumber(rowName)
-                    if not id then return end
-                    n = n + 1
-                    local r, list = row.Resources, {}
-                    for i = 1, #r do
-                        local ty = tonumber(r[i].Type)
-                        if ty and ty > 0 then list[#list + 1] = ty end
-                    end
-                    if #list > 0 then map[id] = list end
-                    local o = row.craftingOutput
-                    for i = 1, #o do
-                        if tonumber(o[i].Type) == id and (tonumber(o[i].amt) or 0) > 1 then outs[id] = tonumber(o[i].amt) end
-                    end
-                end)
+local itemsDay, itemsAt           -- the game day and the real time of that copy
+local RECIPE_REREAD_S = 30
+local function readRecipes()
+    local map, outs, n = {}, {}, 0
+    local t = tableAt(TABLES.ITEMS)
+    if t then
+        t:ForEachRow(function(rowName, row)
+            local id = tonumber(rowName)
+            if not id then return end
+            n = n + 1
+            local r, list = row.Resources, {}
+            for i = 1, #r do
+                local ty = tonumber(r[i].Type)
+                if ty and ty > 0 then list[#list + 1] = ty end
             end
+            if #list > 0 then map[id] = list end
+            local o = row.craftingOutput
+            for i = 1, #o do
+                if tonumber(o[i].Type) == id and (tonumber(o[i].amt) or 0) > 1 then outs[id] = tonumber(o[i].amt) end
+            end
+        end)
+    end
+    return map, outs, n
+end
+local function inputsOf(item)
+    local day, now = S.today, os.time()
+    if not itemInputs or (day ~= nil and day ~= itemsDay and now - (itemsAt or 0) >= RECIPE_REREAD_S) then
+        local ok, map, outs, n = pcall(readRecipes)
+        if ok and n > 0 then
+            itemInputs, itemOutAmt, itemsDay, itemsAt = map, outs, day, now
+            S.recipeReads = (S.recipeReads or 0) + 1
+        elseif not itemInputs then
+            if not ok then error(map, 0) end   -- (the first read fails as it always did: the caller's guard reports it)
+            return nil                         -- table not there yet: ask again next time
+        else
+            itemsAt = now                      -- the table could not be read just now: the copy stays, asked again later
         end
-        if n == 0 then return nil end
-        itemInputs, itemOutAmt = map, outs
     end
     return itemInputs[item]
 end
+-- how many units of an item one craft gives (1 unless the recipe says more)
+local function unitsPerCraft(item) return itemOutAmt and tonumber(itemOutAmt[item]) or 1 end
 
 local function readProduced(ptc, days)
     local r = ptc:getGoodsProducedOver(days)
@@ -1136,7 +1185,10 @@ local function householdProduce(b, info, rec, fresh)
             local inputs = inputsOf(item)
             if info.thrift > 0 and inputs then
                 local pick = inputs[((tonumber(rec.saved) or 0) % #inputs) + 1]
-                owe("thrift", new * info.thrift, pick, "saved")
+                -- thrift is a share of an input saved PER CRAFT, so the units made are divided by the units one
+                -- craft gives, as the craft credit does (creditCrafts). Until 2026-12-13 it was owed per unit made:
+                -- a recipe that gives 2 a craft (or one doubled by another mod) paid the input back twice over.
+                owe("thrift", new / unitsPerCraft(item) * info.thrift, pick, "saved")
             end
             if info.extra > 0 then owe("extra", new * info.extra, item, "extra") end
         elseif info.yard > 0 then
@@ -1163,7 +1215,7 @@ local function creditCrafts(info, fresh, today)
     local points, crafts = 0, 0
     for item, units in pairs(fresh) do
         local factor = craftFactor(item)                             -- (this also loads the item table)
-        local n = units / (itemOutAmt and tonumber(itemOutAmt[item]) or 1)
+        local n = units / unitsPerCraft(item)
         crafts = crafts + n
         points = points + n * CONFIG.POINTS_PER_CRAFT * factor
     end
@@ -1524,7 +1576,9 @@ end
 
 -- ---- 3a. the game's own figures, and faster crafts --------------------------------------------
 -- The panel reads Labor Speed from SMBuildingMaster:GetTotalProductivityValueInPercents and Efficiency from
--- :GetSummedYieldModifierValue (both native). A post hook on a native function may return a value that
+-- :GetSummedYieldModifierValue (both native). DISPLAY ONLY (read from the game's code on 2026-12-13, untested in
+-- play): the game's gameplay never calls these two getters, it reads the modifier lists natively; so what the hook
+-- returns changes what is shown and nothing else. A post hook on a native function may return a value that
 -- replaces the function's result. To learn the game's own value we call the getter again with S.inside set,
 -- during which our hook answers nothing.
 local function baseFigure(b, kind)
@@ -1565,6 +1619,10 @@ end
 -- read the raised figure, the game's own counts would drop while it is raised, and cutting strokes ourselves
 -- as well would count the rank twice. ownComparison() puts the two side by side; when the counts do drop,
 -- S.gameReadsFigure is set and we stop cutting (the game is then doing it).
+-- ANSWERED BY THE GAME'S CODE (2026-12-13, untested in play): no gameplay code reads the hooked getter; the stroke
+-- count comes from the modifier list through a native routine of its own. So the counts cannot drop for that
+-- reason, and a ratio below DOUBLE_COUNT_RATIO would have another cause (other perks, maintenance, other goods).
+-- The watch is left as it is until the owner decides about it.
 local function recordOwn(D, key, item, n, raised, ranked)
     local own = D.own
     local book = raised and own.on or own.off
@@ -1718,6 +1776,11 @@ local function applyWalk(u, bonus, known)
         S.walkWrites = (S.walkWrites or 0) + 1
     end
     if bonus then mem[uid] = { base = base, wrote = want, t = now } else mem[uid] = nil end
+end
+-- (the desk tests of tools\testkit run these rules on stand-ins)
+if Bridge.TESTKIT then
+    S.test = { inputsOf = inputsOf, unitsPerCraft = unitsPerCraft, householdProduce = householdProduce, creditCrafts = creditCrafts, applyWalk = applyWalk,
+        workName = workName, CONFIG = CONFIG, TABLES = TABLES }
 end
 
 -- What a workplace's people earned while we watched, for the pace shown by the status command:
@@ -2274,7 +2337,8 @@ local function setTimeLabel(row, words)
         lab = StaticConstructObject(task:GetClass(), wt)
         if not valid(lab) then return nil end
         lab:SetFont(task.Font)
-        lab:SetRenderOpacity(0.6)
+        -- (full strength: at 0.6 the task text's own pale colour was unreadable on the parchment, 2026-12-13)
+        lab:SetRenderOpacity(1.0)
         local slot = hb:AddChildToHorizontalBox(lab)
         if valid(slot) then
             slot:SetPadding({ Left = 6.0, Top = 0.0, Right = 0.0, Bottom = 0.0 })
@@ -2363,6 +2427,9 @@ local function syncPeopleTab(tab)
     local bname = valid(b) and b:GetFullName() or "?"
     local farm = info ~= nil and info.trade == "j42"                -- a farmhouse (job 42): oxen are its business
     local oxDropped = PS.oxDropFor == bname                         -- (the ox phrases made this building's rows too wide)
+    -- A farmhouse keeps the ox phrase, but not at any width: "1 yr 4 mo · Apprentice ox driver" ran over the names
+    -- and the workplace icons there (2026-12-13). Too wide once: the ox phrase alone. Still too wide: the time alone.
+    local farmTight = (farm and PS.farmTightFor == bname) and (tonumber(PS.farmTightLevel) or 0) or 0
     local oxShown = false
     if valid(list) then
         local n = tonumber(list:GetChildrenCount()) or 0
@@ -2388,8 +2455,13 @@ local function syncPeopleTab(tab)
                             if on and (farm or not oxDropped) and type(Bridge.oxDriverLine) == "function" then
                                 local oko, phrase = pcall(Bridge.oxDriverLine, u)
                                 if oko and type(phrase) == "string" and phrase ~= "" then
-                                    words = words and (words .. LABEL_SEP .. phrase) or phrase
-                                    oxShown = true
+                                    if farmTight == 1 then
+                                        words = phrase
+                                        oxShown = true
+                                    elseif farmTight < 1 then
+                                        words = words and (words .. LABEL_SEP .. phrase) or phrase
+                                        oxShown = true
+                                    end
                                 end
                             end
                             local did = setTimeLabel(row, words)
@@ -2404,6 +2476,9 @@ local function syncPeopleTab(tab)
     -- the rows asked for more width than the list has while ox phrases were on them: leave those off here
     -- (the widths are those of the last layout, so this takes effect at the next look)
     if oxShown and not farm and room > 0 and widest > room then PS.oxDropFor = bname end
+    if oxShown and farm and room > 0 and widest > room and farmTight < 2 then
+        PS.farmTightFor, PS.farmTightLevel = bname, farmTight + 1
+    end
 
     -- our rows at the foot of the tab's section: the summary, and what stewardship says about a camp or hut
     local box = tab.PeopleSection_VB
@@ -2750,6 +2825,7 @@ function Bridge.commands.workshop_own_strokes()
         workplaceItemsNotRaised = nOff, workplaceItemsRaised = nOn, comparablePairs = compared,
         ownCountRaisedOverNotRaised = ratio and (math.floor(ratio * 1000 + 0.5) / 1000) or "not enough crafts yet",
         gameReadsOurFigure = S.gameReadsFigure == true,
+        codeReading = "read from the game's code on 2026-12-13 (untested in play): the game's gameplay never calls the two getters this module hooks, so the raised figure is display only and the game cannot count the rank a second time; a ratio below the limit would have another cause",
         meaning = "1.0: the game's own stroke counts are the same whether or not its Labor Speed figure is raised, so the rank is counted once. "
             .. "Below " .. CONFIG.DOUBLE_COUNT_RATIO .. " (two workplace-items or more): the game uses the raised figure itself and this module stops cutting strokes.",
         pairs = pairsOut,
@@ -2930,6 +3006,7 @@ function Bridge.commands.workshop_expertise_status()
         errors = { produce = S.produceError or "none", scan = S.scanError or "none", resolve = S.resolveError or "none", craft = S.craftError or "none",
                    people = S.peopleError or "none", fileWrite = S.flushError or "none", fileRead = S.readError or "none" },
         figuresRaisedNow = S.figLive == true, gameReadsOurFigure = S.gameReadsFigure == true,
+        figuresAre = "display only: the raised Labor Speed and Efficiency figures are what the panel shows; the game's own work reads its modifier lists natively and never these figures (read from the game's code on 2026-12-13, untested in play). The effects are this module's own: fewer strokes, the odd extra item, walking pace",
         familiesRestoredFromSetAside = S.familiesRestored or 0,
         panel = Bridge.commands.workshop_panel_status(),
         savesData = true,

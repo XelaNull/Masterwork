@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "自分の畑",
     ["None chosen"] = "未選択",
     ["Place a small work area on a field to choose it"] = "畑に小さな作業範囲を置いて選ぶ",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "各農場主の家が耕す畑を選べる。農場主の家の作業範囲を小さくして畑の上に置けば、その畑が加わる。同じことをもう一度すれば外れる。農場主の家は自分の畑だけを耕し、畑が遠く離れていれば順番に回る。",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "各農場主の家が耕す畑を選べる：その作業範囲を小さくして畑の上に置けば加わり、もう一度置けば外れる。",
 }

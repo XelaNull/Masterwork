@@ -21,5 +21,5 @@ return {
     ["Own fields"] = "Egne marker",
     ["None chosen"] = "Ingen valgt",
     ["Place a small work area on a field to choose it"] = "Læg et lille arbejdsområde på en mark for at vælge den",
-    ["Choose which fields each farmhouse works. Place the farmhouse's work area, made small, on a field to add it; do the same again to take it off. The farmhouse then keeps to its own fields, taking them in turn if they lie far apart."] = "Vælg, hvilke marker hvert gårdhus dyrker. Læg gårdhusets arbejdsområde, gjort lille, på en mark for at tilføje den; gør det samme igen for at fjerne den. Gårdhuset holder sig derefter til sine egne marker og tager dem på skift, hvis de ligger langt fra hinanden.",
+    ["Choose which fields each farmhouse works: place its work area, made small, on a field to add it, and again to take it off."] = "Vælg, hvilke marker hvert gårdhus dyrker: læg dets arbejdsområde, gjort lille, på en mark for at tilføje den, og igen for at fjerne den.",
 }

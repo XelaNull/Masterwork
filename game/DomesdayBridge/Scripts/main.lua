@@ -226,10 +226,38 @@ local function hookFrame()
 end
 function Bridge.frameDriven() return os.clock() - frameDrivenAt < 2 end
 
--- the fallback timer: the old loop (hand the work to the game thread), only while no frame drives it
+-- the fallback, only while no frame drives the loop (the main menu has no camera pawn).
+-- 2026-12-13: where this UE4SS has LoopInGameThreadWithDelay (4.0.0 has; measured in the running game: it fires on
+-- time and CancelDelayedAction stops it), the fallback is that game-thread timer, and the old LoopAsync timer below
+-- ENDS ITSELF as soon as the game-thread timer has been seen to fire while no frame was driving. Then no Lua of this
+-- mod runs on a timer thread at all. (The Invasion Mod's authors traced a third of their crashes to Lua run from
+-- LoopAsync / ExecuteWithDelay threads: knowledge/crash-rules/calls-that-crash.md.) Where the game-thread timer is
+-- missing, or never fires without frames, everything stays as it was.
 local hookTriedAt = -1000
 local clock = os.clock                       -- an upvalue: the timer's first line touches no shared table
+local gameTimerProven = false                -- the game-thread timer fired while no frame was driving
+Bridge.fallback = { kind = "LoopAsync", gameTimer = "not there" }
+if type(LoopInGameThreadWithDelay) == "function" then
+    local ok, e = pcall(function()
+        LoopInGameThreadWithDelay(250, function()
+            if os.clock() - frameDrivenAt < 2 then return end    -- the frame hook is driving: nothing else here
+            if not gameTimerProven then
+                gameTimerProven = true
+                Bridge.fallback.kind = "game-thread timer"
+                Bridge.log("the fallback loop now runs on the game thread (LoopInGameThreadWithDelay); the timer-thread loop ends")
+            end
+            pcall(function()
+                if not Bridge.frameDriver.hooked and os.clock() - hookTriedAt > 5 then hookTriedAt = os.clock(); hookFrame() end
+                if os.clock() - frameDrivenAt < 2 then return end
+                step()
+                if Bridge.runTasks then pcall(Bridge.runTasks) end
+            end)
+        end)
+    end)
+    Bridge.fallback.gameTimer = ok and "started" or ("failed: " .. tostring(e))
+end
 LoopAsync(250, function()
+    if gameTimerProven then return true end                      -- (true ends a LoopAsync loop for good)
     if clock() - frameDrivenAt < 2 then return false end         -- the game thread is driving: nothing else here
     pcall(function()
         if busy and os.time() - busySince > 30 then busy = false end

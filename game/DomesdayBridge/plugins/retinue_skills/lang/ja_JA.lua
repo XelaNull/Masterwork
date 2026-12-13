@@ -1,7 +1,7 @@
 -- Japanese (ja_JA): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "従者のスキル",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "家臣が経験を積むにつれ、従者画面のロックされたスキル欄が開く。4つの段階で1つずつスキル（「剣の教練」「戦列を保て」など）を選ぶと、家臣全員に小さな強化が付く。",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "家臣が経験を積むにつれ、従者画面のロックされたスキル欄が開く。4つの段階で、それぞれ好きなスキルを1つ選ぶ。",
     ["Drill"] = "教練",
     ["Sword drill"] = "剣の教練",
     ["Shield drill"] = "盾の教練",

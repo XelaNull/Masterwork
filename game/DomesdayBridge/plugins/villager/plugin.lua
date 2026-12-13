@@ -14,11 +14,30 @@
 --     peddling_*; each row has cues (sounds) and texts (subtitles). Each unit has a voiceID (0, 1, 2 seen).
 --   * Clicking a villager calls none of setFollowMode / Deselect / selectHoveredBuilding / setBuildingSelected
 --     (the lead's listen-only hooks); whether it plays a voice response is NOT known yet (see the ladder).
+--     MADE EXACT 2026-12-13: read this as "NO BLUEPRINT CALL SEEN". A hook hears only calls that come through the
+--     scripting layer; a call made inside the game's native code passes it by, so "the hook saw nothing" never
+--     proves that the game does not make the call. Here the reading of the game's decompiled program
+--     (research\redundancy_audit_2026-12-13\E_screens_messages_people.md section 10 and its second round; untested
+--     in play) happens to agree for the follow: the native left-click handler reaches the follow routine only
+--     through the castle planner, with the follow off. And it answers the open question: NO native code ties a
+--     voice line to a click. The villagers' lines are ambient: an engine timer picks a living villager near where
+--     the camera looks, asks pickVoiceResponse for a key and raises playVoiceResponse; the market peddler does so
+--     about one time in ten. A hook on playVoiceResponse hears those too, which fits the note of 2026-11-30 that
+--     the line "came a moment late and was sometimes another villager's". pickVoiceResponse plays nothing, uses
+--     the unit without a test (never call it with nil) and does not use its second argument.
 --   * The People tab's portrait button is W_UnitEntry_C:BndEvt__LivestockEntry_PersonButton_..._OnClicked
---     (header); what it calls is not known (the lead's setFollowMode hook will tell when it is clicked).
+--     (header); what it calls is not known (the lead's setFollowMode hook will tell when it is clicked: a
+--     blueprint's call does come through the scripting layer, so for this one the hook can tell).
+--   * setFollowMode(actor, playSfx) by the same reading: the game's own follow, used by the game when livestock is
+--     ordered and in the castle planner; IF THE GAME RUNS FASTER THAN 1 IT SETS THE SPEED TO 1; the engine ends the
+--     follow by itself when the followed unit is gone or dead; stopping with (nil, false) is always safe.
 --   * A tooltip the game lays out with a header and rich text: /Game/UI/Tooltips/BigTooltipGeneric.
 --     BigTooltipGeneric_C (HeaderTextBlock, descr_RichTxt; live texts use <h>..</> and <img id="..."/>).
 --   * Not readable on a live unit: age (unit.Age is 1 for everybody) and birth day.
+--     (The same reading: the game has no ageing of people; no native code touches Age after the unit is made. The
+--     day a unit was made is kept in a hidden place of the unit and saved as DaysTotalWhenBorn, for a villager the
+--     day the family arrived or the person was added: not reachable from Lua; a read for the framework's native
+--     service if it is ever wanted.)
 --
 -- What this module does now, with nothing proven:
 --   * The card shows a person's life journal, which the built-in plugin plugins\journal keeps (it was part of this

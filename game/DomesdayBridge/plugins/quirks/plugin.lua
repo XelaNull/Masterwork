@@ -1,5 +1,6 @@
 -- Quirks: a built-in Domesday plugin (PLATFORM.md phase 5; until 2026-12-01 the module mod_quirks.lua; its text is below,
--- unchanged, and the plugin part is at the end).
+-- and the plugin part is at the end). Corrected on 2026-12-13 after the redundancy audit; what that audit says of the
+-- game was read from the decompiled program and is untested in play (game\research\redundancy_audit_2026-12-13\A_retinue.md).
 -- mod_quirks: retainer quirks that actually do something.
 -- The game gives every retainer one quirk (ASMUnit.quirks, an array of row names from DT_Quirks) and shows
 -- its line on the retinue screen, but the quirk has no gameplay effect. This module gives most quirks a
@@ -10,6 +11,21 @@
 -- A retainer's quirk can change through service (mod_service_record.lua writes the unit's quirk, which the
 -- game saves); this module simply follows whatever quirk the unit carries. It offers Bridge.quirkInfo(q)
 -- and Bridge.mods.quirks.rescan() to that module.
+--
+-- ARMOUR PIERCING: EFFECT UNPROVEN. The audit of 2026-12-13 found no fight code that reads a soldier's armorPierce:
+-- the game may not read this number at all (a second reading is under way; one live fight would settle it). Five
+-- quirks carry a share of it: keen_eye, thief, betrayer, bandit, smith. Nothing was taken away, the shares are still
+-- handed to the applier. But until the stat is proven:
+--   * no text the player reads names an armour piercing share or promises a way through armour (UNPROVEN below, and
+--     the five descriptions); the status lists the shares as unproven;
+--   * thief and smith, for whom it was the whole effect, each got a small share of ATTACK besides, so that the quirk
+--     is not an empty one. Why attack: in the game's hit, damage is the attacker's attack set against the target's
+--     defence, which is the very thing armour piercing was meant to help with, and attack is read at every blow.
+--     Thief +2% (quick hands; the size of "in_love"), smith +3% (he keeps his own blade keen; the size of "bastard").
+--   * betrayer and bandit keep their armour piercing and their drawback; as far as proven effects go they are now
+--     drawbacks only, and their texts say no more than that.
+-- Worth knowing when choosing numbers (the same audit): block counts only against blows from the front, and charge
+-- only in a charge.
 
 local CONFIG = {
     enabled = true,          -- false removes every quirk effect at the next scan
@@ -22,6 +38,7 @@ if Bridge.applySettings then Bridge.applySettings("quirks", CONFIG) end   -- the
 
 -- quirk -> stat changes (fractions: 0.05 = +5%) and a one-line description for the UI.
 -- Stats: att, def, block, charge, rangedAtt, armorPierce. No mods = flavour only.
+-- armorPierce: effect unproven, the game may not read this number (see the top); a description must not promise it.
 local EFFECTS = {
     falcon       = { mods = { rangedAtt = 0.04 },                         desc = "His falcon marks targets for him." },
     afraid_horses= { mods = { charge = -0.05 },                           desc = "Flinches around horses, so his charge is weaker." },
@@ -45,8 +62,8 @@ local EFFECTS = {
     twin         = { desc = "Has an evil twin. No combat effect." },
     poet         = { desc = "Recites verses. No combat effect." },
     pagan        = { desc = "Secretly pagan. No combat effect." },
-    keen_eye     = { mods = { rangedAtt = 0.10, armorPierce = 0.03 },     desc = "Sharp eyes: better shooting and finds gaps in armour." },
-    thief        = { mods = { armorPierce = 0.03 },                       desc = "Quick fingers find the weak spot." },
+    keen_eye     = { mods = { rangedAtt = 0.10, armorPierce = 0.03 },     desc = "Sharp eyes: better shooting." },
+    thief        = { mods = { att = 0.02, armorPierce = 0.03 },           desc = "Quick hands: his blow is in before the guard closes." },
     charmer      = { desc = "Charms everyone he meets. No combat effect." },
     drunkard     = { mods = { att = 0.03, block = -0.05 },                desc = "Dutch courage: bolder but clumsier with a shield." },
     coward       = { mods = { att = -0.05, charge = -0.05, def = 0.03 },  desc = "Hangs back: weaker attack and charge, careful of his own skin." },
@@ -62,24 +79,28 @@ local EFFECTS = {
     artist       = { desc = "Studied the arts. No combat effect." },
     sinner       = { mods = { att = 0.03, def = -0.02 },                  desc = "Fights like a man with nothing to lose." },
     miracle      = { mods = { def = 0.02 },                               desc = "Believes he is protected." },
-    betrayer     = { mods = { armorPierce = 0.03, def = -0.03 },          desc = "Knows where to stick the knife; nobody covers his flank." },
+    betrayer     = { mods = { armorPierce = 0.03, def = -0.03 },          desc = "Nobody covers a turncoat's flank." },
     veteran      = { mods = { att = 0.05, def = 0.05 },                   desc = "Seen it all before: steadier in attack and defence." },
     bastard      = { mods = { att = 0.03 },                               desc = "Something to prove." },
     foreigner    = { desc = "From a distant land. No combat effect." },
     arrogant     = { mods = { att = 0.04, block = -0.04 },                desc = "Overconfident: presses the attack, neglects his shield." },
     peasant      = { desc = "Of peasant stock. No combat effect." },
-    bandit       = { mods = { armorPierce = 0.04, block = -0.02 },        desc = "Dirty fighter: goes for the gaps, sloppy on the shield." },
+    bandit       = { mods = { armorPierce = 0.04, block = -0.02 },        desc = "A brawler's habits: sloppy on the shield." },
     mercenary    = { mods = { att = 0.03, def = 0.02 },                   desc = "A professional's habits." },
     chivalrious  = { mods = { charge = 0.06, def = 0.03 },                desc = "Trained to the knightly charge and to hold his ground." },
     pilgrim      = { desc = "Has seen many shrines. No combat effect." },
     hunter       = { mods = { rangedAtt = 0.08, att = 0.02 },             desc = "A tracker's aim and a steady hand." },
-    smith        = { mods = { armorPierce = 0.06 },                       desc = "Keeps his own edge: bites deeper into armour." },
+    smith        = { mods = { att = 0.03, armorPierce = 0.06 },           desc = "Keeps his own blade keen: it strikes harder." },
     engineer     = { desc = "Built siege engines. No combat effect." },
     brewer       = { desc = "Makes his own beer. No combat effect." },
 }
 
 local STATS = { "att", "def", "block", "charge", "rangedAtt", "armorPierce" }
 local STAT_LABEL = { att = "attack", def = "defence", block = "block", charge = "charge", rangedAtt = "ranged attack", armorPierce = "armour piercing" }
+-- Stats whose effect in a fight is unproven (2026-12-13: no fight code was found that reads armorPierce). A share of
+-- such a stat is still handed to the applier, but it is left out of every text the player reads and listed in the
+-- status instead. When a live fight proves the stat, take its line out of this table and the texts name it again.
+local UNPROVEN = { armorPierce = "effect unproven: the game may not read this number" }
 local FILE = Bridge.data .. "quirks.lua"
 
 Bridge.G.quirks = Bridge.G.quirks or {}
@@ -110,14 +131,29 @@ local function pctOf(mods)
     return p
 end
 
+-- What a quirk's shares give, as the player reads it: only the stats whose effect is proven (see UNPROVEN).
 local function effectText(mods)
     if not mods then return tr("no effect") end
     local parts = {}
     for _, f in ipairs(STATS) do
         local v = mods[f]
-        if v and v ~= 0 then parts[#parts + 1] = string.format("%s%d%% %s", v > 0 and "+" or "-", math.floor(math.abs(v) * 100 + 0.5), tr(STAT_LABEL[f])) end
+        if v and v ~= 0 and not UNPROVEN[f] then parts[#parts + 1] = string.format("%s%d%% %s", v > 0 and "+" or "-", math.floor(math.abs(v) * 100 + 0.5), tr(STAT_LABEL[f])) end
     end
     if #parts == 0 then return tr("no effect") end
+    return table.concat(parts, ", ")
+end
+
+-- The shares the player is NOT told of, for the status (English): "+3% armour piercing (effect unproven: ...)", or nil.
+local function unprovenText(mods)
+    if not mods then return nil end
+    local parts = {}
+    for _, f in ipairs(STATS) do
+        local v = mods[f]
+        if v and v ~= 0 and UNPROVEN[f] then
+            parts[#parts + 1] = string.format("%s%d%% %s (%s)", v > 0 and "+" or "-", math.floor(math.abs(v) * 100 + 0.5), STAT_LABEL[f], UNPROVEN[f])
+        end
+    end
+    if #parts == 0 then return nil end
     return table.concat(parts, ", ")
 end
 
@@ -258,7 +294,7 @@ local function scan()
             if mods then
                 local idle = {}
                 for _, f in ipairs(STATS) do
-                    if mods[f] and mods[f] ~= 0 then
+                    if mods[f] and mods[f] ~= 0 and not UNPROVEN[f] then    -- (a stat the player is not told of is not named here either)
                         local v = nil
                         pcall(function() v = m.unit[f] end)
                         if type(v) == "number" and math.abs(v) <= 0.0001 then idle[#idle + 1] = tr(STAT_LABEL[f]) end
@@ -268,7 +304,10 @@ local function scan()
                     effect = effect .. " " .. tr("(no effect on his {stats}: the game gives him none)", { stats = table.concat(idle, ", ") })
                 end
             end
-            seenList[#seenList + 1] = { name = name, key = m.key, quirks = m.quirks, source = m.source, pct = pctOf(mods), effect = effect, earned = earned }
+            -- effect: what the player reads (the retinue screen shows it). pct: every share handed to the applier.
+            -- unproven: the shares among them that the player is not told of (nil when there is none).
+            seenList[#seenList + 1] = { name = name, key = m.key, quirks = m.quirks, source = m.source, pct = pctOf(mods), effect = effect, earned = earned,
+                unproven = unprovenText(mods) }
         end
     end
 
@@ -336,7 +375,9 @@ end
 -- What a quirk is and does, for other modules (the service record uses it to decide which quirks are
 -- "flavour only" and may therefore be replaced by an earned one). Returns nil for a name this module does
 -- not know, so a caller can do nothing rather than guess.
---   { quirk, flavourOnly = true/false, effect = "+5% attack, +5% defence", description = "...", gameText = "..." }
+--   { quirk, flavourOnly = true/false, effect = "+5% attack, +5% defence", description = "...", gameText = "...",
+--     unproven = "+3% armour piercing (effect unproven: ...)" or nil }
+-- effect is what the player may be told: a share whose effect is unproven is not in it (see UNPROVEN).
 function Bridge.quirkInfo(q)
     local e = EFFECTS[q]
     if not e then return nil end
@@ -345,6 +386,7 @@ function Bridge.quirkInfo(q)
         quirk = q,
         flavourOnly = e.mods == nil,          -- by design, whatever the scale setting says
         effect = effectText(mods),
+        unproven = unprovenText(mods),
         description = e.desc,
         gameText = gameTexts()[q],
     }
@@ -355,14 +397,20 @@ function Bridge.commands.quirks_status()
     local names = {}
     for q, _ in pairs(EFFECTS) do names[#names + 1] = q end
     table.sort(names)
-    local tbl, withEffect = {}, 0
+    local tbl, withEffect, unproven = {}, 0, {}
     for _, q in ipairs(names) do
         local e = EFFECTS[q]
         local mods = e.mods and modsFor({ q }) or nil
         if mods then withEffect = withEffect + 1 end
-        tbl[#tbl + 1] = { quirk = q, gameText = texts[q], effect = effectText(mods), pct = pctOf(mods), description = e.desc, flavourOnly = mods == nil }
+        local u = unprovenText(mods)
+        if u then unproven[#unproven + 1] = q .. ": " .. u .. "; the player is told only: " .. effectText(mods) end
+        tbl[#tbl + 1] = { quirk = q, gameText = texts[q], effect = effectText(mods), pct = pctOf(mods), description = e.desc, flavourOnly = mods == nil,
+            unproven = u }
     end
     return {
+        -- the quirks with a share whose effect in a fight is unproven (in `table`, pct holds every share; effect only the proven)
+        unproven = unproven,
+        unprovenNote = "A share listed here is still handed to the shared stat changes, but no text the player reads names it. Armour piercing: the audit of 2026-12-13 found no fight code that reads it (read from the game's program, untested in play).",
         module = "quirks", enabled = CONFIG.enabled,
         state = (not CONFIG.enabled and "switched off") or (S.lastScan and "running") or "not run yet",
         scale = CONFIG.scale, maxPerStatPct = string.format("%g", CONFIG.maxPerStat * 100),
@@ -380,7 +428,8 @@ if Bridge.Domesday and Bridge.Domesday.provide then
 end
 
 -- ---------------------------------------------------------------- the plugin (PLATFORM.md phase 5)
--- Everything above is the module mod_quirks.lua as it was until 2026-12-01, unchanged. This part makes it a built-in
+-- Everything above is the module mod_quirks.lua (as it was until 2026-12-01, corrected on 2026-12-13: the top of this
+-- file says how). This part makes it a built-in
 -- plugin: the plugin's timer runs the module's tick (so the plugin card measures it, and the game-update check still
 -- gates it), and the module entry Bridge.mods.quirks stays under the feature's old name for its records (copied with every
 -- save), its settings, the game-update check and the other features that look it up.

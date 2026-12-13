@@ -1,7 +1,7 @@
 -- Danish (da_DK): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Herremænd og breve",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "De andre herremænd læser dine breve, svarer inden for få dage og skriver selv til dig: send gaver, lån, fornærmelser, fredsløfter eller et ægteskabsbånd, og hold på dit gode navn, som hver herremand vejer.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "De andre herremænd læser dine breve, svarer inden for få dage og skriver selv til dig: send gaver, lån, fornærmelser, fredsløfter eller et ægteskabsbånd.",
     ["A courtesy. Improves relations a little."] = "En høflighed. Forbedrer forholdet en smule.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "En høvisk hilsen, høvisk besvaret. Jeg håber, vi skal blive venner.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Et gilde for så tynd en pung ville blive en faste med musik. Behold Eders sølv.",

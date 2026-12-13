@@ -29,7 +29,8 @@ window.NOTES = {
   regionTags:["Strengths and flags","strength_* marks the crowned resources; ownedByBaron marks the rival's land."], Tags:["Strengths and flags (copy)","Kept identical to regionTags."],
   policiesSigned:["Policies in force",""], targetInventory:["Trade targets","Desired stock per good, indexed by good number; -1 means unset."], tradeRules:["Trade rules","Per good: no trade, import, export or full."],
   workerFamilies:["Families",""], taxRates:["Tax rates",""], reservedLogs:["Timber reserve",""], retinueSquadID:["Retinue squad",""], nextLivestockOrderIn:["Next livestock order in",""],
-  ActivePerks:["Active perks",""], craftingConsumptionLimits:["Crafting limits",""], productionLimits:["Production limits",""], AIData:["AI bookkeeping","Scratch data for AI-run regions."],
+  ActivePerks:["Active perks",""], craftingConsumptionLimits:["Crafting limits","Per product: how much of an input the workers leave. Also the hunting and fishing reserve, which the game writes once, when the region is settled (read from the game's code)."],
+  limitPerGoodType:["Limit per input","Key: the input good, or 318 for the hunting reserve and 319 for the fishing reserve. Value: the number hunters and fishers stop at."], productionLimits:["Production limits",""], AIData:["AI bookkeeping","Scratch data for AI-run regions."],
   // lords
   savedLords:["Lords","0 is you, then the baron, then the outlaws."], isAI:["AI controlled",""], isBandit:["Bandit faction",""], traits:["Traits",""], portraitName:["Portrait",""],
   treasury:["Treasury","The lord's personal purse."], influence:["Influence","Spent on claims."], favour:["King's favour","Spent on royal requests."], commandedRegionLocations:["Regions held","Centres of the regions this lord owns."],
@@ -46,13 +47,14 @@ window.NOTES = {
   resType:["Piece type",""], capacity:["Regrows to","Seasonal yield per piece."], amt:["Amount",""], grownThisYear:["Growth counter",""], bSeasonal:["Seasonal",""], regionPos:["Belongs to region","Centre of the owning region."],
   // buildings
   savedBuildings:["Buildings",""], bType:["Building type","Number of the building kind. 39 is a fishing pond; 88 a supply tent; 3 a burgage plot (?)."], localHp:["Condition",""], fieldBorderPoints:["Outline corners",""], FieldPoints:["Outline points",""],
-  Inventory:["Stock",""], ownerPawnID:["Owner","Lord number, or -1 for none."], wasFullyConstructed:["Built",""], paused:["Paused",""], activeWorkers:["Workers assigned",""], huntingLimit:["Hunting limit","Herd share to leave alive."],
+  Inventory:["Stock",""], ownerPawnID:["Owner","Lord number, or -1 for none."], wasFullyConstructed:["Built",""], paused:["Paused",""], activeWorkers:["Workers assigned",""], huntingLimit:["Hunting limit","A leftover: 20 in every save, and nothing in the game reads it (read from the game's code). The real hunting reserve is in the region's crafting limits."],
   cropType:["Crop, year 1",""], cropType2:["Crop, year 2",""], cropType3:["Crop, year 3",""], forceHarvest:["Harvest early",""], Priority:["Construction priority",""], houseVariety:["House style",""],
   constructionGoods:["Materials delivered",""], assignedFamilyIDs:["Families working here",""], occupantFamilyIDs:["Families living here",""], workAreaCenter:["Work area centre",""], workAreaRange:["Work area radius",""],
   bProtectResourceArea:["Protect resource area",""], DayConstructionFinished:["Finished on day",""], bAllowFertilization:["Allow fertilising",""],
   // squads & units
   squads:["Squads","Herds, bandit camps, merchants and armies."], squadType:["Kind",""], maxSize:["Size limit","For herds: the size the herd regrows to."], lootValue:["Loot value",""], campLocation:["Camp position",""],
   Control:["Stance",""], savedUnits:["People and animals",""], currentUnitRole:["Role",""], workerFamilyID:["Family","-1 for none."], hp:["Health",""], DaysTotalWhenBorn:["Born on day",""],
+  meleeTraining:["Melee training","The game's own base for attack and defence. 2 is a newly hired retainer; each point adds 2 to both (read from the game's code)."], archeryTraining:["Archery training","Not used by the game (read from the game's code)."],
   availableMercs:["Mercenary companies",""], cost:["Hire cost",""], arrivesIn:["Arrives in days",""], relationshipTags:["Relations between lords",""], Tag:["Relation",""],
   Type:["Type number","For goods: the good's number."]
 };

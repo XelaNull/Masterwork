@@ -69,7 +69,7 @@ return {
     ["Bought: {words}"] = "購入：{words}",
     ["So far he has bought {sold} for {n} regional wealth."] = "これまでに{sold}を地域資産{n}で買い取った。",
     ["Open the trading post's Trade tab to sell to him or buy from him."] = "交易所の「取引」タブを開くと、彼に売ったり彼から買ったりできる。",
-    ["Now and then a trader from a neighbouring town brings his cart to your trading post for a few days: he buys the goods you mark for export, trade route or not, and sells goods you do not import. While he is there, deal with him on the trading post's Trade tab."] = "ときおり近隣の町の商人が荷車を引いて交易所に数日滞在する。交易路の有無にかかわらず輸出指定の品を買い、輸入していない品を売る。滞在中は交易所の「取引」タブで取引できる。",
+    ["Now and then a trader brings his cart to your trading post for a few days, buys the goods you mark for export and sells goods you do not import."] = "ときおり商人が荷車を引いて交易所に数日滞在し、輸出指定の品を買い、輸入していない品を売る。",
     ["While a trader is there, the trading post's Trade tab shows a line under each good he deals in: choose how many with - and +, then Sell or Buy"] = "商人の滞在中、交易所の「取引」タブには、彼が扱う品それぞれの下に行が表示される。- と + で数を選び、「売る」または「買う」を押す",
     ["About how many days a trader stays at your trading post (a change counts from the next trader)"] = "商人が交易所に滞在するおおよその日数（変更は次の商人から有効）",
     ["The first trader comes about this many days after you first play the village with this mod"] = "このMODを入れて村を初めて遊んでから、およそこの日数後に最初の商人が来る",

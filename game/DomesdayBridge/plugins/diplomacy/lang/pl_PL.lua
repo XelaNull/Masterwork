@@ -1,7 +1,7 @@
 -- Polish (pl_PL): Domesday texts of diplomacy. Keys are the English (research\i18n\source\diplomacy.txt).
 return {
     ["Lords and letters"] = "Panowie i listy",
-    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie, and keep a good name that every lord weighs."] = "Inni panowie czytają twoje listy, odpowiadają w ciągu kilku dni i sami do ciebie piszą: posyłaj dary, pożyczki, obelgi, przysięgi pokoju lub więzy małżeńskie i dbaj o dobre imię, które waży każdy pan.",
+    ["Other lords read your letters, answer within days and write to you themselves: send gifts, loans, insults, oaths of peace or a marriage tie."] = "Inni panowie czytają twoje listy, odpowiadają w ciągu kilku dni i sami do ciebie piszą: posyłaj dary, pożyczki, obelgi, przysięgi pokoju lub więzy małżeńskie.",
     ["A courtesy. Improves relations a little."] = "Uprzejmość. Nieco poprawia stosunki.",
     ["A fair greeting, fairly answered. I hope we shall be friends."] = "Uczciwe pozdrowienie, uczciwie odwzajemnione. Mam nadzieję, że będziemy przyjaciółmi.",
     ["A feast on such a purse would be a fast with music. Keep your silver."] = "Uczta za taką sakiewkę byłaby postem z muzyką. Zatrzymaj swoje srebro.",

@@ -18,7 +18,7 @@ return {
     ["Core"] = "Núcleo",
     ["Fortifications"] = "Fortificaciones",
     ["Add-ons"] = "Anexos",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Aporta los textos que el juego dejó sin poner: líneas del registro, nombres y descripciones que muestra como un simple nombre en clave, como una línea vacía o como Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Aporta textos allí donde el juego muestra un simple nombre en clave: líneas del registro, nombres y descripciones.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Poner las palabras del propio juego en la casilla de un mensaje de tutorial, donde el juego muestra un nombre en clave.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Dar nombre a las tres pestañas del planificador de castillos, donde el juego muestra nombres en clave.",
 }

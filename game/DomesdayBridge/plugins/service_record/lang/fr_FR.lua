@@ -1,7 +1,7 @@
 -- French (fr_FR): Domesday texts of service_record. Keys are the English (research\i18n\source\service_record.txt).
 return {
     ["Service record"] = "États de service",
-    ["Each retainer keeps a record of days served, battles, fallen comrades and foes. Service can change his quirk: veteran after 5 battles, scarred after a heavy defeat, coward after fleeing twice."] = "Chaque garde tient le compte de ses jours de service, de ses batailles, de ses compagnons tombés et de ses adversaires. Le service peut changer son trait : vétéran après 5 batailles, balafré après une lourde défaite, couard après avoir fui deux fois.",
+    ["Each retainer keeps a record of days served, battles and fallen comrades, and long service can change his quirk: veteran, scarred or coward."] = "Chaque garde tient le compte de ses jours de service, de ses batailles et de ses compagnons tombés, et un long service peut changer son trait : vétéran, marqué ou lâche.",
     ["broke a second time"] = "a flanché une deuxième fois",
     ["broke a third time"] = "a flanché une troisième fois",
     ["broke a {n}th time"] = "a flanché une {n}e fois",

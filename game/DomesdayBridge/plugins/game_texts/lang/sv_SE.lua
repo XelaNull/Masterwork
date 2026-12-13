@@ -18,7 +18,7 @@ return {
     ["Core"] = "Kärna",
     ["Fortifications"] = "Befästningar",
     ["Add-ons"] = "Tillbyggnader",
-    ["Supplies words the game left out: log lines, names and descriptions that it shows as a bare code name, as an empty line or as Todo."] = "Ger texter som spelet har utelämnat: loggrader, namn och beskrivningar som det visar som ett naket kodnamn, som en tom rad eller som Todo.",
+    ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Ger texter där spelet visar ett naket kodnamn: loggrader, namn och beskrivningar.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Sätt spelets egna ord på kryssrutan i ett handledningsmeddelande, där spelet visar ett kodnamn.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Namnge de tre flikarna i borgplaneraren, där spelet visar kodnamn.",
 }

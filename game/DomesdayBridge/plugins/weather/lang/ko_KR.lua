@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "밤사이 늦서리가 내렸다!",
     ["By every sign it will be a hard one."] = "어느 징조를 봐도 이번 것은 만만치 않겠다.",
     ["The old folk say they have never seen the signs so plain."] = "노인들은 징조가 이토록 뚜렷한 것은 본 적이 없다고 한다.",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "계절마다 재해(큰 폭풍, 우박, 강풍, 홍수, 가뭄, 혹독한 서리)가 저마다 며칠 앞선 전조와 함께 찾아온다. 야외 작업이 멈추고 사람들은 집으로 달아난다. 혹독에서는 가볍게 지나가지만, 잔혹과 극한에서는 날씨가 사람을 죽일 수 있다.",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "계절마다 재해(큰 폭풍, 우박, 강풍, 홍수, 가뭄, 혹독한 서리)가 저마다 며칠 앞선 경고와 함께 찾아온다. 혹독에서는 가볍고, 잔혹과 극한에서는 목숨을 앗아 간다.",
 }

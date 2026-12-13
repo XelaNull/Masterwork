@@ -1,5 +1,6 @@
-// Domesday - the link to the running game: finds the install, installs the DomesdayBridge UE4SS mod, talks to it through files,
-// and keeps the retinue's experience (which the game does not save) beside each save.
+// Domesday - the link to the running game: finds the game and the mod in it (the DomesdayBridge UE4SS mod), talks to the mod
+// through files, and keeps the retinue's experience (which the game does not save) beside each save. The editor never
+// installs the mod: the mod has its own Install.cmd. Everything the two say to each other is in game\BRIDGE_PROTOCOL.md.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -70,130 +71,96 @@ namespace Domesday
         }
         public static string LiveLevel() { Beat b = ReadBeat(); return b.Alive ? b.Level : null; }
 
+        // the mod is there when its main script is; the editor works without it (saves open and are written all the same)
+        public static bool ModInstalled() { string br = BridgeDir(); return br != null && File.Exists(Path.Combine(br, "Scripts", "main.lua")); }
+        // said wherever something needs the mod and it is not there
+        public const string NoModHelp = "the mod is not installed in the game. To install it, double-click Install.cmd in the Masterwork folder you downloaded";
+
         public static string StatusJson()
         {
-            string g = GameDir(), u = Ue4ssDir(), br = BridgeDir(); Beat b = ReadBeat();
+            string g = GameDir(), u = Ue4ssDir(), br = BridgeDir(); Beat b = ReadBeat(); WithGame wg = ReadWithGame();
             JW w = new JW(); w.Obj().P("found", g != null).P("dir", g).P("ue4ss", u != null && (File.Exists(Path.Combine(u, "UE4SS.dll")) || Directory.Exists(Path.Combine(u, "Mods"))))
-                .P("modInstalled", br != null && File.Exists(Path.Combine(br, "Scripts", "main.lua"))).P("alive", b.Alive);
+                .P("modInstalled", ModInstalled()).P("modDir", br).P("alive", b.Alive);
             if (b.Age >= 0) w.PN("ageSec", b.Age, 1); else w.Key("ageSec").Null();
-            w.P("level", b.Alive ? b.Level : null).Key("jobs").Arr(); foreach (string j in b.Jobs) w.Val(j); w.EndArr().P("raw", b.Raw).End();
+            w.P("level", b.Alive ? b.Level : null).Key("jobs").Arr(); foreach (string j in b.Jobs) w.Val(j); w.EndArr().P("raw", b.Raw);
+            // "Start with the game": on = the mod's folder holds a location file that names an editor; here = it names this one
+            w.Key("withGame").Obj().P("on", wg.On).P("here", wg.Here).P("exe", wg.Exe).P("exeFound", wg.ExeFound).P("can", wg.Can).P("why", wg.Why).End();
+            w.End();
             return w.ToString();
         }
 
-        // "Install the mod" runs the real installer, install.ps1 (hidden, -Yes, -GameDir set to the game found here), so the
-        // editor and Install.cmd install exactly the same way: Scripts\*.lua and modules.txt, the player's data\ never touched,
-        // mods.txt kept as mods.txt.before-domesday the first time, editor_location.txt written. UE4SS is never put in from
-        // here: without ue4ss\UE4SS.dll the editor stops as before. When install.ps1 is missing or Windows will not run it,
-        // the same essentials are done by InstallHere below.
-        static readonly object InstallLock = new object();
-        public static string Install()
+        // ---- "Start with the game" (game\BRIDGE_PROTOCOL.md, section 8: the location file) ----
+        // The mod's part "Editor at start-up" starts this editor as the game starts, when the mod's folder holds
+        // editor_location.txt. The switch on the Game link panel writes that file or removes it. Nothing else of the mod is
+        // touched from here, and the mod itself is never installed from here: that is the job of the mod's own Install.cmd.
+        // (Until 2026-12-13 the editor had an "Install the mod" button; its fallback copied Scripts\*.lua and modules.txt
+        // only, which since every feature became a plugin would have left a mod with no parts.)
+        // The two scripts the game runs are looked for in with-game\ first, then where they were before the editor had a
+        // folder of its own (tools\, game\tools\); the start-up window's script is taken from beside the watcher.
+        const string LocationName = "editor_location.txt";
+        static readonly string[] ScriptDirs = { "with-game", "tools", "game\\tools" };
+        class WithGame { public bool On, Here, ExeFound, Can; public string Exe, Why, MyExe, Watcher, Launcher; }
+        // the game can only start a program through cmd.exe, which expands %NAME% even inside quotes; a quote would end the argument
+        static bool Passable(string p) { return p.IndexOf('%') < 0 && p.IndexOf('"') < 0; }
+        static bool SamePath(string a, string b) { try { return string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), StringComparison.OrdinalIgnoreCase); } catch { return false; } }
+        static WithGame ReadWithGame()
         {
-            if (!Monitor.TryEnter(InstallLock)) throw new UserError("an install is already running; wait for it to finish");
-            try { return InstallOnce(); } finally { Monitor.Exit(InstallLock); }
-        }
-        static string InstallOnce()
-        {
-            string game = GameDir(), u = Ue4ssDir(), mods = ModsDir(); if (mods == null) throw new UserError("the Manor Lords folder was not found; set \"gameDir\" in data\\settings.json");
-            if (!Directory.Exists(mods)) throw new UserError("UE4SS is not installed in the game folder (no ue4ss\\Mods folder). Run Install.cmd from the Domesday folder: it can put UE4SS in");
-            string src = Path.Combine(AppDir, "game", "DomesdayBridge", "Scripts"); if (!File.Exists(Path.Combine(src, "main.lua"))) throw new UserError("the bridge scripts are missing from the Domesday folder (game\\DomesdayBridge\\Scripts)");
-            string script = Path.Combine(AppDir, "install.ps1"), why;
-            if (!File.Exists(script)) why = "install.ps1 is not in the Domesday folder";
-            else if (!File.Exists(Path.Combine(u, "UE4SS.dll"))) why = "UE4SS is laid out differently here (no ue4ss\\UE4SS.dll), and the installer is not let near UE4SS from the editor";
-            else
+            WithGame g = new WithGame(); string br = BridgeDir();
+            // what the file says now, read as the mod reads it: "key = value" lines, and # starts a comment
+            string text = br == null ? null : ReadShared(Path.Combine(br, LocationName));
+            if (text != null) foreach (string raw in text.Replace("\r", "").Split('\n'))
             {
-                Proc r = RunProcess(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
-                    "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File \"" + script + "\" -GameDir \"" + game.TrimEnd('\\') + "\" -Yes", AppDir, 240000);
-                string output = (r.Out + (r.Err.Trim().Length > 0 ? "\n" + r.Err : "")).Replace("\r", "").Trim();
-                if (r.Started && output.Contains("Domesday for Manor Lords: install"))
-                {
-                    bool done = !r.TimedOut && r.Code == 0;
-                    bool restart = Regex.IsMatch(output, "mods\\.txt:\\s+(add|switch)") || output.Contains("close it and start it again");
-                    Match stop = Regex.Match(output, "STOPPED: (.*)");
-                    string msg = done ? "Mod installed by install.ps1." + (restart ? " It was switched on in mods.txt; restart the game to load it." : " The scripts reload by themselves while the game runs.")
-                        : r.TimedOut ? "The installer did not finish within four minutes and was stopped; see its output."
-                        : "The installer stopped: " + (stop.Success ? stop.Groups[1].Value.Trim() : "exit code " + r.Code + "; see its output.");
-                    JW w = new JW(); w.Obj().P("ok", done).P("msg", msg).P("via", "install.ps1").P("output", output).P("restartNeeded", restart).Key("status").Raw(StatusJson()).End();
-                    return w.ToString();
-                }
-                why = "install.ps1 could not be run" + (r.Started ? (r.TimedOut ? " (no answer)" : " (exit code " + r.Code + ")") : " (" + r.Error + ")") + (output.Length > 0 ? ": " + FirstLine(output) : "");
+                string l = raw.Trim(); int eq = l.IndexOf('='); if (l.StartsWith("#") || eq <= 0) continue;
+                string v = l.Substring(eq + 1).Trim(); if (v.Length > 0 && l.Substring(0, eq).Trim().ToLowerInvariant() == "exe") g.Exe = v.Replace('/', '\\');
             }
-            return InstallHere(src, mods, why);
+            g.On = g.Exe != null;
+            // this editor: its program file (none when it runs inside PowerShell from run.ps1 and was never built) and the scripts
+            string exe = Path.Combine(AppDir, "Domesday.exe");
+            if (!File.Exists(exe))
+            {
+                exe = null;
+                try { string loc = System.Reflection.Assembly.GetExecutingAssembly().Location; if (!string.IsNullOrEmpty(loc) && loc.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && File.Exists(loc)) exe = loc; } catch { }
+            }
+            g.MyExe = exe;
+            foreach (string d in ScriptDirs)
+            {
+                string wf = Path.Combine(AppDir, d, "editor-with-game.ps1"); if (!File.Exists(wf)) continue;
+                g.Watcher = wf; string lf = Path.Combine(AppDir, d, "editor-launcher.ps1"); if (File.Exists(lf)) g.Launcher = lf;
+                break;
+            }
+            if (g.MyExe == null) g.Why = "The game starts the editor from Domesday.exe, and there is none in " + AppDir + ". Run build.cmd in that folder, then come back.";
+            else if (g.Watcher == null) g.Why = "The start-up scripts (editor-with-game.ps1) are missing from the editor's folder. Download the editor again.";
+            else if (!Passable(g.MyExe) || !Passable(g.Watcher)) g.Why = "The editor's folder has a % or a quote mark in its name, and the game cannot start a program from such a folder. Move the folder, then come back.";
+            g.Can = g.Why == null; g.ExeFound = g.On && File.Exists(g.Exe); g.Here = g.On && g.MyExe != null && SamePath(g.Exe, g.MyExe);
+            return g;
+        }
+
+        // on: write the location file (this editor, the watcher, the start-up window); off: remove it
+        public static string SetWithGame(bool on)
+        {
+            string br = BridgeDir(); if (br == null) throw new UserError("Manor Lords was not found on this computer");
+            if (!ModInstalled()) throw new UserError(NoModHelp);
+            string file = Path.Combine(br, LocationName), msg;
+            try
+            {
+                if (on)
+                {
+                    WithGame g = ReadWithGame(); if (!g.Can) throw new UserError(g.Why);
+                    string content = "# Written by the Domesday editor (Game link, \"Start with the game\"): where the editor is. When the game starts,\r\n" +
+                        "# the mod's part \"Editor at start-up\" shows a small window and starts the editor in the background.\r\n" +
+                        "# To stop that, switch it off in the editor, or delete this file.\r\n" +
+                        "exe = " + g.MyExe + "\r\nwatcher = " + g.Watcher + "\r\n" + (g.Launcher != null ? "launcher = " + g.Launcher + "\r\n" : "");
+                    File.WriteAllText(file, content, new UTF8Encoding(false));
+                    msg = "Domesday will start with the game";
+                }
+                else { File.Delete(file); msg = "Domesday will no longer start with the game"; }
+            }
+            catch (UnauthorizedAccessException) { throw new UserError("Windows did not let Domesday change " + file); }
+            catch (IOException ex) { throw new UserError("Domesday could not change " + file + ": " + ex.Message); }
+            JW w = new JW(); w.Obj().P("ok", true).P("on", on).P("msg", msg).Key("status").Raw(StatusJson()).End();
+            return w.ToString();
         }
         static string FirstLine(string s) { int nl = s.IndexOf('\n'); return (nl < 0 ? s : s.Substring(0, nl)).Trim(); }
-
-        // the installer's essentials, for when install.ps1 cannot be used
-        static string InstallHere(string src, string mods, string why)
-        {
-            StringBuilder log = new StringBuilder(); log.AppendLine("Installed by the editor itself: " + why + ".");
-            string dst = BridgeDir(); Directory.CreateDirectory(Path.Combine(dst, "Scripts")); Directory.CreateDirectory(Path.Combine(dst, "io")); Directory.CreateDirectory(Path.Combine(dst, "data"));
-            int copied = 0;
-            foreach (string f in Directory.GetFiles(src))
-            {
-                string n = Path.GetFileName(f);
-                if (!n.EndsWith(".lua", StringComparison.OrdinalIgnoreCase) && !n.Equals("modules.txt", StringComparison.OrdinalIgnoreCase)) continue;
-                File.Copy(f, Path.Combine(dst, "Scripts", n), true); copied++;
-            }
-            log.AppendLine("Mod scripts:  " + copied + " files copied (Scripts\\*.lua and modules.txt); data\\ not touched");
-            string mt = Path.Combine(mods, "mods.txt"); bool changed = false;
-            string text = File.Exists(mt) ? File.ReadAllText(mt) : ""; string nlc = text.Contains("\r\n") || text.Length == 0 ? "\r\n" : "\n";
-            List<string> lines = new List<string>(text.Length == 0 ? new string[0] : text.Replace("\r\n", "\n").Split('\n'));
-            int at = -1; for (int i = 0; i < lines.Count; i++) if (Regex.IsMatch(lines[i], "^\\s*DomesdayBridge\\s*:")) { at = i; break; }
-            if (at >= 0) { if (!Regex.IsMatch(lines[at], ":\\s*1\\s*$")) { lines[at] = "DomesdayBridge : 1"; changed = true; } }
-            else
-            {
-                int before = -1; for (int i = 0; i < lines.Count; i++) if (lines[i].TrimStart().StartsWith("; Built-in keybinds")) { before = i; break; }
-                if (before < 0) for (int i = 0; i < lines.Count; i++) if (Regex.IsMatch(lines[i], "^\\s*Keybinds\\s*:")) { before = i; break; }
-                if (before < 0) { while (lines.Count > 0 && lines[lines.Count - 1].Trim().Length == 0) lines.RemoveAt(lines.Count - 1); lines.Add("DomesdayBridge : 1"); lines.Add(""); }
-                else { int ins = before; while (ins > 0 && lines[ins - 1].Trim().Length == 0) ins--; lines.Insert(ins, "DomesdayBridge : 1"); }
-                changed = true;
-            }
-            if (changed)
-            {
-                string bak = mt + ".before-domesday"; if (File.Exists(mt) && !File.Exists(bak)) File.Copy(mt, bak);
-                File.WriteAllText(mt, string.Join(nlc, lines.ToArray()), new UTF8Encoding(false)); log.AppendLine("mods.txt:     DomesdayBridge switched on");
-            }
-            else log.AppendLine("mods.txt:     DomesdayBridge is already on");
-            // where the editor is, so that the game starts it (the same file install.ps1 writes)
-            string exe = Path.Combine(AppDir, "Domesday.exe"); if (!File.Exists(exe)) exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
-            string watcher = FirstExisting(Path.Combine(AppDir, "tools", "editor-with-game.ps1"), Path.Combine(AppDir, "game", "tools", "editor-with-game.ps1"));
-            string launcher = FirstExisting(Path.Combine(AppDir, "tools", "editor-launcher.ps1"), Path.Combine(AppDir, "game", "tools", "editor-launcher.ps1"));
-            if (watcher == null) log.AppendLine("Editor:       editor-with-game.ps1 is missing, so the game cannot start the editor (location not written)");
-            else
-            {
-                string loc = Path.Combine(dst, "editor_location.txt");
-                string content = "# Written by install.ps1: where the Domesday editor is. When the game starts, the mod shows the Domesday window\r\n" +
-                    "# and starts the editor in the background. Delete this file, or switch the mod's editor feature off, to stop that.\r\n" +
-                    "exe = " + exe + "\r\nwatcher = " + watcher + "\r\n" + (launcher != null ? "launcher = " + launcher + "\r\n" : "");
-                if (!File.Exists(loc) || File.ReadAllText(loc) != content) { File.WriteAllText(loc, content, new UTF8Encoding(false)); log.AppendLine("Editor:       the game will start it from " + exe + " (location written)"); }
-                else log.AppendLine("Editor:       location unchanged");
-            }
-            JW w = new JW(); w.Obj().P("ok", true).P("msg", "Bridge installed (" + copied + " script files)." + (changed ? " It was switched on in mods.txt; restart the game to load it." : " The scripts reload by themselves while the game runs."))
-                .P("via", "editor").P("output", log.ToString().Trim()).P("restartNeeded", changed).Key("status").Raw(StatusJson()).End();
-            return w.ToString();
-        }
-        static string FirstExisting(params string[] paths) { foreach (string p in paths) if (File.Exists(p)) return p; return null; }
-
-        class Proc { public bool Started, TimedOut; public int Code = -1; public string Out = "", Err = "", Error = ""; }
-        static Proc RunProcess(string file, string arguments, string dir, int timeoutMs)
-        {
-            Proc r = new Proc();
-            System.Diagnostics.ProcessStartInfo psi = new System.Diagnostics.ProcessStartInfo(file, arguments);
-            psi.UseShellExecute = false; psi.CreateNoWindow = true; psi.WorkingDirectory = dir;
-            psi.RedirectStandardOutput = true; psi.RedirectStandardError = true; psi.RedirectStandardInput = true;
-            try { Encoding oem = Encoding.GetEncoding(CultureInfo.CurrentCulture.TextInfo.OEMCodePage); psi.StandardOutputEncoding = oem; psi.StandardErrorEncoding = oem; } catch { }
-            System.Diagnostics.Process p;
-            try { p = System.Diagnostics.Process.Start(psi); } catch (Exception ex) { r.Error = ex.Message; return r; }
-            using (p)
-            {
-                r.Started = true;
-                try { p.StandardInput.Close(); } catch { }
-                System.Threading.Tasks.Task<string> o = p.StandardOutput.ReadToEndAsync(), e = p.StandardError.ReadToEndAsync();
-                if (!p.WaitForExit(timeoutMs)) { r.TimedOut = true; try { p.Kill(); } catch { } p.WaitForExit(5000); }
-                try { r.Code = p.ExitCode; } catch { }
-                if (o.Wait(5000)) r.Out = o.Result; if (e.Wait(5000)) r.Err = e.Result;
-            }
-            return r;
-        }
 
         // ---- JSON value -> Lua literal ----
         public static string LuaString(string s)
@@ -232,8 +199,8 @@ namespace Domesday
         public static string Run(string cmd, object args, int timeoutMs)
         {
             if (cmd == null || !Regex.IsMatch(cmd, "^[A-Za-z_][A-Za-z0-9_]*$")) throw new UserError("bad command name");
-            string dir = BridgeDir(); if (dir == null || !File.Exists(Path.Combine(dir, "Scripts", "main.lua"))) throw new UserError("the game bridge is not installed");
-            if (!ReadBeat().Alive) throw new UserError("the game is not running with the bridge loaded (no heartbeat); start Manor Lords and load a save");
+            string dir = BridgeDir(); if (dir == null || !ModInstalled()) throw new UserError(dir == null ? "Manor Lords was not found on this computer" : NoModHelp);
+            if (!ReadBeat().Alive) throw new UserError("the game is not running with the mod (no heartbeat); start Manor Lords and load a save");
             timeoutMs = Math.Max(500, Math.Min(MaxRunMs, timeoutMs <= 0 ? 15000 : timeoutMs));
             int queue = Math.Min(timeoutMs, MaxQueueMs);
             if (!Monitor.TryEnter(RunLock, queue)) throw new UserError("the editor is still waiting for an earlier answer from the game; nothing was sent, try again in a moment");

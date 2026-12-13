@@ -1,9 +1,0 @@
--- sv_SE: Domesday texts of herd_growth.
-return {
-    ["Herd regrowth"] = "Hjordarnas återväxt",
-    ["Herds of hares regrow at a pace that follows their size, like a real population: a half-full herd regrows fastest, a nearly empty one slowly, and the pace eases off as the herd nears full."] = "Harhjordar växer till igen i en takt som följer deras storlek, som en verklig population: en halvfull hjord växer snabbast, en nästan tom långsamt, och takten avtar när hjorden närmar sig full.",
-    ["Let each herd of hares regrow at a pace that follows its size. Off: the game's own pace."] = "Låt varje harhjord växa till igen i en takt som följer dess storlek. Av: spelets egen takt.",
-    ["Herds of hares are to regrow at a pace that follows their size, like a real population: a half-full herd fastest, a nearly empty one slowly. Not active yet in this version: it only watches, and herds regrow at the game's own pace."] = "Harhjordar ska växa till igen i en takt som följer deras storlek, som en verklig population: en halvfull hjord snabbast, en nästan tom långsamt. Ännu inte aktivt i den här versionen: den bara iakttar, och hjordarna växer till i spelets egen takt.",
-    ["Let each herd of hares regrow at a pace that follows its size (not active yet in this version: it only watches). Off: the game's own pace."] = "Låt varje harhjord växa till igen i en takt som följer dess storlek (ännu inte aktivt i den här versionen: den bara iakttar). Av: spelets egen takt.",
-    ["How fast a half-full herd regrows, against the game's own pace (1 about the same, 2 about twice as fast; now and then a herd waits a little so that the others keep their pace). Emptier and fuller herds regrow slower than this."] = "Hur snabbt en halvfull hjord växer till igen, jämfört med spelets egen takt (1 ungefär lika, 2 ungefär dubbelt så snabbt; då och då väntar en hjord en stund så att de andra håller sin takt). Tommare och fullare hjordar växer till långsammare än så.",
-}

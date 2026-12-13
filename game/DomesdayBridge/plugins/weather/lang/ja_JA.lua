@@ -192,5 +192,5 @@ return {
     ["A late frost has come down in the night!"] = "夜のうちに遅霜が降りた！",
     ["By every sign it will be a hard one."] = "どの兆しを見ても、今度のは手強い。",
     ["The old folk say they have never seen the signs so plain."] = "年寄りたちは、これほどはっきりした兆しは見たことがないと言う。",
-    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with an omen days ahead; outdoor work stops and people run for home. Light at Harsh; at Brutal and Extreme the weather can kill."] = "季節の災厄（大嵐、雹、強風、洪水、干ばつ、厳しい霜）が、それぞれ数日前の前兆とともに訪れる。屋外作業は止まり、人々は家へ逃げ帰る。「厳しい」では軽く済むが、「苛烈」と「極限」では天気が命を奪うこともある。",
+    ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "季節の災厄（大嵐、雹、強風、洪水、干ばつ、厳しい霜）が、それぞれ数日前の警告とともに訪れる。「厳しい」では軽く、「苛烈」と「極限」では命にかかわる。",
 }

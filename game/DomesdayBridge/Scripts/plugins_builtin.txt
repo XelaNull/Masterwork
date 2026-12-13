@@ -8,7 +8,6 @@ stewardship
 retinue_skills
 animal_handling
 popups
-keep_speed
 game_texts
 farm_fields
 keys
@@ -28,3 +27,4 @@ claims
 alerts
 fair_fight
 provisions
+forester

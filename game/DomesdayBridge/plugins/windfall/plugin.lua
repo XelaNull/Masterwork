@@ -12,7 +12,7 @@ return {
     api = "1",
     -- (rewards audit W2/W3, 2026-12-06: the amount is the PER_SEVERITY setting, not always 8; and with no finished
     -- storehouse nothing is gathered, which the Mod page's log says)
-    about = "A small example mod: after a gale, thunderstorm or hailstorm of the Weather mod, the fallen branches bring firewood into your storehouse, if you have a finished one: the amount set below for each step of the storm's severity (1 to 3; at first 8 a step, so up to 24).",
+    about = "A small example mod: after a gale, thunderstorm or hailstorm of the Weather mod, fallen branches bring firewood into your storehouse.",
     author = "Domesday samples",
 
     settings = {

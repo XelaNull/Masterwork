@@ -1,7 +1,7 @@
 -- Korean (ko_KR): Domesday texts of retinue_skills. Keys are the English (research\i18n\source\retinue_skills.txt).
 return {
     ["Retinue skills"] = "수행원 스킬",
-    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill chosen in each (such as Sword drill or Hold the line), a small boost for every retainer."] = "수행원들이 경험을 쌓으면 수행원 화면의 잠긴 스킬 줄이 열린다. 네 단계마다 스킬 하나('검술 교련', '전열 사수' 등)를 고르면 모든 수행원이 작은 강화를 받는다.",
+    ["The retinue screen's locked skill rows open as your retainers gain experience: four tiers, one skill of your choice in each."] = "수행원들이 경험을 쌓으면 수행원 화면의 잠긴 스킬 줄이 열린다. 네 단계가 있고, 단계마다 원하는 스킬 하나를 고른다.",
     ["Drill"] = "교련",
     ["Sword drill"] = "검술 교련",
     ["Shield drill"] = "방패 교련",
