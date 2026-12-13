@@ -109,11 +109,11 @@ local PROVEN = {
                     -- list, and nothing automatic uses it
     hold = false,   -- a free merchant held at the post by his Speed (step merchant_hold); never run. Nothing
                     -- automatic holds a merchant whatever this says: only the put-back is automatic
-    addWealth = false,   -- regional wealth moved by the game's own region:addRegionalWealth(n) (wealth + n, never
+    addWealth = true,    -- regional wealth moved by the game's own region:addRegionalWealth(n) (wealth + n, never
                          -- below 0, and the lord's top bar marked for redraw) in place of the write of
-                         -- region.regionalWealth. NEVER RUN. Set true only after step wealth_once has passed with
-                         -- amount = 1 AND with amount = -1 (he pays in, and your purchases take out, by this one
-                         -- call). Until then the proven direct write stands.
+                         -- region.regionalWealth. PASSED IN PLAY 2026-12-13 (Mistlitz): +1 and -1 read back
+                         -- (2342 -> 2343, 2357 -> 2356); +50 twice took 2102 to 2202 and the top bar, which rounds
+                         -- to hundreds, went from "2.1k" to "2.2k" at once; -50 twice put it back.
     gamePrices = false,  -- prices asked of the game: post:getPriceOfGood(good) and the region's export and import
                          -- price modifiers. NEVER RUN. Set true only after step prices has passed and its numbers
                          -- were looked at. Until then the plugin's own price stands (priceOf).
@@ -1848,7 +1848,7 @@ local STEPS = {
     { "visit_start", "records only: a trader arrives now: { go = true } ({ from = 'Schwarzholz' } to choose the town)" },
     { "sell_day", "proven writes (consumeGood, regional wealth): one day's purchases now: { go = true }" },
     { "buy", "proven writes (addToInventory, regional wealth or silver): buy offer n: { offer = 1, go = true }, or a garden seed lot: { seed = 337, go = true }" },
-    { "wealth_once", "NEW CALL, never run: region:addRegionalWealth(amount) once on your region, and regional wealth read back: { amount = 1, go = true } (a whole number from -50 to 50, not 0; a negative one only when the region's wealth covers it). The game's own way to move regional wealth: it marks the top bar for redraw" },
+    { "wealth_once", "RUN IN PLAY 2026-12-13, both ways: region:addRegionalWealth(amount) once on your region, and regional wealth read back: { amount = 1, go = true } (a whole number from -50 to 50, not 0; a negative one only when the region's wealth covers it). The game's own way to move regional wealth: it marks the top bar for redraw" },
     { "prices", "READ ONLY, NEW READS, never run: for each good he would deal in, the game's price (post:getPriceOfGood, the region's export and import price modifiers) beside the plugin's own: { go = true }" },
     { "sign_site", "read only (line traces as the company camp): where his cart and flag would stand" },
     { "sign_put", "NEW HERE (the company camp's spawn calls, proven there): put his cart, flag and barrel beside the post: { go = true }" },
@@ -1928,7 +1928,7 @@ local function cmdStep(args)
         local have = wealthOf(w)
         if amount < 0 and have < -amount then return { ok = false, error = "regional wealth is " .. have .. ": it does not cover " .. (-amount) .. "; nothing was called" } end
         if not go then
-            return { ok = true, would = "call region:addRegionalWealth(" .. amount .. ") once on " .. regionName(w.region) .. " (regional wealth " .. have .. " -> " .. (have + amount) .. ") and read regional wealth back. NEW CALL, never run. { step = 'wealth_once', amount = " .. (-amount) .. ", go = true } puts it back" }
+            return { ok = true, would = "call region:addRegionalWealth(" .. amount .. ") once on " .. regionName(w.region) .. " (regional wealth " .. have .. " -> " .. (have + amount) .. ") and read regional wealth back. { step = 'wealth_once', amount = " .. (-amount) .. ", go = true } puts it back" }
         end
         if not isA(w.region, classOf("/Script/ManorLords.Region")) then return { ok = false, error = "the region is not a Region: nothing was called" } end
         Bridge.log("traders step wealth_once: region:addRegionalWealth(" .. amount .. ") on a regional wealth of " .. have)

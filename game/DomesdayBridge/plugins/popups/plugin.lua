@@ -274,16 +274,36 @@ local SCROLL_CLICK = "BndEvt__scrollButton_K2Node_ComponentBoundEvent_0_OnButton
 --          standing quests wait while it counts a message on show (getNumShowingQuestMessages, a blueprint count we
 --          cannot read), and a scroll kept out of sight is still such a message. So a hidden kind can hold other
 --          messages back, and a hidden message with days to answer lapses unread.
-local PROVEN = { read = false, label = false, rows = false, hide = false }
+-- WATCHED IN PLAY 2026-12-13 (two scrolls waiting: a company note under a village event with two choices):
+--   read   PROVEN. The scrolls step read both scrolls a dozen times: row names, letter form, texts, slot, visibility.
+--   label  PROVEN, on the CAPTION. A text set on Title1 stayed and showed nowhere (Title1 belongs to the opened
+--          letter). Set on the caption's own text block (contractAvailable_txt.TextBlock_16) it showed at once in the
+--          game's own lettering ("Village matter" where "A New Message" stood), and still stood after 2 and 10 seconds.
+--   rows   THE CALLS WORK; NOT SWITCHED ON. GridSlot:SetRow(1) moved the scroll, the game left it there (20 seconds),
+--          SetRow(0) put it back. But a scroll is tall (desired size 806 x 204; on screen a row lies about 284 of the
+--          slot's units below the last, while the band one sees is about 92 high), so the next row stands far down
+--          the screen. GridSlot:SetNudge({ X = 0, Y = -134 }) lifted it by that much and read back; ROW_NUDGE below
+--          is the lift for one row, worked out from that picture and not yet looked at. STILL TO WATCH before the
+--          switch: that a click on a moved scroll opens it, and what a new message does to the rows.
+--   hide   not looked at.
+local PROVEN = { read = true, label = true, rows = false, hide = false }
 local SET = {}                 -- the plugin's own settings (MESSAGE_KINDS, HIDE_<KIND>): given when the plugin starts
 local MK = {
     LAYOUT = "rows",           -- "rows": one scroll for each kind, beneath each other (needs read, label and rows proven)
                                -- "one":  one scroll as today; it names the top message's kind, and a second text block
                                --         says how many of each kind wait (needs read and label proven; no row is moved)
-    LABEL_BLOCK = "Title1",    -- the text block that names the kind (one of TEXT_BLOCKS; the live looks choose it)
+    LABEL_BLOCK = "caption",   -- the text block that names the kind (one of TEXT_BLOCKS; the live looks choose it).
+                               -- SEEN IN PLAY 2026-12-13: a closed scroll shows only its caption ("A New Message") and
+                               -- the count; Title1, Message and sender belong to the opened letter. A label written on
+                               -- Title1 stayed (2 and 10 seconds) and the player saw nothing of it
     BREAKDOWN_BLOCK = "Message",   -- layout "one": the text block for "2 letters, 1 village matter"
     LABEL_SHOW = true,         -- a label's text block that is collapsed or hidden is put on show (SetVisibility(3), as numMsgs_txt)
-    TEXT_BLOCKS = { Title1 = true, Message = true, sender = true },
+    ROW_NUDGE = -188,          -- layout "rows": the lift, in the slot's own units, for each row a scroll stands below
+                               -- the game's own (GridSlot:SetNudge; 0: no lift). See "rows" above PROVEN
+    TEXT_BLOCKS = { Title1 = true, Message = true, sender = true, caption = true },
+    CAPTION_FIELD = "contractAvailable_txt",   -- the caption: a localizedTextBox_C, whose own text block is TextBlock_16
+    CAPTION_CLASS = "localizedTextBox_C",
+    CAPTION_TEXT = "TextBlock_16",
     MAX_FIGHTS = 10,           -- the game put its own text or row back this often in one run: the sorting stops for the run
     ORDER = { "war", "letter", "company", "village", "goal", "other" },     -- top to bottom on the screen
     NAMES = { war = "Raiders and war", letter = "Letter", company = "Travelling company", village = "Village matter",
@@ -436,6 +456,16 @@ end
 -- a text block of the scroll, or nil: only a field named in TEXT_BLOCKS, and only when its object is a TextBlock
 function MK.block(c, field)
     if not MK.TEXT_BLOCKS[field] then return nil end
+    if field == "caption" then
+        -- the caption is a widget of its own; its text block is asked for only after the widget's class was checked
+        local w = c[MK.CAPTION_FIELD]
+        if not valid(w) then return nil end
+        if not w:GetFullName():find("^" .. MK.CAPTION_CLASS .. " ") then return nil end
+        local tb = w[MK.CAPTION_TEXT]
+        if not valid(tb) then return nil end
+        if not tb:GetFullName():find("^TextBlock ") then return nil end
+        return tb
+    end
     local b = c[field]
     if not valid(b) then return nil end
     if not b:GetFullName():find("^TextBlock ") then return nil end
@@ -495,6 +525,17 @@ function MK.setRow(c, full, want)
         MS.rowMoves = (MS.rowMoves or 0) + 1
     end
     MS.rowAt[full] = want
+    -- the lift that closes the gap between two rows: so many rows below the game's own, so many lifts; none in the
+    -- game's own row. Written only where the slot does not say so already
+    if MK.ROW_NUDGE ~= 0 then
+        local base = MS.moved[full]
+        local y = (base ~= nil and (want - base) or 0) * MK.ROW_NUDGE
+        local okn, curY = pcall(function() return tonumber(s.Nudge.Y) end)
+        if okn and curY ~= nil and math.abs(curY - y) > 0.5 then
+            s:SetNudge({ X = 0.0, Y = y + 0.0 })
+            MS.nudges = (MS.nudges or 0) + 1
+        end
+    end
     if MS.moved[full] == want then MS.moved[full], MS.rowAt[full] = nil, nil end   -- back where the game had put it: nothing of ours is left
 end
 -- kept out of sight: deaf to clicks (HitTestInvisible, 3), so that an unseen scroll does not take a click meant for the map
@@ -846,10 +887,10 @@ function MK.stepLabel(args)
         return { ok = true, would = "SetText(the kind's name) on the text block " .. field .. " of the top scroll"
             .. (args.show == true and ", and SetVisibility(3) on that block if it is collapsed or hidden" or "")
             .. "; the old text is kept for label_undo; two looks, 2 and 10 seconds later, say whether the game wrote its own text back",
-            blocks = { "Title1", "Message", "sender" }, test = MS.labelTest, note = "add go = true to do it" }
+            blocks = { "caption", "Title1", "Message", "sender" }, test = MS.labelTest, note = "add go = true to do it" }
     end
     if MS.labelTest then return { ok = false, error = "a label test is still on: label_undo first", test = MS.labelTest } end
-    if not MK.TEXT_BLOCKS[field] then return { ok = false, error = "no such text block: " .. field .. " (Title1, Message or sender)" } end
+    if not MK.TEXT_BLOCKS[field] then return { ok = false, error = "no such text block: " .. field .. " (caption, Title1, Message or sender)" } end
     local list = MK.scrolls()
     if not list then return { ok = false, error = "the main screen's message grid was not found: is a game running?" } end
     local e = MK.target(list, args.index)
