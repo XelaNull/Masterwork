@@ -72,10 +72,10 @@ The game gives retainers experience in battle, then neither saves it nor uses it
 
 ### War on equal terms
 
-- **A fair fight.** Other lords play by your rules. Each has a purse of coin he earned from the regions he holds,
-  and pays his hired companies what you would pay; a company he cannot pay holds back in battle, then leaves him.
-  When you are outnumbered your men fight harder. On another lord's region the map panel has a "Buy off his hired
-  men" button.
+- **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one it lets
+  off. Here the baron has a purse of coin he earned from the regions he holds and pays his hired companies what you
+  would pay; a company he cannot pay holds back in battle, then leaves him. When you are outnumbered your men fight
+  harder. On another lord's region the map panel has a "Buy off his hired men" button.
 - **Hungry armies.** Another lord's squads in the field need food every day, one for every twenty men: hungry,
   they fight worse, and his starving hired squads go home.
 - **Provisions** *(experimental)*. The same ration rule for your own rallied squads. Today it only keeps the
@@ -212,7 +212,8 @@ On the Mods page, but switched off until you switch them on there, because they 
   from fallen trees. Every harsher effect (the sky made to match, fire, lost crops, fallen scaffolding, spoiled
   stores, deaths) stays locked on an install until it has been tried there once, and today that is a step for the
   developer, not a menu switch. The falling hailstones themselves are off: they are suspected of crashing the game.
-- **A fair fight** is new and lightly tested. Another lord's food is counted in his stores but not taken out of
+- **A fair fight** is new and lightly tested. The army the game itself hires for the baron when he stands in a
+  challenge comes whatever is in his purse. Another lord's food is counted in his stores but not taken out of
   them, and his own starving militia only fight worse; only hired squads go home.
 - **Provisions** only keeps the reckoning for your own squads (see above).
 - **Claims.** The "By the sword" button shows; a click that lays a claim has not been tried. The two claim-card

@@ -82,11 +82,14 @@ The mod keeps the record for this while you play, once a game day, and it follow
   Influence or King's Favor, but only while one of your rallied squads with at least 12 men stands in that region;
   otherwise it is dimmed and its tooltip says what is missing. Settings, Claims: the switch for the button and the
   number of men. (The button shows; a click that lays a claim has not been tried yet.)
-- **A fair fight.** The other lords now play by your rules. Each has a purse of coin he earned, 60 silver a month
-  for every region he holds, and pays his hired companies what you would pay; his silver in the game is kept down to
-  that purse. A company he cannot pay holds back in battle against you (75% off its attack, defence and block) and
-  then leaves him. His army eats as yours does: every squad he has called to arms, and every squad of a company he
-  hired, needs one food a day for every 20 men, at least one. The numbers are your own Provisions settings. The food
+- **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one lord it
+  lets off (he pays 1 silver a month for any hired company and is given silver every month). Here the baron has a
+  purse of coin he earned, 60 silver a month for every region he holds, and pays his hired companies what you would
+  pay; his silver in the game is kept down to that purse. A company he cannot pay holds back in battle against you
+  (75% off its attack, defence and block) and then leaves him. One thing this cannot stop: the army the game itself
+  hires for the baron when he stands in a challenge comes whatever is in his purse. Every other lord's army eats as
+  yours does: every squad he has called to arms, and every squad of a company he hired, needs one food a day for
+  every 20 men, at least one. The numbers are your own Provisions settings. The food
   comes from the stores of his villages; a region of his with no village gives 2 food a day, enough for 40 men, and
   what is not eaten that day is gone. His own men eat first, then his hired companies, the dearest last. A squad that
   goes without for 2 days in a row fights 25% worse against you; after 5 days his hired squads go home. Squads of
@@ -148,17 +151,19 @@ Ploughing and sowing have been seen to follow the rule; harvest has not been see
 
 ### Hunting and fishing
 
-**What changes.** A hunting camp or fishing hut rests when its herd or pond runs low and goes back to work once the stock has recovered. Novices must leave 60% of the full stock and masters 50%, with the ranks between in equal steps; the rank is that of the people who work there. Work resumes once the stock is 5% of full above that mark, and at least 2 animals or fish above it.
+**What changes.** The game has a reserve of its own for every herd and pond: the number on the limits tab of a hunting camp or fishing hut, below which nobody hunts or fishes. The mod keeps that number sensible. It raises a reserve that is too low to the share of the full herd or pond that should stay: 60% where novices work and 50% where masters do, with the ranks between in equal steps (the least practised staffed workplace of that kind in the region counts). The reserve is never set under 25% of full, nor under 8 animals in a herd. It also mends a reserve that no longer fits: the game's default for a herd or pond of a size it no longer has, or a number higher than the full herd, at which nothing could be hunted at all. Such a number is set to the game's own default for the present size: lowered at once where it was too high, raised step by step where the herd or pond is depleted, so that a workplace is not left idle for a year.
 
-The stock is never let below 25% of full, nor a herd below 8 animals. A herd of 8 or fewer rests as soon as one animal is taken. A stock that is already low when first seen is not shut down for months: the mark starts a little under it (8% of full) and rises as it recovers.
+Nobody is paused. Hunters and fishers stop at the reserve by themselves, as the game has them do, and start again when the herd or pond has grown.
 
-**Where to see it.** The workplace is paused with the game's own pause. Its People tab has a "Pond" or "Herd" row with the stock ("105 of 390 fish") and what the mod is doing ("Fishing pauses at 195", or "Resting so the pond can recover (resumes at 215)"). That row is drawn by Worker experience and needs its "Show ranks on the People tab". The Mod page has a "Hunting and fishing" block.
+Any other reserve at or above the mod's share stands, whoever set it. The game's own defaults (90% of a herd, 70% of a pond) are stricter than the mod's, so in a game where they fit and you have not lowered them the mod changes nothing. A young village on a poor start gets a gentler reserve in its first year, and the village events' "lean times" lower it for a while.
 
-**What to do.** Nothing. A workplace you paused yourself is left alone. One you wake while the stock is low stays awake until the stock has recovered; only the hard minimum stops it.
+**Where to see it.** The workplace's limits tab shows the reserve, as it always did. Its People tab has a "Pond" or "Herd" row with the stock and the reserve ("Herd: 11 of 18 animals. Hunting stops at 11 (the game's reserve)"), and says so when the mod has set the number or would set it. That row is drawn by Worker experience and needs its "Show ranks on the People tab". The Mod page has a "Hunting and fishing" block.
 
-**What not to expect.** No animal or fish is ever added. The game's own hunting limit cannot be read or changed. Fish seem to regrow in spring only; that is a guess from one observation.
+**What to do.** Nothing. You can still set the reserve yourself on the limits tab; a number at or above the mod's own is left alone. A workplace paused by an earlier version of this mod stays paused until you resume it with the game's own pause button; the row says so.
 
-**Settings.** "Sustainable hunting and fishing" (off: everything the mod rested is woken); "Rest workplaces automatically" (off: advice only); "Stock a novice must leave"; "Stock a master must leave"; "Hard minimum"; "Fewest animals in a herd".
+**What not to expect.** No animal or fish is ever added. A reserve you set high stays high, as long as it is not more than the full herd or pond. Hunting has been watched in play; the fishing reserve has been read but not yet watched at a pond. During a drought a pond's reserve is left alone until it has passed.
+
+**Settings.** "Sustainable hunting and fishing" (off: nothing is read, shown or set; reserves already set stay as they are); "Set the game's reserve automatically" (off: the mod only shows the reserve it would set).
 
 ## 3. The retinue
 
@@ -347,7 +352,7 @@ Nothing on the page touches the save open in the editor.
 Each feature has a list of what it needs from the game: screens, fields, data tables and the like. When the game starts, and again for parts that only appear later, the mod checks that list against the running game. It only looks; it changes nothing.
 
 - If a game update has taken away something a feature needs, that feature is switched off instead of misbehaving. The "Game updates" block on the Mod page names it and gives the reason. It is checked again the next time the game starts.
-- A feature switched off this way simply stops. What it had already done stays: a hunting camp it rested stays paused until you wake it. If "Retinue experience" is the one switched off, quirks, training and skills stop changing stats too, because they share its way of writing them.
+- A feature switched off this way simply stops. What it had already done stays: a hunting reserve it set stays as set until you change it on the limits tab. If "Retinue experience" is the one switched off, quirks, training and skills stop changing stats too, because they share its way of writing them.
 - Something only an extra relies on, such as a line of text or a pop-up row, is listed under "Extras the game no longer has". The feature keeps working without it.
 - A feature that fails 5 times in a row is paused, so that its errors do not pile up. It starts again when you load a game, start the game again, or the mod is updated.
 - The records that follow the save (section 8) are never switched off. If they are affected, the block says their report may be out of date.

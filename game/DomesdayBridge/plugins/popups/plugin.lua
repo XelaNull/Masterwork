@@ -280,11 +280,15 @@ local SCROLL_CLICK = "BndEvt__scrollButton_K2Node_ComponentBoundEvent_0_OnButton
 --          letter). Set on the caption's own text block (contractAvailable_txt.TextBlock_16) it showed at once in the
 --          game's own lettering ("Village matter" where "A New Message" stood), and still stood after 2 and 10 seconds.
 --   rows   THE CALLS WORK; NOT SWITCHED ON. GridSlot:SetRow(1) moved the scroll, the game left it there (20 seconds),
---          SetRow(0) put it back. But a scroll is tall (desired size 806 x 204; on screen a row lies about 284 of the
---          slot's units below the last, while the band one sees is about 92 high), so the next row stands far down
---          the screen. GridSlot:SetNudge({ X = 0, Y = -134 }) lifted it by that much and read back; ROW_NUDGE below
---          is the lift for one row, worked out from that picture and not yet looked at. STILL TO WATCH before the
---          switch: that a click on a moved scroll opens it, and what a new message does to the rows.
+--          SetRow(0) put it back. But the grid's rows are no use for sorting: a row is as high as the tallest scroll
+--          in it (desired size 806 x 204, so the next row lies about 284 of the slot's units down while the band one
+--          sees is about 98 high), and an EMPTY row has no height at all, so where a row stands depends on what the
+--          rows above it hold (seen: a lone scroll in row 1 stood where row 0 is, and a lift meant to close the gap
+--          threw it up under the top bar). So the grid row is LEFT ALONE and a scroll is placed by the slot's own
+--          shift: GridSlot:SetNudge({ X, Y }) moved it by exactly Y, read back, and went back with Y = 0. Looked at
+--          on screen: Y = 96 set the scroll's band right beneath its own place, the two just touching; ROW_STEP
+--          below is that plus a small gap. STILL TO WATCH before the switch: that a click on a shifted scroll opens
+--          it, and what a new message does to a shifted scroll.
 --   hide   not looked at.
 local PROVEN = { read = true, label = true, rows = false, hide = false }
 local SET = {}                 -- the plugin's own settings (MESSAGE_KINDS, HIDE_<KIND>): given when the plugin starts
@@ -298,8 +302,8 @@ local MK = {
                                -- Title1 stayed (2 and 10 seconds) and the player saw nothing of it
     BREAKDOWN_BLOCK = "Message",   -- layout "one": the text block for "2 letters, 1 village matter"
     LABEL_SHOW = true,         -- a label's text block that is collapsed or hidden is put on show (SetVisibility(3), as numMsgs_txt)
-    ROW_NUDGE = -188,          -- layout "rows": the lift, in the slot's own units, for each row a scroll stands below
-                               -- the game's own (GridSlot:SetNudge; 0: no lift). See "rows" above PROVEN
+    ROW_STEP = 104,            -- layout "rows": how far down, in the slot's own units, each further row of scrolls
+                               -- stands (GridSlot:SetNudge; the grid row itself is never changed). See "rows" above
     TEXT_BLOCKS = { Title1 = true, Message = true, sender = true, caption = true },
     CAPTION_FIELD = "contractAvailable_txt",   -- the caption: a localizedTextBox_C, whose own text block is TextBlock_16
     CAPTION_CLASS = "localizedTextBox_C",
@@ -512,31 +516,41 @@ function MK.unLabel(c, full, book)
     if e.old ~= nil and b:GetText():ToString() == e.wrote then b:SetText(FText(e.old)) end   -- (only our own text is taken back)
     if e.vis ~= nil then b:SetVisibility(e.vis) end
 end
+-- A scroll's row. The game keeps every waiting scroll in one cell of its grid, and that is left alone: a scroll in
+-- row n of ours is shifted n steps down from the game's own place by its slot's Nudge (see "rows" above PROVEN).
+-- MS.moved keeps the shift the game had on the slot (0 as seen), MS.rowAt the row we gave it.
+function MK.shiftTo(s, y)
+    local x = 0
+    pcall(function() x = tonumber(s.Nudge.X) or 0 end)
+    s:SetNudge({ X = x + 0.0, Y = y + 0.0 })
+end
 function MK.setRow(c, full, want)
     local MS = S.kinds
     local s = MK.slot(c)
     if not s then MS.noSlot = (MS.noSlot or 0) + 1; return end
-    local cur = tonumber(s.row)
+    local cur = tonumber(s.Nudge.Y)
     if cur == nil then return end
-    if cur ~= want then
+    local base = MS.moved[full] or cur
+    local y = base + want * MK.ROW_STEP
+    if math.abs(cur - y) > 0.5 then
         if MS.rowAt[full] == want then MS.fights = (MS.fights or 0) + 1 end     -- we had put it there: the game moved it back
-        if MS.moved[full] == nil then MS.moved[full] = cur end                  -- where the game had put it
-        s:SetRow(want)
+        if MS.moved[full] == nil then MS.moved[full] = cur end                  -- the game's own shift
+        MK.shiftTo(s, y)
         MS.rowMoves = (MS.rowMoves or 0) + 1
     end
     MS.rowAt[full] = want
-    -- the lift that closes the gap between two rows: so many rows below the game's own, so many lifts; none in the
-    -- game's own row. Written only where the slot does not say so already
-    if MK.ROW_NUDGE ~= 0 then
-        local base = MS.moved[full]
-        local y = (base ~= nil and (want - base) or 0) * MK.ROW_NUDGE
-        local okn, curY = pcall(function() return tonumber(s.Nudge.Y) end)
-        if okn and curY ~= nil and math.abs(curY - y) > 0.5 then
-            s:SetNudge({ X = 0.0, Y = y + 0.0 })
-            MS.nudges = (MS.nudges or 0) + 1
-        end
-    end
-    if MS.moved[full] == want then MS.moved[full], MS.rowAt[full] = nil, nil end   -- back where the game had put it: nothing of ours is left
+    if want == 0 then MS.moved[full], MS.rowAt[full] = nil, nil end              -- in the game's own place: nothing of ours is left
+end
+-- back to the game's own place
+function MK.rowBack(c, full)
+    local MS = S.kinds
+    local base = MS.moved[full]
+    MS.moved[full], MS.rowAt[full] = nil, nil
+    if base == nil then return end
+    local s = MK.slot(c)
+    if not s then return end
+    local cur = tonumber(s.Nudge.Y)
+    if cur ~= nil and math.abs(cur - base) > 0.5 then MK.shiftTo(s, base) end
 end
 -- kept out of sight: deaf to clicks (HitTestInvisible, 3), so that an unseen scroll does not take a click meant for the map
 function MK.setDeaf(c, full, on)
@@ -605,7 +619,7 @@ function MK.act(live, fulls, layout, hidden)
             pcall(MK.setLabel, c, full, MK.BREAKDOWN_BLOCK, line, MS.label2)
         elseif MS.label2[full] then pcall(MK.unLabel, c, full, MS.label2) end
         if layout == "rows" then pcall(MK.setRow, c, full, p.row or 0)
-        elseif MS.moved[full] ~= nil then pcall(MK.setRow, c, full, MS.moved[full]) end      -- (no rows in this layout: back where the game had put it)
+        elseif MS.moved[full] ~= nil then pcall(MK.rowBack, c, full) end      -- (no rows in this layout: back where the game had put it)
         if p.deaf or MS.deaf[full] ~= nil then pcall(MK.setDeaf, c, full, p.deaf == true) end
     end
     return tot
@@ -618,7 +632,7 @@ function MK.restore(live, fulls)
         local full = fulls[i]
         pcall(MK.unLabel, c, full, MS.label)
         pcall(MK.unLabel, c, full, MS.label2)
-        if MS.moved[full] ~= nil then pcall(MK.setRow, c, full, MS.moved[full]) end
+        if MS.moved[full] ~= nil then pcall(MK.rowBack, c, full) end
         pcall(MK.setDeaf, c, full, false)
     end
     MS.label, MS.label2, MS.moved, MS.rowAt, MS.deaf = {}, {}, {}, {}, {}
@@ -744,8 +758,8 @@ MK.STEPS = {
     { "scrolls", "READS ONLY. Every message scroll that is not put away: row name, letterForm, whether its letter has a sender, the texts of Title1, Message, sender and numMsgs_txt, visibility, opacity, grid row and column, and the kind it would get. Proves: read." },
     { "label_once", "Writes the kind's name on ONE text block of the top scroll (SetText; block = \"Title1\" | \"Message\" | \"sender\", show = true to also put a hidden block on show), keeps the old text, and looks again after 2 and 10 seconds. Proves: label." },
     { "label_undo", "Puts the old text (and visibility) back." },
-    { "rows_once", "NEW KIND OF CALL. Moves ONE scroll (the top one) one grid row down with GridSlot:SetRow, a line in the log first. Proves: rows (watch that it moves, that a click still opens it, and run scrolls again to see whether the game moved it back)." },
-    { "rows_undo", "GridSlot:SetRow with the old row." },
+    { "rows_once", "RUN IN PLAY 2026-12-13. Moves ONE scroll (the top one) one row down: its place in the grid stays, its slot's shift grows by one step (GridSlot:SetNudge), a line in the log first. Proves: rows (watch that it stands right beneath its own place, that a click still opens it, and run scrolls again to see whether the game moved it back)." },
+    { "rows_undo", "GridSlot:SetNudge with the old shift." },
     { "hide_once", "Makes ONE scroll (the top one) transparent and deaf to clicks (SetRenderOpacity(0), SetVisibility(3)); the tidy pass leaves it out of the count. Proves: hide (watch that the next scroll shows, and whether new messages still come)." },
     { "hide_undo", "Puts visibility and opacity back." },
 }
@@ -829,7 +843,7 @@ function MK.stepScrolls(go)
                 local s = c.Slot
                 if not valid(s) then row.slot = "none"; return end
                 row.slot = s:GetFullName():match("^(%S+)")
-                if row.slot == "GridSlot" then row.gridRow, row.gridColumn = tonumber(s.row), tonumber(s.column) end
+                if row.slot == "GridSlot" then row.gridRow, row.gridColumn, row.shift = tonumber(s.row), tonumber(s.column), tonumber(s.Nudge.Y) end
             end) then failed[#failed + 1] = "Slot" end
             for _, field in ipairs({ "Title1", "Message", "sender", "numMsgs_txt" }) do
                 local t = {}
@@ -941,9 +955,9 @@ end
 function MK.stepRows(args)
     local MS = S.kinds
     if args.go ~= true then
-        return { ok = true, would = "GridSlot:SetRow(row + 1) on the Slot of the top scroll (its class is checked first); a line goes to the log before the call; rows_undo calls SetRow with the old row",
-            why = "one whole number, no pixel size, no struct argument; a widget laid out in a row is clicked there (SetNudge, SetPadding and SetRenderTranslation need the scroll's height)",
-            newKindOfCall = true, test = MS.rowTest, note = "add go = true to do it" }
+        return { ok = true, would = "GridSlot:SetNudge(Y + " .. MK.ROW_STEP .. ") on the Slot of the top scroll (its class is checked first); a line goes to the log before the call; rows_undo calls SetNudge with the old shift",
+            why = "the grid's own rows are no use: a row is as high as its tallest scroll and an empty row has no height, so a row's place depends on the rows above it; the shift moves a scroll by exactly what is asked",
+            test = MS.rowTest, note = "add go = true to do it" }
     end
     if MS.rowTest then return { ok = false, error = "a row test is still on: rows_undo first", test = MS.rowTest } end
     local list = MK.scrolls()
@@ -952,22 +966,22 @@ function MK.stepRows(args)
     if not e then return { ok = false, error = "no message scroll waits" .. (args.index ~= nil and " at that index" or "") } end
     local s = MK.slot(e.c)
     if not s then return { ok = false, error = "the scroll's Slot is not a GridSlot (the scrolls step names what it is)" } end
-    local row, column = tonumber(s.row), tonumber(s.column)
-    if row == nil then return { ok = false, error = "the slot's row could not be read" } end
-    row = math.floor(row)
-    MK.note("rows_once", "about to call GridSlot:SetRow(" .. (row + 1) .. ") on the slot of " .. MK.short(e.full) .. " (row " .. row .. ", column " .. tostring(column) .. ")")
-    s:SetRow(row + 1)
-    MS.rowTest = { full = e.full, scroll = MK.short(e.full), rowName = e.name, from = row, to = row + 1, column = column, at = os.time() }
+    local row, column, y = tonumber(s.row), tonumber(s.column), tonumber(s.Nudge.Y)
+    if y == nil then return { ok = false, error = "the slot's shift could not be read" } end
+    local to = y + MK.ROW_STEP
+    MK.note("rows_once", "about to call GridSlot:SetNudge(Y = " .. to .. ") on the slot of " .. MK.short(e.full) .. " (shift " .. y .. ", grid row " .. tostring(row) .. ", column " .. tostring(column) .. ")")
+    MK.shiftTo(s, to)
+    MS.rowTest = { full = e.full, scroll = MK.short(e.full), rowName = e.name, from = y, to = to, gridRow = row, column = column, at = os.time() }
     local back = nil
-    pcall(function() back = tonumber(s.row) end)
+    pcall(function() back = tonumber(s.Nudge.Y) end)
     return { ok = true, test = MS.rowTest, readBack = back,
-        note = "watch: does the scroll stand one row lower, does a click still open it, and (scrolls again) is it still in that row. rows_undo puts it back" }
+        note = "watch: does the scroll stand right beneath its own place, does a click still open it, and (scrolls again) is its shift still there. rows_undo puts it back" }
 end
 function MK.stepRowsUndo(args)
     local MS = S.kinds
     local t = MS.rowTest
     if args.go ~= true then
-        return { ok = true, would = t and ("GridSlot:SetRow(" .. t.from .. ") on the slot of " .. t.scroll) or "nothing: no row test is on", test = t, note = "add go = true to do it" }
+        return { ok = true, would = t and ("GridSlot:SetNudge(Y = " .. t.from .. ") on the slot of " .. t.scroll) or "nothing: no row test is on", test = t, note = "add go = true to do it" }
     end
     if not t then return { ok = false, error = "no row test is on" } end
     local c = MK.find(t.full)
@@ -977,11 +991,11 @@ function MK.stepRowsUndo(args)
         MK.note("rows_undo", "the scroll is gone; nothing to put back")
         return { ok = true, note = "the scroll is gone; nothing to put back", test = t }
     end
-    MK.note("rows_undo", "about to call GridSlot:SetRow(" .. t.from .. ") on the slot of " .. t.scroll)
-    s:SetRow(t.from)
+    MK.note("rows_undo", "about to call GridSlot:SetNudge(Y = " .. t.from .. ") on the slot of " .. t.scroll)
+    MK.shiftTo(s, t.from)
     MS.rowTest, MS.rowTestBefore = nil, t
     local back = nil
-    pcall(function() back = tonumber(s.row) end)
+    pcall(function() back = tonumber(s.Nudge.Y) end)
     return { ok = true, readBack = back, test = t }
 end
 
