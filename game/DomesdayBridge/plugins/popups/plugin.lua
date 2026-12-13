@@ -287,8 +287,10 @@ local SCROLL_CLICK = "BndEvt__scrollButton_K2Node_ComponentBoundEvent_0_OnButton
 --          threw it up under the top bar). So the grid row is LEFT ALONE and a scroll is placed by the slot's own
 --          shift: GridSlot:SetNudge({ X, Y }) moved it by exactly Y, read back, and went back with Y = 0. Looked at
 --          on screen: Y = 96 set the scroll's band right beneath its own place, the two just touching; ROW_STEP
---          below is that plus a small gap. STILL TO WATCH before the switch: that a click on a shifted scroll opens
---          it, and what a new message does to a shifted scroll.
+--          below is that plus a small gap. A CLICK ON A SHIFTED SCROLL OPENS IT (clicked on screen with the
+--          owner's yes: the village event's letter came up, its choices on show). STILL TO WATCH before the switch:
+--          the sorting running by itself while a new message arrives (does the game put a shifted scroll back, does
+--          the count on each scroll stay right).
 --   hide   not looked at.
 local PROVEN = { read = true, label = true, rows = false, hide = false }
 local SET = {}                 -- the plugin's own settings (MESSAGE_KINDS, HIDE_<KIND>): given when the plugin starts
@@ -419,7 +421,9 @@ function MK.breakdown(count, order)
 end
 -- every part the chosen layout needs has been proven in play
 function MK.ready()
-    return PROVEN.read == true and PROVEN.label == true and (MK.LAYOUT ~= "rows" or PROVEN.rows == true)
+    -- (S.kinds.tryRows: the step rows_try, a watched run of the rows before they are marked proven; it lasts until
+    -- the game is closed)
+    return PROVEN.read == true and PROVEN.label == true and (MK.LAYOUT ~= "rows" or PROVEN.rows == true or S.kinds.tryRows == true)
 end
 function MK.canHide() return PROVEN.hide == true and PROVEN.read == true end
 -- the kinds the player keeps out of sight (nil: none, or not proven)
@@ -760,6 +764,7 @@ MK.STEPS = {
     { "label_undo", "Puts the old text (and visibility) back." },
     { "rows_once", "RUN IN PLAY 2026-12-13. Moves ONE scroll (the top one) one row down: its place in the grid stays, its slot's shift grows by one step (GridSlot:SetNudge), a line in the log first. Proves: rows (watch that it stands right beneath its own place, that a click still opens it, and run scrolls again to see whether the game moved it back)." },
     { "rows_undo", "GridSlot:SetNudge with the old shift." },
+    { "rows_try", "For a watched run of the whole sorting before the rows are marked proven: on = true lets it use rows until the game is closed, on = false ends that (the next pass puts every scroll back). The step writes nothing to the game itself; the sorting still needs the setting MESSAGE_KINDS." },
     { "hide_once", "Makes ONE scroll (the top one) transparent and deaf to clicks (SetRenderOpacity(0), SetVisibility(3)); the tidy pass leaves it out of the count. Proves: hide (watch that the next scroll shows, and whether new messages still come)." },
     { "hide_undo", "Puts visibility and opacity back." },
 }
@@ -1056,6 +1061,18 @@ function MK.step(args)
     if step == "label_undo" then return MK.stepLabelUndo(args) end
     if step == "rows_once" then return MK.stepRows(args) end
     if step == "rows_undo" then return MK.stepRowsUndo(args) end
+    if step == "rows_try" then
+        local now = S.kinds.tryRows == true
+        if args.go ~= true then
+            return { ok = true, tryRows = now, would = "set the watched run of the rows " .. (args.on == true and "on" or "off") .. " (it is " .. (now and "on" or "off") .. "); nothing is written to the game by this step",
+                note = "add go = true to do it" }
+        end
+        S.kinds.tryRows = (args.on == true) or nil
+        MK.note("rows_try", "the watched run of the rows is " .. (S.kinds.tryRows and "on (until the game is closed)" or "off"))
+        return { ok = true, tryRows = S.kinds.tryRows == true, setting = SET.MESSAGE_KINDS == true, ready = MK.ready(),
+            note = S.kinds.tryRows and (SET.MESSAGE_KINDS == true and "the sorting runs from the next pass" or "the setting MESSAGE_KINDS is still off: nothing is sorted until it is on")
+                or "off: the next pass puts every scroll back" }
+    end
     if step == "hide_once" then return MK.stepHide(args) end
     if step == "hide_undo" then return MK.stepHideUndo(args) end
     return { ok = false, error = "no step " .. tostring(step) }
@@ -1081,7 +1098,7 @@ function MK.status()
     return {
         setting = SET.MESSAGE_KINDS == true, layout = MK.LAYOUT, labelOn = MK.LABEL_BLOCK, breakdownOn = MK.BREAKDOWN_BLOCK,
         proven = { read = PROVEN.read, label = PROVEN.label, rows = PROVEN.rows, hide = PROVEN.hide },
-        actsByItself = MS.acting == true, why = why,
+        actsByItself = MS.acting == true, why = why, tryRows = MS.tryRows == true,
         waiting = waiting, kindsFrom = PROVEN.read == true and "the row name, the letter form and the letter" or "the row name only (the other reads are not proven)",
         keepOutOfSight = keep, keptOutOfSight = MS.kept or 0, unknownRows = unknown,
         lastPass = MS.last or "none yet", lastPassSecondsAgo = MS.lastAt and (os.time() - MS.lastAt) or -1,

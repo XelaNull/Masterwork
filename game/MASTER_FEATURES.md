@@ -159,27 +159,31 @@ Added or changed on 2026-11-30 and 2026-12-01:
 | | - the hook `.../W_InventoryTab_WorkArea.W_InventoryTab_WorkArea_C:updateWorkAreaLabel` (widget `WorkAreaText`), the People-tab hook, and the `YieldModifierEntryWidget_C` row |
 | | Symptoms: a pick is not recognised; the farmhouse sticks on the wrong fields (the safety valve then lifts the limit); "Own fields" disappears. If the activity numbers shift, rotation and the safety valve misjudge which fields need work. |
 
-## 6. Stewardship: hunting and fishing rest
+## 6. Stewardship: the hunting and fishing reserve
 
 | | |
 |---|---|
-| **Vanilla** | Hunting camps and fishing huts work until the herd or pond is exhausted, and a herd at zero is gone for good. The game's hunting limit cannot be read or set from Lua. |
-| **With the mod** | A camp or hut is paused with the game's own pause (`setSleep`) when its stock falls to the floor, and woken when the stock recovers. |
-| | - **Floor.** 60% of full for novices down to 50% for masters, in equal steps by rank (60 / 57.5 / 55 / 52.5 / 50%). The rank comes from worker experience, or from the building's expertise and worked days if that module is off. |
-| | - **Hard minimum.** 25% of full, and for herds at least **8** animals; a herd of 8 or fewer uses full minus 1. |
-| | - **Resume.** At the floor + max(2, 5% of full). |
-| | - **Low at first sight.** A stock that is already low when first seen is not shut down for months: its floor starts 8% of full below the stock and rises toward the target. |
-| | - **Player actions.** A workplace the player paused is left alone. One the player wakes while low stays awake until it recovers; only the hard minimum stops it. |
-| | No animal or fish is ever added. |
-| **Where you see it** | - People tab row "Herd" or "Pond", with the stock ("105 of 390 fish") and advice ("Fishing pauses at 195", "Resting so the pond can recover (resumes at 215)"). This row needs worker experience with its People-tab display on. |
+| **Vanilla** | Every herd and pond has a reserve, the number on the limits tab of a hunting camp or fishing hut: nobody hunts or fishes below it. By default it is 90% of a herd and 70% of a pond, worked out when the game starts. The player can lower it to nothing, and a number made for a herd or pond of another size stays when the size changes. A herd at zero is gone for good. |
+| **With the mod** | The mod keeps the game's own reserve sensible (version 3, 2026-12-13). Nobody is paused: hunters and fishers stop at the reserve by themselves, as the game has them do. |
+| | - **Floor.** 60% of full for novices down to 50% for masters, in equal steps by rank (60 / 57.5 / 55 / 52.5 / 50%). The least practised staffed workplace of that kind in the region counts. The rank comes from worker experience, or from the building's expertise if that module is off. |
+| | - **Least.** Never under 25% of full, nor under **8** animals in a herd. |
+| | - **No reserve, or one below the floor:** raised to the floor. |
+| | - **A stale reserve** (more than the full herd or pond, or the game's default for a size it no longer has): set to the game's own default for the present size. Lowered at once where it was too high; raised step by step where the stock is depleted. |
+| | - **Anything else at or above the floor stands,** whoever set it. |
+| | - **Two rows for one herd.** The game keeps the hunting reserve for meat and for pelts; hunters obey the meat row (watched in play). The mod writes the meat row and never lowers the pelts row. |
+| | - **Young village, lean times, drought.** A young village on a poor start gets a gentler floor in its first year; the village events' "lean times" lower it for a while; a pond's reserve is left alone during a drought. |
+| | At most one write for each region and kind in a game day. No animal or fish is ever added. |
+| **Where you see it** | - The workplace's limits tab, as in the vanilla game. |
+| | - People tab row "Herd" or "Pond", with the stock and the reserve ("Herd: 11 of 18 animals. Hunting stops at 11 (the game's reserve)"), and what the mod set or would set. This row needs worker experience with its People-tab display on. |
 | | - Mod page, "Hunting and fishing" block. |
-| **Settings** | "Sustainable hunting and fishing" switch; "Rest workplaces automatically"; "Stock a novice must leave"; "Stock a master must leave"; "Hard minimum"; "Fewest animals in a herd"; "Recovery before work resumes"; "Smallest recovery". |
-| **Status** | Live, confirmed in play. That fish regrow in spring only is a guess from one observation. |
+| **Settings** | "Sustainable hunting and fishing" switch; "Set the game's reserve automatically" (off: the mod only shows what it would set). |
+| **Status** | Live, confirmed in play for hunting (2026-12-13: the read, the write, the limits tab, and a herd held at the written number). The fishing rows have been read, not yet watched at a pond. |
 | **Fragility** | **Medium.** It relies on: |
-| | - building `sleep` / `setSleep`, `getJobType()` (3 hunter, 66 fisher) and `numActiveWorkerFamilies` |
+| | - the region's `getCraftingConsumptionLimit`, `isCraftingConsumptionLimited`, `setCraftingConsumptionLimit` and `setCraftingConsumptionUnlimited`, with the item numbers 330 (small game), 9 (pelts), 30 (fish), 32 (eel) under the keys 318 (hunting limit) and 319 (fishing limit) |
+| | - `getJobType()` (3 hunter, 66 fisher) and `numActiveWorkerFamilies` |
 | | - `Resource_Fish_C` fields `amt`, `capacity` and `Region` |
-| | - wildlife squads found by scanning `SquadComponent:IsValidSquad` over ids 1..1000+, with `squadType` 5, `originRegion`, `maxSize` and `GetSquadUnitCount` |
-| | Symptoms: camps and huts never rest. If no herd or pond is found, the mod wakes its own pauses after 2 looks, so a stuck pause is unlikely. |
+| | - wildlife squads found by scanning `SquadComponent:IsValidSquad`, with `squadType` 5, `originRegion`, `maxSize` and `GetSquadUnitCount` |
+| | Symptoms: the reserve is never set; the Herd/Pond row says the game's reserve could not be read. The game-update check switches the feature off when one of these names is gone. |
 
 ## 7. Animal handling: ox driving
 
@@ -496,10 +500,11 @@ Added or changed on 2026-11-30 and 2026-12-01:
 |---|---|---|
 | Summary screen: economy, military, diplomacy | `chronicle` 0.2.0 | live; unseen on a real end screen |
 | "Spoils of war" event | `events` 2.2.0 | live; raised by `battle.ended`, which has not been seen firing |
-| Claim card's King's Favor and coins buttons | `claims` (new) | live; three new game calls untested until a claim appears |
+| Claim card's King's Favor and coins buttons | `claims` (new) | live; the King's Favor path (the claimant withdraws) run in play on 2026-12-13 by its step: the claim and its card went; the button's own click not yet seen |
 | Claim "By the sword": a button on the region view (and `claims_march`) | `claims` 0.2.0 | live since 2026-12-12 20:54; the button is made, attached to `claimOptions_HB` and seen by the user; the click (`layClaim`) untested; texts English only |
-| Other lords pay and feed their hired companies; unpaid ones leave; treasury cap; outnumbered bonus; buy-off button | `fair_fight` (new) | live since 2026-12-12 21:53; send-home, clamp and stat write proven; bonus in battle and the button not yet seen; English only |
+| The baron pays his hired companies from coin he earned (the game already makes village lords pay); other lords' armies need food; unpaid companies leave; treasury cap; outnumbered bonus; buy-off button | `fair_fight` 0.4 | live; send-home, clamp and stat write proven, and the baron told by his trait (seen in a loaded save, 2026-12-13); bonus in battle and the button not yet seen; changing the game's own numbers for the baron needs the native helper, which is not built; English only |
 | Approval names, tutorial tick box | `game_texts` 0.3.0 | live |
+| What a building's Yield is of ("Yield: None · Cabbages"), the only place a smallholding says what it grows | `game_texts` | live, seen in play 2026-12-13 on a carrot plot, a smallholding, a sawpit and an orchard |
 | Job 28 name, starved-animal line, Stone Ovens title | `game_texts` | live (in-place write tested 2026-12-12) |
 | "People are leaving" alert | `alerts` (new) | live; the call works, what the player perceives is unconfirmed |
 | Households follow their family | `journal` 2.1.0 | live |
@@ -524,7 +529,7 @@ Ranked from most to least likely to break when Manor Lords is patched.
 | 12 | Farmhouse fields | Medium | `workAreaCenter`, `workAreaRange`, `workAreaRangeSq`, `workAreaLimited`, `setWorkArea` / `resetWorkArea`; field-activity numbers 1/2/3/7; crop numbers; `fieldArr`, `FieldPoints`; `WorkAreaText` | Picks ignored; farmhouse limited to the wrong fields until the safety valve lifts it; "Own fields" gone |
 | 13 | Ox driving | Medium | `ETaskType` 10; `bType` 69; `building.oxen`, `assignedFamilyIDs`, `Tasks[1].targetUnit`; `Speed` | No plough-days; balks or the faster pace on the wrong work |
 | 14 | Service records (incl. breaking) | Medium | Squad `isEngaged`, `engagementPercentage`, `deathTimes`; unit `fightingStance`, squad `Control`, `tacticalRetreat`, enemy `deathTimes`; writes `quirks[1]` | Battles not recorded, quirks never earned; Battles count frozen |
-| 15 | Hunting and fishing rest | Medium | `setSleep` / `sleep`; `Resource_Fish_C.amt` / `capacity`; wildlife squads `squadType` 5; jobs 3 and 66 | Camps and huts never rest; Herd/Pond row says nothing to protect |
+| 15 | Hunting and fishing reserve | Medium | the region's `get` / `is` / `setCraftingConsumptionLimit(ed)`; items 330, 9, 30, 32 under keys 318, 319; `Resource_Fish_C.amt` / `capacity`; wildlife squads `squadType` 5; jobs 3 and 66 | The reserve is never set; Herd/Pond row says the reserve could not be read |
 | 16 | Records that follow the save | Medium | `PawnCPP:requestSaveFile`; `MyPawnCPP_BP3_C`; `GameInstance.savefileToLoad`; `TemporalComponent` | Every save shows the same mod records, or a load starts with none; no new lines in `log.txt` |
 | 17 | Retinue experience | Medium-Low | `combatExperience`, `retinueSquadID`, `SquadComponent:GetSquad().unitArr`, stat fields `att` / `def` / … | Experience resets after a load; no bonus |
 | 18 | Keys (ALT stand-in) | Low | Action `Alt`, axis `AltAxis`; `Default__InputSettings`; `alt_pressed_b`; `InputMappingManager` | B no longer removes roads |
