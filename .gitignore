@@ -58,3 +58,10 @@ dist/
 research/
 game/research/
 game/NEXT_SESSION.md
+
+# ---- local copies of other people's mods, for study only: never published
+library/
+node_modules/
+
+# full-size screen captures; the cropped pictures in docs/images are the ones kept
+docs/images/raw/
