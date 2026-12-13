@@ -233,8 +233,15 @@ M.contracts.stewardship = {
     about = "hunting and fishing",
     need = {
         classes = {
+            -- (2026-12-13, version 3 of the plugin) nobody is paused any more: setSleep is out. The plugin keeps the
+            -- game's own reserve through the region's four limit calls, all four run in play that day
             [BUILDING] = { props = { "ownerPawn", "Region", "sleep", "numActiveWorkerFamilies", "Data.constructed" },
-                fns = { "getJobType", { "setSleep", params = { "newSleep" } } } },
+                fns = { "getJobType" } },
+            [REGION] = { props = { "regionName" }, fns = {
+                { "getCraftingConsumptionLimit", params = { "producedGoodType", "goodType" } },
+                { "isCraftingConsumptionLimited", params = { "producedGoodType", "goodType" } },
+                { "setCraftingConsumptionLimit", params = { "producedGoodType", "goodType", "newLimit" } },
+                { "setCraftingConsumptionUnlimited", params = { "producedGoodType", "goodType" } } } },
             [ML .. "Resource"] = { props = { "Region", "amt", "capacity" } },
             [SQUADS] = { fns = { "IsValidSquad", "GetSquad", "GetSquadUnitCount" } },
         },
@@ -242,10 +249,12 @@ M.contracts.stewardship = {
         enums = {
             [ML .. "EJobType"] = { [3] = "Hunter", [66] = "Fisherman" },
             [ML .. "ESquadType"] = { [5] = "Wildlife" },
+            -- the goods and the two "limit" keys the reserve is kept under
+            [ML .. "EItemType"] = { [9] = "Pelts", [30] = "fish", [32] = "Eel", [318] = "hunting_limit", [319] = "fishing_limit", [330] = "SmallGame" },
         },
     },
     nice = {
-        classes = { [CLOCK] = { props = { "Year", "day" } }, [REGION] = { props = { "regionName" } }, [ML .. "ExpertiseComponent"] = { fns = { "GetExpertise" } } },
+        classes = { [CLOCK] = { props = { "Year", "day", "daysTotal", "isDrought" } }, [ML .. "ExpertiseComponent"] = { fns = { "GetExpertise" } } },
     },
 }
 

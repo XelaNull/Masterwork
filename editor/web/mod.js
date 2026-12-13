@@ -464,15 +464,16 @@ const ModPage = (() => {
   }
 
   function stewardBody(d) {
-    const places = list(d.workplaces).filter(isObj), resting = places.filter(w => w.pausedNow && w.pausedByStewardship).length;
-    const chips = [offChip(d), d.enabled !== false && d.enforcing === false ? h('span', { class: 'chip warn' }, 'Advice only: nothing is rested') : null];
+    // (2026-12-13) version 3 of the plugin pauses nobody: it keeps the game's own reserve, which the status gives in d.reserves
+    const places = list(d.workplaces).filter(isObj), reserves = list(d.reserves).filter(isObj), writes = num(d.writesMade) || 0;
+    const chips = [offChip(d), d.enabled !== false && d.enforcing === false ? h('span', { class: 'chip warn' }, 'Advice only: the game’s reserve is not changed') : null];
     if (!places.length) return { summary: 'nothing to watch yet', chips, body: UI.empty('fish', 'No hunting camp or fishing hut yet', 'Build one in the game and its herd or pond is watched here.') };
     const dayOf = text => num((/day (\d+)/.exec(text) || [])[1]) || 0;
     const rows = places.map(w => {
       const now = num(w.stockNow), full = num(w.stockFull), share = num(w.stockPct) != null ? num(w.stockPct) : full ? Math.round(now / full * 100) : null;
       const floor = num(w.enforcedFloor), proper = num(w.properFloor), hard = num(w.hardMinimum), state = String(w.state || '');
       const idle = /^(no workers|not built|no wild herd|no fish pond|nothing done)/.test(state);
-      const chip = idle ? h('span', { class: 'chip' }, 'Idle') : w.pausedNow && w.pausedByStewardship ? h('span', { class: 'chip warn' }, 'Resting') : w.pausedNow ? h('span', { class: 'chip' }, 'Paused by you') : h('span', { class: 'chip mod-ok' }, 'Working');
+      const chip = idle ? h('span', { class: 'chip' }, 'Idle') : w.pausedNow ? h('span', { class: 'chip' }, 'Paused by you') : h('span', { class: 'chip mod-ok' }, 'Working');
       const colour = now == null ? 'var(--bg-5)' : hard != null && now <= hard ? 'var(--bad)' : floor != null && now <= floor ? 'var(--warn)' : 'var(--ok)';
       const regrowth = list(w.regrowthSeen).map(String).sort((a, b) => dayOf(b) - dayOf(a))[0];
       const exp = obj(w.experience), rank = RANKS[num(exp.rank)];      // the rank by the names used everywhere else on the page
@@ -482,13 +483,13 @@ const ModPage = (() => {
           regrowth ? 'last regrowth seen on ' + plain(regrowth) : null),
         cell(chip, state ? sentence(plain(state).replace(/^working:\s*/i, '')) : null),
         cell(floor == null ? null : fmt(floor) + (proper != null && proper !== floor ? ', rising to ' + fmt(proper) : ''),
-          [hard != null ? 'never below ' + fmt(hard) : null, num(w.resumesAt) != null ? 'work resumes at ' + fmt(num(w.resumesAt)) : null].filter(Boolean).join(', ')));
+          [hard != null ? 'never below ' + fmt(hard) : null, (res => res && num(res.gameReserve) != null ? 'the game’s reserve is ' + fmt(num(res.gameReserve)) : null)(reserves.find(r => r.region === w.region && r.kind === (/hunt/i.test(String(w.workplace || '')) ? 'game' : 'fish')))].filter(Boolean).join(', ')));
     });
     return {
-      summary: count(places.length, 'workplace') + ' · ' + (resting ? resting + ' resting' : 'none resting'), chips,
+      summary: count(places.length, 'workplace') + ' · ' + (writes ? 'reserve set ' + count(writes, 'time') : 'no reserve changed'), chips,
       body: [UI.table(['Workplace', 'Stock now', 'State', 'Floor'], rows, 'compact mod-tbl'),
-        h('p', { class: 'help' }, ['The floor is the stock a workplace must leave: at or below it the workplace rests until the stock has recovered. ',
-          d.rule ? 'The rule now: ' + plain(d.rule).replace(/\.?$/, '. ') : null, num(d.pausesMade) ? 'The mod has rested a workplace ' + count(num(d.pausesMade), 'time') + ' so far. ' : null, d.gameLimits ? sentence(plain(d.gameLimits)) : null])]
+        h('p', { class: 'help' }, ['The floor is the reserve the mod wants at least. It is kept as the game’s own reserve, so hunters and fishers stop there by themselves; nobody is paused. ',
+          d.rule ? 'The rule now: ' + plain(d.rule).replace(/\.?$/, '. ') : null, writes ? 'The mod has set the game’s reserve ' + count(writes, 'time') + ' so far. ' : null, d.gameLimits ? sentence(plain(d.gameLimits)) : null])]
     };
   }
 

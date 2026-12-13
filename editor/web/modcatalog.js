@@ -73,18 +73,15 @@ const MOD_CATALOG = [
   },
   {
     module: 'stewardship', title: 'Sustainable hunting and fishing', icon: 'fish',
-    about: 'Hunting camps and fishing huts rest when the herd or the pond runs low, and go back to work once it has recovered.',
-    master: { key: 'ENABLED', help: 'Off: everything the mod put to rest is woken, and nothing more is done.' },
+    about: 'Keeps the game’s own hunting and fishing reserve sensible for the size of your town. Nobody is paused: hunters and fishers stop at the reserve, as the game has them do.',
+    master: { key: 'ENABLED', help: 'Off: nothing is read, shown or set. Reserves already set stay as they are; change them on the workplace’s limits tab.' },
     settings: [
-      { key: 'ENFORCE', label: 'Rest workplaces automatically', help: 'Off: the mod only works out when it would rest a workplace and never pauses one.' },
+      { key: 'ENFORCE', label: 'Set the game’s reserve automatically', help: 'Off: the mod only shows the reserve it would set and never changes the game’s.' },
       { group: 'How much must be left' },
-      { key: 'FLOOR_SHARE_NOVICE', label: 'Stock a novice must leave', help: 'Share of the full herd or pond. At or below it the workplace rests. Raise it for a safer stock, lower it for a bigger catch.', unit: '%', scale: 100, min: 5, max: 95, step: 5 },
+      { key: 'FLOOR_SHARE_NOVICE', label: 'Stock a novice must leave', help: 'Share of the full herd or pond: the reserve the mod wants at least. Raise it for a safer stock, lower it for a bigger catch.', unit: '%', scale: 100, min: 5, max: 95, step: 5 },
       { key: 'FLOOR_SHARE_MASTER', label: 'Stock a master must leave', help: 'The ranks in between go in equal steps. The rank is that of the people who work there.', unit: '%', scale: 100, min: 5, max: 95, step: 5 },
-      { key: 'HARD_MIN_SHARE', label: 'Hard minimum', help: 'The stock is never let below this share of full, even if you wake the workplace yourself.', unit: '%', scale: 100, min: 0, max: 90, step: 5 },
-      { key: 'HARD_MIN_ANIMALS', label: 'Fewest animals in a herd', help: 'A herd that reaches zero is gone for good. Not used for fish.', min: 0, max: 30, step: 1 },
-      { group: 'Going back to work' },
-      { key: 'RESUME_BAND_SHARE', label: 'Recovery before work resumes', help: 'A resting workplace wakes once the stock is this much of full above what it must leave.', unit: '%', scale: 100, min: 0, max: 50, step: 1 },
-      { key: 'RESUME_BAND_MIN', label: 'Smallest recovery', help: 'However small the herd or pond, work resumes only this many animals or fish above what must be left.', min: 0, max: 50, step: 1 }
+      { key: 'HARD_MIN_SHARE', label: 'Hard minimum', help: 'The mod’s reserve is never under this share of full, also in lean times and in a village’s first year.', unit: '%', scale: 100, min: 0, max: 90, step: 5 },
+      { key: 'HARD_MIN_ANIMALS', label: 'Fewest animals in a herd', help: 'A herd that reaches zero is gone for good. Not used for fish.', min: 0, max: 30, step: 1 }
     ]
   },
   {

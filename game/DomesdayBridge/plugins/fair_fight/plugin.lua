@@ -294,9 +294,11 @@ local EQUAL = {
                             -- again, as before 0.4.0. false: to the baron alone (the game makes the others pay)
     BARON_TRAIT = "off_map_lord",   -- the game's own mark of the baron, in his pawn's list of traits
     BARON_NAME = "Hildebolt",   -- the fallback: his lordsName contains this (the game's own hire step tests the same)
-    TRAITS_PROVEN = false,  -- true once the step "traits" has passed in the live game (every other lord's list of traits
-                            -- read, the baron alone carrying off_map_lord): only then does EQUAL.isBaron read the
-                            -- list by itself. false: the baron is told by his name
+    TRAITS_PROVEN = true,   -- PASSED IN PLAY 2026-12-13, in a loaded save (day 1902): three other lords' lists read, none
+                            -- unread; Hildebolt alone carried off_map_lord (with illegitimate, cant_build, villain), a
+                            -- village lord had no traits, the outlaws "bandit". So EQUAL.isBaron reads the list by
+                            -- itself, and the name stands in only where a list cannot be read. Not yet run in a
+                            -- freshly started game (there the game's own set-up code gives the trait)
     MAX_TRAITS = 40,        -- entries of a pawn's list of traits read at most
     SQUAD_BY_SQUAD = false, -- true: a HIRED company is sent home one squad a look through lord:disbandSquad, as before
                             -- 0.4.0 (it leaves the company in the game's hired list at full pay while a squad is left).
