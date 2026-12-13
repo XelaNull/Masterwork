@@ -265,7 +265,7 @@ return {
     version = "2.0.0",
     api = "1",
     feature = PLUGIN_FEATURE,
-    about = "Hold B and the game counts it as ALT, for example to remove a road with the road tool; another key can be chosen in the Domesday editor.",
+    about = "Hold B, or a key you choose in Settings, and the game counts it as ALT: for example to remove a road with the road tool.",
     author = "Domesday",
 
     start = function(api)

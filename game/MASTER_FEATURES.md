@@ -51,7 +51,7 @@ Added or changed on 2026-11-30 and 2026-12-01:
 | **Vanilla** | Removing a road needs ALT. ALT is not on the Controls page and cannot be rebound. |
 | **With the mod** | A second key (default **B**) is bound to the game's own `Alt` action and `AltAxis` axis, so holding it is holding ALT everywhere. The binding exists only in the running game and is re-applied on every start and every load. A key the game already binds, a modifier key, or ALT itself is refused, and B is used instead. The mod checks itself: whenever the key is down, the pawn's `alt_pressed_b` must be true. Otherwise it repairs the binding, up to 5 times per run. |
 | **Where you see it** | In play. The Mod page's "Keyboard" block shows the key, whether it is bound, and how often it was seen counting as ALT. |
-| **Settings** | "A key for ALT" switch; "Key that counts as ALT". |
+| **Settings** | "A key for ALT" switch; "Key that counts as ALT". In the game's own Settings tab since 2026-12-13: "The key that stands in for ALT", a row of six keys the game has no use for (B, N, J, L, Y, Caps Lock). |
 | **Status** | Live, confirmed in play (also after a restart). |
 | **Fragility** | **Low.** It relies on: |
 | | - `/Script/Engine.Default__InputSettings` (`ActionMappings`, `AxisMappings`, `AddActionMapping`, `AddAxisMapping`, `ForceRebuildKeymaps`; the struct field spelled `scale`) |

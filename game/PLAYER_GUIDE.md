@@ -336,7 +336,7 @@ Which effects of the weather have been tried (section 6) is not a record of one 
 | Ctrl+K | in the town | opens the card of the villager under the cursor; with a card open, follows them; while following, stops (section 1) |
 | left click | in the town | with the magnifying glass, on a villager: their card, and the camera follows them; on the "Stop following" button: ends the follow. Needs the card's switches (section 1) |
 
-"Key that counts as ALT" takes a letter, or a name such as CapsLock, and works at once. A key the game already uses, Ctrl, Shift and the like, or ALT itself is refused, and B is used instead. The two letters under "Retinue skill tree", and the card's `KEY` under "All settings", take effect at the next start of the game. They are not checked against the game's own keys; only a Ctrl letter another mod has already taken is refused (Ctrl+J and Ctrl+H belong to UE4SS). Pick letters the game does not use with Ctrl.
+The key that counts as ALT is chosen in the game itself: Settings, Mods, "ALT on another key", "The key that stands in for ALT" (B, N, J, L, Y or Caps Lock: keys the game has no use for). In the editor, "Key that counts as ALT" takes any letter, or a name such as CapsLock. Either way it works at once. A key the game already uses, Ctrl, Shift and the like, or ALT itself is refused, and B is used instead. The two letters under "Retinue skill tree", and the card's `KEY` under "All settings", take effect at the next start of the game. They are not checked against the game's own keys; only a Ctrl letter another mod has already taken is refused (Ctrl+J and Ctrl+H belong to UE4SS). Pick letters the game does not use with Ctrl.
 
 ## 10. The Mod page
 

@@ -281,9 +281,15 @@ local CATALOG = {
       { key = "noticeSeconds", label = "How long an answer stays on screen", unit = "s", min = 2, max = 60, step = 1 },
     } },
   { module = "keys", title = "ALT on another key",
-    about = "Gives ALT a second key: hold it wherever the game asks for ALT. The key itself is chosen in the Domesday editor.",
+    about = "Gives ALT a second key: hold it wherever the game asks for ALT, for example to remove a road with the road tool.",
     rows = {
       { key = "ENABLED", label = "Active", help = "Off: the extra key is taken away and only ALT itself works." },
+      -- (2026-12-13) the key itself, which until now only the editor could set. The six are keys the game has no use
+      -- for (asked of the running game, 0.8.117: B I J K L N O Y, Caps Lock and some signs are free; K is left out
+      -- because this mod's own Ctrl+K uses it). A key set by hand in data\settings.lua or in the editor still works:
+      -- then no button is lit.
+      { key = "ALT_KEY", label = "The key that stands in for ALT", help = "Hold this key wherever the game asks for ALT. A key the game already uses for something else is refused, and B is used instead.",
+        choices = { { "B", "B" }, { "N", "N" }, { "J", "J" }, { "L", "L" }, { "Y", "Y" }, { "CapsLock", "Caps Lock" } } },
     } },
   -- Round 4 (2026-12-06, research\mods_enabled_audit.md): the mods that had settings but no entry here, so the tab
   -- never listed them. about = nil: the plugin's own "about" (already in its language files) is shown; help = nil:
