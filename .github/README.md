@@ -56,6 +56,7 @@ every feature: [`game/MASTER_FEATURES.md`](../game/MASTER_FEATURES.md).
 
 ## Licence
 
-No licence has been chosen yet. Until one is added, the code is published for reading and all rights are reserved.
+MIT: see [`LICENSE`](../LICENSE). It covers this project's own code and texts. UE4SS has its own MIT licence (see
+`THIRD_PARTY.md`); nothing of the game is included.
 
 Manor Lords belongs to Slavic Magic and Hooded Horse. This project is not affiliated with them.
