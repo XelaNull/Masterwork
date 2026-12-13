@@ -1,0 +1,20 @@
+-- German (de_DE): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Ausbildung",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Vasallen üben mit der Zeit, schneller, solange sie gesammelt sind, und nach jeder Schlacht: Nahkampfübung hebt Angriff und Schild, Bogenübung den Fernangriff der Männer mit Bogen, jeweils bis zu +10%.",
+    ["attack bonus at the melee cap (+10%)"] = "Angriffsbonus bei voller Nahkampfübung (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "Schildbonus bei voller Nahkampfübung (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "Fernangriffsbonus bei voller Bogenübung (+10%)",
+    ["the most attack that melee training can add"] = "höchstens so viel Angriff bringt die Nahkampfübung",
+    ["the most block that melee training can add"] = "höchstens so viel Schild bringt die Nahkampfübung",
+    ["the most ranged attack that archery training can add"] = "höchstens so viel Fernangriff bringt die Bogenübung",
+    ["melee {have} of {cap}"] = "Nahkampf {have} von {cap}",
+    ["archery {have} of {cap}"] = "Bogen {have} von {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% Angriff und Schild",
+    ["+{pct}% attack"] = "+{pct}% Angriff",
+    ["+{pct}% block"] = "+{pct}% Schild",
+    ["+{pct}% ranged attack"] = "+{pct}% Fernangriff",
+    ["drilling"] = "übt",
+    ["at rest"] = "ruht",
+    ["Soldier training"] = "Soldatenausbildung",
+}

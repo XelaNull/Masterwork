@@ -1,0 +1,20 @@
+-- Czech (cs_CZ): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Výcvik",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Členové družiny se časem cvičí, rychleji při shromáždění a po každé bitvě: výcvik v boji zblízka zvyšuje útok a blok, lukostřelba zvyšuje útok na dálku u mužů s lukem, každé až o +10%.",
+    ["attack bonus at the melee cap (+10%)"] = "bonus k útoku na stropu boje zblízka (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "bonus k bloku na stropu boje zblízka (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonus k útoku na dálku na stropu lukostřelby (+10%)",
+    ["the most attack that melee training can add"] = "nejvíce útoku, kolik může přidat výcvik v boji zblízka",
+    ["the most block that melee training can add"] = "nejvíce bloku, kolik může přidat výcvik v boji zblízka",
+    ["the most ranged attack that archery training can add"] = "nejvíce útoku na dálku, kolik může přidat výcvik v lukostřelbě",
+    ["melee {have} of {cap}"] = "boj zblízka {have} z {cap}",
+    ["archery {have} of {cap}"] = "lukostřelba {have} z {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% k útoku a bloku",
+    ["+{pct}% attack"] = "+{pct}% k útoku",
+    ["+{pct}% block"] = "+{pct}% k bloku",
+    ["+{pct}% ranged attack"] = "+{pct}% k útoku na dálku",
+    ["drilling"] = "cvičí",
+    ["at rest"] = "odpočívá",
+    ["Soldier training"] = "Výcvik vojáků",
+}

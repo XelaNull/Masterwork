@@ -1,0 +1,8 @@
+-- Polish (pl_PL): Domesday texts of popups. Keys are the English (research\i18n\source\popups.txt).
+return {
+    ["Tidier messages"] = "Porządniejsze wiadomości",
+    ["The empty 'Royal Tax increased' box gets real words and the new amount, and shows at most once in 180 days; blank black pictures go, and stacked message scrolls become one with a count."] = "Puste okno „Wzrosła danina monarsza” dostaje prawdziwą treść i nową kwotę i pojawia się najwyżej raz na 180 dni; puste czarne obrazki znikają, a stos zwojów wiadomości staje się jednym zwojem z licznikiem.",
+    ["The Crown has reassessed your lands. It now expects {n} silver from your treasury when the royal tax next falls due. The tax grows with your settlement; the tax screen shows what is owed."] = "Korona na nowo oszacowała twoje ziemie. Przy najbliższym terminie daniny monarszej oczekuje teraz {n} srebra z twojego skarbca. Danina rośnie wraz z twoją osadą; ile się należy, widać na ekranie „Podatki”.",
+    ["The Crown has reassessed your lands and raised the royal tax. The tax grows with your settlement; the tax screen shows what is owed."] = "Korona na nowo oszacowała twoje ziemie i podniosła daninę monarszą. Danina rośnie wraz z twoją osadą; ile się należy, widać na ekranie „Podatki”.",
+    ["The empty 'Royal Tax increased' box gets real words and the new amount, and no longer shows every time (once in 180 days unless you set it otherwise). Blank black pictures go, and a pile of message scrolls becomes one scroll with a count."] = "Puste okno „Wzrosła danina monarsza” dostaje prawdziwą treść i nową kwotę i nie pojawia się już za każdym razem (raz na 180 dni, chyba że ustawisz inaczej). Puste czarne obrazki znikają, a stos zwojów wiadomości staje się jednym zwojem z licznikiem.",
+}

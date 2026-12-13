@@ -1,0 +1,9 @@
+-- cs_CZ: Domesday texts of herd_growth.
+return {
+    ["Herd regrowth"] = "Dorůstání stád",
+    ["Herds of hares regrow at a pace that follows their size, like a real population: a half-full herd regrows fastest, a nearly empty one slowly, and the pace eases off as the herd nears full."] = "Stáda zajíců dorůstají tempem, které odpovídá jejich velikosti, jako skutečná populace: napůl plné stádo dorůstá nejrychleji, téměř prázdné pomalu a tempo se zvolňuje, jak se stádo blíží plnému stavu.",
+    ["Let each herd of hares regrow at a pace that follows its size. Off: the game's own pace."] = "Ať každé stádo zajíců dorůstá tempem, které odpovídá jeho velikosti. Vypnuto: vlastní tempo hry.",
+    ["Herds of hares are to regrow at a pace that follows their size, like a real population: a half-full herd fastest, a nearly empty one slowly. Not active yet in this version: it only watches, and herds regrow at the game's own pace."] = "Stáda zajíců mají dorůstat tempem, které odpovídá jejich velikosti, jako skutečná populace: napůl plné stádo nejrychleji, téměř prázdné pomalu. V této verzi zatím neaktivní: mod se jen dívá a stáda dorůstají vlastním tempem hry.",
+    ["Let each herd of hares regrow at a pace that follows its size (not active yet in this version: it only watches). Off: the game's own pace."] = "Ať každé stádo zajíců dorůstá tempem, které odpovídá jeho velikosti (v této verzi zatím neaktivní: mod se jen dívá). Vypnuto: vlastní tempo hry.",
+    ["How fast a half-full herd regrows, against the game's own pace (1 about the same, 2 about twice as fast; now and then a herd waits a little so that the others keep their pace). Emptier and fuller herds regrow slower than this."] = "Jak rychle dorůstá napůl plné stádo oproti vlastnímu tempu hry (1: asi stejně, 2: asi dvakrát rychleji; čas od času stádo chvíli počká, aby si ostatní udržela své tempo). Prázdnější i plnější stáda dorůstají pomaleji.",
+}

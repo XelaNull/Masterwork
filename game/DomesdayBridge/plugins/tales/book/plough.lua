@@ -1,0 +1,238 @@
+-- The Ploughing Match: a spring tale for the Domesday tales, with a wager against a neighbouring lord's village.
+-- Plain data; amounts for a village of 40, scaled. Goods: 28 ale. {lord} reads "your neighbour" when no lord is known.
+--
+--   challenge   Master Odo writes: their ploughman against yours, Lady Day, forty rules
+--   dunstan     your ploughman's terms: oats for the oxen, and nobody speaks to them on the day
+--   spy         a man from the other village in Dunstan's byre, with a measuring string and a carrot
+--   match       Lady Day: protest the coulter, let the furrows speak, or sharpen your own
+--   won / lost  Odo measures four times
+--   rematch     (a year on) forty-one rules, and long memories
+
+return {
+    id = "plough",
+    title = "The Ploughing Match",
+    kind = "seasonal",
+    summary = "A neighbouring lord's steward says their ploughman cuts a straighter furrow than any of yours.",
+    answerDays = 15,
+
+    cast = {
+        odo = { name = "Master Odo Fitch", role = "steward to {lord}", regard = 0,
+            temper = { warmth = 0.3, greed = 0.5, pride = 0.8 },
+            about = "Pedantic, litigious, fond of precedent and of Latin he gets slightly wrong. Signs everything 'in haste'." },
+        godric = { name = "Godric the reeve", role = "the reeve", regard = 3,
+            temper = { warmth = 0.55, greed = 0.25, pride = 0.5 },
+            about = "Keeps the village's accounts on notched sticks and its worries in his head. Expects the worst, and is put out when it does not come." },
+        joan = { name = "Joan the alewife", role = "the alewife", regard = 2,
+            temper = { warmth = 0.6, greed = 0.55, pride = 0.5 },
+            about = "Brews the best ale in the valley and says so. Knows everything said in her alehouse, and most of what is thought." },
+        dunstan = { name = "Dunstan the ploughman", role = "the best ploughman in the village", regard = 2,
+            temper = { warmth = 0.5, greed = 0.3, pride = 0.75 },
+            about = "Says perhaps ten words a week to people and a great many to his oxen, Brock and Blossom, who listen." },
+    },
+
+    opens = {
+        when = { "all", { "people", ">=", 30 }, { "season", "spring" } },
+        earliestDay = 200,
+        weight = 8,
+    },
+
+    start = "challenge",
+
+    endings = {
+        declined = "The challenge was declined. Master Odo has filed it, with a note, in case it is ever needed.",
+        champions = "Dunstan won the ploughing match two springs running. His oxen are spoken of in two villages, in different tones.",
+        beaten = "The other village won the rematch. Dunstan has gone back to talking only to his oxen, who have forgiven him.",
+        feast_of_ploughs = "The two villages hold a feast of ploughs each Lady Day now, instead of a match. Nobody wins. Everyone eats.",
+        debts_paid = "The old wager was paid, with Odo's interest, and the ploughs were put away for good.",
+        retired = "Brock and Blossom were retired from matches. They plough your fields as straight as ever, with nobody watching.",
+        walkover = "Nobody answered the second challenge, and Master Odo declared a walkover, in writing, at length.",
+        lapsed = "The ploughing match was talked of, and never ploughed.",
+    },
+
+    nodes = {
+        challenge = {
+            title = "A challenge of ploughs",
+            herald = "A letter from a neighbour's steward, about furrows.",
+            speaker = "odo",
+            text = "Master Odo Fitch writes for {lord} that their ploughman, one Fulk, cuts a straighter furrow than any man in your lands. He proposes a match on Lady Day, with a wager of {s:20} silver a side. He encloses the rules. There are forty of them, and a short note on the thirty-first, which concerns oxen of bad character.",
+            quips = {
+                even = { "The letter is signed 'in haste'. It is eleven pages long." },
+            },
+            silent = "decline",
+            choices = {
+                { id = "accept", label = "Accept, for {s:20} silver a side",
+                    needs = { "silver", ">=", 20 }, why = "You have not {s:20} silver to wager.",
+                    effects = { { "flag", "plough.wager" }, { "regard", "odo", 2 } }, go = "dunstan",
+                    say = "Odo writes back by return to acknowledge your acceptance, and to add a forty-first rule." },
+                { id = "ale", label = "Accept, but wager ale, not silver",
+                    needs = { "goods", 28, ">=", 10 }, why = "There is not enough ale in the stores ({s:10} wanted).",
+                    effects = { { "flag", "plough.ale_wager" }, { "regard", "joan", 2 } }, go = "dunstan",
+                    say = "Odo accepts the ale on behalf of his lord, noting that ale is not mentioned in the rules, and must be added.", speaker = "odo" },
+                { id = "decline", label = "Decline: your ploughmen have fields to plough",
+                    effects = { { "regard", "odo", -2 }, { "lord", "this", -1 }, { "ends", "declined" } },
+                    say = "Odo replies that he quite understands, and that he will tell his lord you were afraid, in the kindest possible terms." },
+            },
+        },
+
+        dunstan = {
+            title = "The ploughman's terms",
+            herald = "Dunstan the ploughman has conditions.",
+            speaker = "dunstan",
+            text = "Dunstan, your best ploughman, hears of the match in silence, which is how he hears most things. Then he says nine words: his oxen must have oats for a month, and nobody is to speak to them on the day. Brock and Blossom, behind him, look at you as if the oats were their idea.",
+            silent = "trust",
+            choices = {
+                { id = "oats", label = "Feed the oxen on oats ({s:8} silver)",
+                    needs = { "silver", ">=", 8 }, why = "You have not {s:8} silver to spare.",
+                    effects = { { "silver", -8 }, { "regard", "dunstan", 3 }, { "flag", "plough.oats" }, { "later", 15, 30, "spy" } },
+                    say = "Dunstan nods. The oxen eat the oats with the solemn pleasure of beasts who know what is expected of them.",
+                    remember = "You fed his oxen on oats." },
+                { id = "plan", label = "Let Godric draw up a training plan",
+                    effects = { { "regard", "godric", 2 }, { "regard", "dunstan", -2 }, { "flag", "plough.plan" }, { "later", 15, 30, "spy" } },
+                    say = "Godric draws up a plan on four sticks. Dunstan reads it, says one word, and follows it to the letter out of spite." },
+                { id = "trust", label = "Trust Dunstan and his oxen as they are",
+                    effects = { { "regard", "dunstan", 1 }, { "later", 15, 30, "spy" } },
+                    say = "Dunstan says nothing, which Godric explains is a great compliment." },
+            },
+        },
+
+        spy = {
+            title = "A stranger in the byre",
+            herald = "Godric has caught a man in Dunstan's byre.",
+            speaker = "godric",
+            text = "Godric caught a man from the other village in Dunstan's byre at night. The man says he was lost. He was holding a measuring string, a slate with figures on it, and a carrot. Brock had eaten the carrot by the time Godric arrived, so it is not clear who was bribing whom.",
+            silent = "send",
+            choices = {
+                { id = "send", label = "Send him home with his string",
+                    effects = { { "regard", "odo", 2 }, { "later", 5, 10, "match" } },
+                    say = "He goes home with his string and his slate. Odo writes to thank you for returning 'a man who was lost', and underlines lost." },
+                { id = "complain", label = "Write to Odo about it, at length",
+                    effects = { { "regard", "odo", -2 }, { "flag", "plough.spy_caught" }, { "later", 5, 10, "match" } },
+                    say = "You write three pages. Odo replies with nine, citing a precedent about a lost shepherd in the reign of a king nobody has heard of." },
+                { id = "mislead", label = "Let him see, and tell him Brock is lame",
+                    effects = { { "flag", "plough.misled" }, { "regard", "dunstan", 1 }, { "later", 5, 10, "match" } },
+                    say = "Dunstan, coached, says three sad words about Brock's leg. Brock, uncoached, limps beautifully. The spy goes home pleased." },
+            },
+        },
+
+        match = {
+            title = "Lady Day",
+            herald = "The ploughs are at the boundary field.",
+            speaker = "godric",
+            text = "Lady Day. Both villages line the boundary field. Master Odo arrives with a measuring rod and the forty-one rules. Fulk's oxen look suspiciously fresh, and Godric whispers that Fulk's coulter was sharpened this morning, which is against rule twenty-three. Dunstan says nothing to anyone, as agreed.",
+            variants = {
+                { when = { "flag", "plough.oats" }, add = "Brock and Blossom, on a month of oats, are in high spirits, and so is the field." },
+                { when = { "flag", "plough.plan" }, add = "Dunstan has followed Godric's plan exactly, and is no longer speaking to Godric either." },
+                { when = { "flag", "plough.misled" }, add = "The other village has heard Brock is lame, and has wagered heavily on it." },
+            },
+            quips = {
+                even = { "Joan has set up a barrel at the edge of the field, on neutral ground, at both villages' prices." },
+            },
+            silent = "furrows",
+            choices = {
+                { id = "protest", label = "Protest the coulter under rule twenty-three",
+                    effects = { { "regard", "odo", -3 } },
+                    chance = { p = 0.45, mods = { { { "flag", "plough.oats" }, 0.1 } },
+                        good = { go = "won", say = "Odo reads rule twenty-three aloud twice and, to his own visible pain, rules against his own man." },
+                        bad = { go = "lost", say = "Odo rules that rule twenty-three does not apply on feast days, under rule thirty-eight. Fulk ploughs on." } } },
+                { id = "furrows", label = "Say nothing. Let the furrows speak.",
+                    chance = { p = 0.5, mods = { { { "flag", "plough.oats" }, 0.15 }, { { "regard", "dunstan", ">=", 5 }, 0.1 }, { { "flag", "plough.misled" }, 0.1 } },
+                        good = { go = "won", say = "Dunstan's furrow runs straight as a sermon. Fulk's wanders near the hedge, where his oxen saw a cow they knew." },
+                        bad = { go = "lost", say = "Fulk's furrow is a thing of beauty. Halfway down, Brock and Blossom stop to consider the view." } } },
+                { id = "sharpen", label = "Have Dunstan's coulter sharpened too, quickly",
+                    effects = { { "flag", "plough.sharpened" } },
+                    chance = { p = 0.6, mods = { { { "flag", "plough.oats" }, 0.1 } },
+                        good = { go = "won", say = "The sharpened coulter cuts like a knife through butter. Odo watches it with narrowed eyes and a pencil." },
+                        bad = { go = "lost", say = "The coulter is sharp, the oxen are startled, and the furrow goes in a direction Dunstan describes in four words." } } },
+            },
+        },
+
+        won = {
+            title = "The straighter furrow",
+            herald = "Master Odo has measured the furrows.",
+            speaker = "odo",
+            text = "Master Odo measures both furrows four times, writes for an hour, and concedes, in writing, that your ploughman has won. Fulk shakes Dunstan's hand. Dunstan says 'Good furrow' to Fulk, which is the longest speech anyone in the village has heard him make.",
+            variants = {
+                { when = { "flag", "plough.sharpened" }, add = "Odo adds a note on the matter of your coulter, which he will raise at the proper time." },
+            },
+            silent = { effects = { { "flag", "plough.won" }, { "later", 330, 400, "rematch" } },
+                say = "Nobody went to collect the wager. Odo holds it 'in trust', pending an appeal that nobody has made." },
+            choices = {
+                { id = "collect", label = "Collect the wager ({s:20} silver)",
+                    when = { "flag", "plough.wager" },
+                    effects = { { "silver", 20 }, { "flag", "plough.won" }, { "regard", "dunstan", 2 }, { "later", 330, 400, "rematch" } },
+                    say = "Odo pays the wager coin by coin, counting aloud in Latin, slightly wrongly. You do not correct him." },
+                { id = "collect_ale", label = "Collect the wager in ale",
+                    when = { "flag", "plough.ale_wager" },
+                    effects = { { "goods", 28, 10 }, { "flag", "plough.won" }, { "regard", "joan", 1 }, { "later", 330, 400, "rematch" } },
+                    say = "The ale arrives on a cart, with a note from Odo on its quality, which Joan reads and laughs at." },
+                { id = "generous", label = "Waive the wager, and drink with Fulk",
+                    effects = { { "regard", "odo", 4 }, { "lord", "this", 3 }, { "flag", "plough.won" }, { "later", 330, 400, "rematch" } },
+                    say = "The two villages drink together at Joan's barrel. Odo, after the third cup, explains all forty-one rules, and nobody minds.",
+                    remember = "You waived the ploughing wager." },
+            },
+        },
+
+        lost = {
+            title = "The crooked furrow",
+            herald = "The other village has won the match.",
+            speaker = "odo",
+            text = "Fulk ploughs a furrow so straight that Master Odo weeps, or says he has something in his eye. Dunstan's oxen finish their furrow eventually, in their own time. Odo measures both four times anyway, for form's sake, and writes that the matter is beyond dispute. He then waits to see whether you will dispute it.",
+            silent = { effects = { { "regard", "odo", -3 }, { "flag", "plough.lost" }, { "flag", "plough.unpaid" }, { "later", 330, 400, "rematch" } },
+                say = "The wager went unpaid. Odo wrote three letters about it, each longer than the last." },
+            choices = {
+                { id = "pay", label = "Pay the wager with good grace ({s:20} silver)",
+                    when = { "flag", "plough.wager" },
+                    needs = { "silver", ">=", 20 }, why = "You have not {s:20} silver to pay with.",
+                    effects = { { "silver", -20 }, { "lord", "this", 2 }, { "regard", "odo", 2 }, { "flag", "plough.lost" }, { "later", 330, 400, "rematch" } },
+                    say = "Odo receives the silver graciously, and the next day sends a receipt, a copy of the receipt, and an index." },
+                { id = "pay_ale", label = "Pay the wager in ale",
+                    when = { "flag", "plough.ale_wager" },
+                    needs = { "goods", 28, ">=", 10 }, why = "There is not enough ale in the stores ({s:10} wanted).",
+                    effects = { { "goods", 28, -10 }, { "lord", "this", 2 }, { "flag", "plough.lost" }, { "later", 330, 400, "rematch" } },
+                    say = "The ale goes over the boundary on a cart. Joan watches it go as a mother watches a son leave for the wars." },
+                { id = "dispute", label = "Dispute it: Fulk's oxen were fresh",
+                    effects = { { "regard", "odo", -4 }, { "honour", -1 }, { "flag", "plough.lost" }, { "flag", "plough.disputed" }, { "later", 330, 400, "rematch" } },
+                    say = "Odo is delighted. He has not had a good dispute since the matter of the heron. He drafts a reply that night." },
+            },
+        },
+
+        rematch = {
+            title = "Lady Day again",
+            herald = "Master Odo writes again, about ploughs.",
+            speaker = "odo",
+            await = { "season", "spring" },
+            awaitDays = 150,
+            text = "Lady Day comes round again, and so does Master Odo, with a rematch, a wager of {s:15} silver a side, and forty-two rules.",
+            variants = {
+                { when = { "flag", "plough.won" }, add = "Fulk has trained all winter, and {lord} has bought him new oxen. Dunstan has bought nothing and says nothing, which Godric finds ominous." },
+                { when = { "flag", "plough.lost" }, add = "Dunstan has spoken of nothing else all year, to his oxen." },
+                { when = { "flag", "plough.disputed" }, add = "Rule forty-two concerns disputes, and is mostly about you." },
+                { when = { "flag", "plough.unpaid" }, add = "He begins by reminding you of last year's wager, with interest worked out in Latin." },
+                { when = { "flag", "plough.spy_caught" }, add = "He promises that nobody will be lost in your byres this year." },
+            },
+            silent = { effects = { { "lord", "this", -1 }, { "ends", "walkover" } },
+                say = "Nobody answered. Master Odo declared a walkover in your absence, and had it read aloud in both villages." },
+            choices = {
+                { id = "again", label = "Plough again, for {s:15} silver a side",
+                    needs = { "silver", ">=", 15 }, why = "You have not {s:15} silver to wager.",
+                    chance = { p = 0.5, mods = { { { "regard", "dunstan", ">=", 5 }, 0.1 }, { { "flag", "plough.lost" }, 0.1 }, { { "flag", "plough.won" }, -0.05 } },
+                        good = { effects = { { "silver", 15 }, { "regard", "dunstan", 3 },
+                            { "chronicle", "Dunstan the ploughman won the Lady Day match against the next village." }, { "ends", "champions" } },
+                            say = "Dunstan ploughs as if the field had insulted him. Odo measures the furrow six times and gives up in Latin." },
+                        bad = { effects = { { "silver", -15 }, { "lord", "this", 1 }, { "ends", "beaten" } },
+                            say = "Fulk's new oxen are very good oxen. Dunstan says one word, which is 'oxen', and goes home." } } },
+                { id = "feast", label = "Propose a feast of ploughs instead",
+                    effects = { { "wealth", -5 }, { "regard", "odo", 3 }, { "lord", "this", 3 }, { "ends", "feast_of_ploughs" } },
+                    say = "Odo is suspicious, then pleased, then drafts rules for the feast. There are only twelve. He calls it a holiday." },
+                { id = "settle", label = "Pay last year's wager, with Odo's interest ({s:25} silver)",
+                    when = { "flag", "plough.unpaid" },
+                    needs = { "silver", ">=", 25 }, why = "You have not {s:25} silver to spare.",
+                    effects = { { "silver", -25 }, { "regard", "odo", 5 }, { "unflag", "plough.unpaid" }, { "ends", "debts_paid" } },
+                    say = "Odo accepts the silver and the interest, and withdraws rule forty-two, with real regret." },
+                { id = "retire", label = "Brock and Blossom are retiring",
+                    effects = { { "regard", "dunstan", -1 }, { "ends", "retired" } },
+                    say = "Dunstan accepts it in silence. The oxen seem relieved, and go back to ploughing without an audience." },
+            },
+        },
+    },
+}

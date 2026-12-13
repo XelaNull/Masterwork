@@ -1,0 +1,20 @@
+-- Hungarian (hu_HU): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Kiképzés",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "A csatlósok idővel gyakorlatoznak, gyorsabban, amíg mozgósítva vannak, és minden csata után: a közelharci kiképzés a támadást és a hárítást, az íjászat az íjas emberek távolsági támadását növeli, mindkettő legfeljebb +10%-kal.",
+    ["attack bonus at the melee cap (+10%)"] = "támadásbónusz a közelharci csúcson (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "hárításbónusz a közelharci csúcson (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "távolsági támadásbónusz az íjászati csúcson (+10%)",
+    ["the most attack that melee training can add"] = "a legtöbb támadás, amennyit a közelharci kiképzés adhat",
+    ["the most block that melee training can add"] = "a legtöbb hárítás, amennyit a közelharci kiképzés adhat",
+    ["the most ranged attack that archery training can add"] = "a legtöbb távolsági támadás, amennyit az íjászkiképzés adhat",
+    ["melee {have} of {cap}"] = "közelharc {have}/{cap}",
+    ["archery {have} of {cap}"] = "íjászat {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% támadás és hárítás",
+    ["+{pct}% attack"] = "+{pct}% támadás",
+    ["+{pct}% block"] = "+{pct}% hárítás",
+    ["+{pct}% ranged attack"] = "+{pct}% távolsági támadás",
+    ["drilling"] = "gyakorol",
+    ["at rest"] = "pihen",
+    ["Soldier training"] = "Katonai kiképzés",
+}

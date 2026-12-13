@@ -1,0 +1,9 @@
+-- tr_TR: Domesday texts of herd_growth.
+return {
+    ["Herd regrowth"] = "Sürülerin çoğalması",
+    ["Herds of hares regrow at a pace that follows their size, like a real population: a half-full herd regrows fastest, a nearly empty one slowly, and the pace eases off as the herd nears full."] = "Tavşan sürüleri, gerçek bir nüfus gibi, büyüklüklerine göre bir hızla yeniden çoğalır: yarı dolu bir sürü en hızlı, neredeyse boş olanı yavaş çoğalır; sürü dolmaya yaklaştıkça hız azalır.",
+    ["Let each herd of hares regrow at a pace that follows its size. Off: the game's own pace."] = "Her tavşan sürüsü büyüklüğüne göre bir hızla yeniden çoğalsın. Kapalı: oyunun kendi hızı.",
+    ["Herds of hares are to regrow at a pace that follows their size, like a real population: a half-full herd fastest, a nearly empty one slowly. Not active yet in this version: it only watches, and herds regrow at the game's own pace."] = "Tavşan sürülerinin, gerçek bir nüfus gibi, büyüklüklerine göre bir hızla yeniden çoğalması amaçlanıyor: yarı dolu bir sürü en hızlı, neredeyse boş olanı yavaş. Bu sürümde henüz etkin değil: yalnızca izler ve sürüler oyunun kendi hızıyla çoğalır.",
+    ["Let each herd of hares regrow at a pace that follows its size (not active yet in this version: it only watches). Off: the game's own pace."] = "Her tavşan sürüsü büyüklüğüne göre bir hızla yeniden çoğalsın (bu sürümde henüz etkin değil: yalnızca izler). Kapalı: oyunun kendi hızı.",
+    ["How fast a half-full herd regrows, against the game's own pace (1 about the same, 2 about twice as fast; now and then a herd waits a little so that the others keep their pace). Emptier and fuller herds regrow slower than this."] = "Yarı dolu bir sürünün, oyunun kendi hızına göre ne kadar hızlı çoğaldığı (1 aşağı yukarı aynı, 2 yaklaşık iki kat hızlı; ara sıra bir sürü biraz bekler ki ötekiler hızını korusun). Daha boş ve daha dolu sürüler bundan yavaş çoğalır.",
+}

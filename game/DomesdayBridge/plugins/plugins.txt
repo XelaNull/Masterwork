@@ -1,0 +1,5 @@
+# Domesday plugins: the folder name of each plugin to run, one per line.
+# A line starting with # is off. The samples: popwatch (reads only) and windfall (puts firewood in the store
+# after storms). _template is a starting point to copy, not a plugin to run. See PLUGINS.md.
+# popwatch
+# windfall

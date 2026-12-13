@@ -1,0 +1,20 @@
+-- Spanish (es_ES): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Entrenamiento",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Los miembros de la hueste se entrenan con el tiempo, más deprisa mientras están convocados y tras cada batalla: el entrenamiento cuerpo a cuerpo aumenta el ataque y el escudo, y la arquería el ataque a distancia de quienes llevan arco, hasta un +10% cada uno.",
+    ["attack bonus at the melee cap (+10%)"] = "bonificación de ataque en el tope cuerpo a cuerpo (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "bonificación de escudo en el tope cuerpo a cuerpo (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonificación de ataque a distancia en el tope de arquería (+10%)",
+    ["the most attack that melee training can add"] = "el máximo de ataque que puede sumar el entrenamiento cuerpo a cuerpo",
+    ["the most block that melee training can add"] = "el máximo de escudo que puede sumar el entrenamiento cuerpo a cuerpo",
+    ["the most ranged attack that archery training can add"] = "el máximo de ataque a distancia que puede sumar el entrenamiento de arquería",
+    ["melee {have} of {cap}"] = "lucha {have}/{cap}",
+    ["archery {have} of {cap}"] = "arco {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% ataque y escudo",
+    ["+{pct}% attack"] = "+{pct}% ataque",
+    ["+{pct}% block"] = "+{pct}% escudo",
+    ["+{pct}% ranged attack"] = "+{pct}% ataque a distancia",
+    ["drilling"] = "en armas",
+    ["at rest"] = "en reposo",
+    ["Soldier training"] = "Entrenamiento de soldados",
+}

@@ -1,0 +1,20 @@
+-- Italian (it_IT): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Addestramento",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "I gregari si addestrano col tempo, più in fretta quando sono radunati e dopo ogni battaglia: l'addestramento in mischia aumenta Attacco e Blocco, il tiro con l'arco aumenta l'attacco a distanza di chi porta un arco, fino a +10% ciascuno.",
+    ["attack bonus at the melee cap (+10%)"] = "bonus di Attacco al massimo della mischia (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "bonus di Blocco al massimo della mischia (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonus di attacco a distanza al massimo del tiro con l'arco (+10%)",
+    ["the most attack that melee training can add"] = "il massimo di Attacco che l'addestramento in mischia può aggiungere",
+    ["the most block that melee training can add"] = "il massimo di Blocco che l'addestramento in mischia può aggiungere",
+    ["the most ranged attack that archery training can add"] = "il massimo di attacco a distanza che l'addestramento al tiro con l'arco può aggiungere",
+    ["melee {have} of {cap}"] = "mischia {have}/{cap}",
+    ["archery {have} of {cap}"] = "tiro con l'arco {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% attacco e blocco",
+    ["+{pct}% attack"] = "+{pct}% attacco",
+    ["+{pct}% block"] = "+{pct}% blocco",
+    ["+{pct}% ranged attack"] = "+{pct}% attacco a distanza",
+    ["drilling"] = "in armi",
+    ["at rest"] = "a riposo",
+    ["Soldier training"] = "Addestramento dei soldati",
+}

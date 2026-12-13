@@ -1,0 +1,20 @@
+-- Japanese (ja_JA): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "訓練",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "家臣は時とともに鍛えられ、集結中や戦闘の後にはより早く伸びる。近接訓練は攻撃力と盾を、弓術訓練は弓を持つ者の遠隔攻撃を上げる。いずれも最大+10%。",
+    ["attack bonus at the melee cap (+10%)"] = "近接訓練上限時の攻撃力ボーナス（+10%）",
+    ["block bonus at the melee cap (+10%)"] = "近接訓練上限時の盾ボーナス（+10%）",
+    ["ranged attack bonus at the archery cap (+10%)"] = "弓術訓練上限時の遠隔攻撃ボーナス（+10%）",
+    ["the most attack that melee training can add"] = "近接訓練で加わる攻撃力の上限",
+    ["the most block that melee training can add"] = "近接訓練で加わる盾の上限",
+    ["the most ranged attack that archery training can add"] = "弓術訓練で加わる遠隔攻撃の上限",
+    ["melee {have} of {cap}"] = "近接 {have}/{cap}",
+    ["archery {have} of {cap}"] = "弓術 {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% 攻撃力と盾",
+    ["+{pct}% attack"] = "+{pct}% 攻撃力",
+    ["+{pct}% block"] = "+{pct}% 盾",
+    ["+{pct}% ranged attack"] = "+{pct}% 遠隔攻撃",
+    ["drilling"] = "教練中",
+    ["at rest"] = "休息中",
+    ["Soldier training"] = "兵の訓練",
+}

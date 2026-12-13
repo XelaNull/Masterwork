@@ -1,0 +1,20 @@
+-- Brazilian Portuguese (pt_BR): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Treinamento",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Os vassalos treinam com o tempo, mais rápido quando convocados e após cada batalha: o treino corpo a corpo aumenta o ataque e o escudo, e a arquearia aumenta o ataque à distância de quem tem arco, até +10% cada.",
+    ["attack bonus at the melee cap (+10%)"] = "bônus de ataque no limite corpo a corpo (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "bônus de escudo no limite corpo a corpo (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bônus de ataque à distância no limite de arquearia (+10%)",
+    ["the most attack that melee training can add"] = "o máximo de ataque que o treino corpo a corpo pode somar",
+    ["the most block that melee training can add"] = "o máximo de escudo que o treino corpo a corpo pode somar",
+    ["the most ranged attack that archery training can add"] = "o máximo de ataque à distância que o treino de arquearia pode somar",
+    ["melee {have} of {cap}"] = "corpo a corpo {have}/{cap}",
+    ["archery {have} of {cap}"] = "arco {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% ataque e escudo",
+    ["+{pct}% attack"] = "+{pct}% ataque",
+    ["+{pct}% block"] = "+{pct}% escudo",
+    ["+{pct}% ranged attack"] = "+{pct}% ataque à distância",
+    ["drilling"] = "em armas",
+    ["at rest"] = "em repouso",
+    ["Soldier training"] = "Treino dos soldados",
+}

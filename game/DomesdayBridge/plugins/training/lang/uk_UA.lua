@@ -1,0 +1,20 @@
+-- Ukrainian (uk_UA): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Вишкіл",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Дружинники вправляються з часом, швидше — коли зібрані та після кожної битви: вишкіл ближнього бою підвищує атаку й блок, стрільба — дальню атаку у воїнів із луком, до +10% кожен.",
+    ["attack bonus at the melee cap (+10%)"] = "бонус до атаки на межі вишколу ближнього бою (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "бонус до блоку на межі вишколу ближнього бою (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "бонус до дальньої атаки на межі вишколу стрільби (+10%)",
+    ["the most attack that melee training can add"] = "найбільша надбавка до атаки від вишколу ближнього бою",
+    ["the most block that melee training can add"] = "найбільша надбавка до блоку від вишколу ближнього бою",
+    ["the most ranged attack that archery training can add"] = "найбільша надбавка до дальньої атаки від вишколу стрільби",
+    ["melee {have} of {cap}"] = "ближній бій {have} з {cap}",
+    ["archery {have} of {cap}"] = "стрільба {have} з {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% до атаки й блоку",
+    ["+{pct}% attack"] = "+{pct}% до атаки",
+    ["+{pct}% block"] = "+{pct}% до блоку",
+    ["+{pct}% ranged attack"] = "+{pct}% до дальньої атаки",
+    ["drilling"] = "вправи",
+    ["at rest"] = "спочинок",
+    ["Soldier training"] = "Вишкіл воїнів",
+}

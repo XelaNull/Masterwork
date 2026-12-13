@@ -1,0 +1,20 @@
+-- Dutch (nl_NL): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Training",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Volgelingen trainen met de tijd, sneller wanneer ze verzameld zijn en na elke veldslag: training in het man-tegen-mangevecht verhoogt aanval en blokkeren, boogschieten verhoogt de afstandsaanval van mannen met een boog, tot +10% elk.",
+    ["attack bonus at the melee cap (+10%)"] = "aanvalsbonus bij de grens van het man-tegen-mangevecht (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "blokkeerbonus bij de grens van het man-tegen-mangevecht (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonus op afstandsaanval bij de grens van het boogschieten (+10%)",
+    ["the most attack that melee training can add"] = "hoogstens zoveel aanval levert training in het man-tegen-mangevecht op",
+    ["the most block that melee training can add"] = "hoogstens zoveel blokkeren levert training in het man-tegen-mangevecht op",
+    ["the most ranged attack that archery training can add"] = "hoogstens zoveel afstandsaanval levert training in het boogschieten op",
+    ["melee {have} of {cap}"] = "handgemeen {have}/{cap}",
+    ["archery {have} of {cap}"] = "boogschieten {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% aanval en blokkeren",
+    ["+{pct}% attack"] = "+{pct}% aanval",
+    ["+{pct}% block"] = "+{pct}% blokkeren",
+    ["+{pct}% ranged attack"] = "+{pct}% afstandsaanval",
+    ["drilling"] = "oefent",
+    ["at rest"] = "rust",
+    ["Soldier training"] = "Soldatentraining",
+}

@@ -1,0 +1,89 @@
+# What Domesday's start-up window shows as the game starts (editor-launcher.ps1 reads this file).
+# Edit freely: no code needs to change. Keep it saved as UTF-8.
+#
+#   @banner <text>          one row of the big title, shown in gold (keep the rows the same width)
+#   @tagline <text>         the line under the title
+#   @version <text>         after the tagline; make-release.ps1 fills in {version} ("dev build" otherwise)
+#   == <Group> | <Colour>   starts a group. Colours: Yellow, Green, Cyan, Magenta, Red, Blue, White, Gray,
+#                           DarkYellow, DarkGreen, DarkCyan, DarkMagenta, DarkRed, DarkBlue
+#   - <text>                a line of the group
+#   + <text>                a line of the group, highlighted
+#   ? <text>                a placeholder: shown dim and marked "coming". Change ? to - once it is true.
+#
+# Keep a line under about 46 characters so that two columns fit side by side; longer lines wrap.
+# Every line must be true of the mod as shipped (see PLAYER_GUIDE.md and MASTER_FEATURES.md).
+
+@banner ██████╗  ██████╗ ███╗   ███╗███████╗███████╗██████╗  █████╗ ██╗   ██╗
+@banner ██╔══██╗██╔═══██╗████╗ ████║██╔════╝██╔════╝██╔══██╗██╔══██╗╚██╗ ██╔╝
+@banner ██║  ██║██║   ██║██╔████╔██║█████╗  ███████╗██║  ██║███████║ ╚████╔╝
+@banner ██║  ██║██║   ██║██║╚██╔╝██║██╔══╝  ╚════██║██║  ██║██╔══██║  ╚██╔╝
+@banner ██████╔╝╚██████╔╝██║ ╚═╝ ██║███████╗███████║██████╔╝██║  ██║   ██║
+@banner ╚═════╝  ╚═════╝ ╚═╝     ╚═╝╚══════╝╚══════╝╚═════╝ ╚═╝  ╚═╝   ╚═╝
+@tagline the Manor Lords mod companion
+@version {version}  ·  made for Manor Lords 0.8.117
+
+== Settlement and workers | Yellow
+- Every worker earns skill in their own trade
+- Five ranks, Novice to Master, kept per person
+- Faster crafting: up to +14 Labor Speed
+- Gardens, orchards, hives: up to 20% more
+- Ranks shown on panels, People tab, pop-ups
+
+== The land | Green
+- Farmhouses work only the fields you pick
+- Ox drivers learn; a beginner's ox balks
+- Hunting and fishing rest so stocks recover
+
+== The retinue | Red
+- Battle experience kept: up to +30% att/def
+- Melee and archery training grow with service
+- 30 of the 53 quirks now change a stat
+- Service records: battles, losses, new quirks
+- A skill tree: four tiers, twelve skills
+
+== Letters and lords | Cyan
+- Lords read your letters, answer, write first
+- Gifts, feasts, loans, oaths, marriage ties
+- Haggle over silver; your good name counts
+- Silence has a cost: requests lapse
+- Off at first: switch it on on the Mod page
+
+== Village events | Magenta
+- About thirty events, fitted to the season
+- Pedlars, pilgrims, poachers, wolves, old coin
+- Two answers each, every cost shown up front
+- Off at first: switch it on on the Mod page
+
+== Fixes to the game itself | Green
++ Royal Tax message: words, not a black box
++ "A New Message" numbers no longer pile up
++ Letter screen's "Current relations" filled in
++ Road removal (ALT) on a key you choose: B
++ Lords who never read letters now do
++ Retinue experience is kept, and it counts
++ Retinue screen: real skills, not padlocks
++ Quirks and training finally do something
++ Pictureless messages lose their black box
+
+== Messages | DarkYellow
+- Royal Tax message says what the Crown expects
+- ...at most once in 180 days, else accepted
+- Settled events' scrolls are cleared away
+
+== Weather | Blue
+- Four strengths: Off, Harsh, Brutal, Extreme
+- Thunderstorms with lightning fires, hail, gales
+- Floods, drought and wildfire
+- Great frosts, late frosts, years of wrath
+
+== Villagers and travellers | DarkCyan
+- Magnifying glass on a villager: a card, follow
+- Travelling companies that remember you
+- (companies can be watched; dealings come later)
+
+== The editor and your records | White
+- Your saves in the browser: map, soil, date
+- Move or add resources, write a new slot
+- Mod page: switch features, tune the dials
+- Live view of what each feature is doing
+- Records follow each save, autosaves too

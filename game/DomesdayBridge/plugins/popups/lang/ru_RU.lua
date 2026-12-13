@@ -1,0 +1,8 @@
+-- Russian (ru_RU): Domesday texts of popups. Keys are the English (research\i18n\source\popups.txt).
+return {
+    ["Tidier messages"] = "Опрятные сообщения",
+    ["The empty 'Royal Tax increased' box gets real words and the new amount, and shows at most once in 180 days; blank black pictures go, and stacked message scrolls become one with a count."] = "Пустое окно «Королевский налог повышен» получает настоящий текст и новую сумму и показывается не чаще раза в 180 дней; пустые черные картинки исчезают, а стопка свитков сообщений сводится к одному со счетчиком.",
+    ["The Crown has reassessed your lands. It now expects {n} silver from your treasury when the royal tax next falls due. The tax grows with your settlement; the tax screen shows what is owed."] = "Корона заново оценила ваши земли. Отныне, когда вновь придет срок королевского налога, она ждет из вашей казны {n} серебра. Налог растет вместе с поселением; сколько причитается, видно на вкладке «Налоги».",
+    ["The Crown has reassessed your lands and raised the royal tax. The tax grows with your settlement; the tax screen shows what is owed."] = "Корона заново оценила ваши земли и повысила королевский налог. Налог растет вместе с поселением; сколько причитается, видно на вкладке «Налоги».",
+    ["The empty 'Royal Tax increased' box gets real words and the new amount, and no longer shows every time (once in 180 days unless you set it otherwise). Blank black pictures go, and a pile of message scrolls becomes one scroll with a count."] = "Пустое окно «Королевский налог повышен» получает настоящий текст и новую сумму и больше не показывается каждый раз (раз в 180 дней, если не задать иначе). Пустые черные картинки исчезают, а стопка свитков сообщений сводится к одному свитку со счетчиком.",
+}

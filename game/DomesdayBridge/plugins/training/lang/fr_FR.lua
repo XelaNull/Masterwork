@@ -1,0 +1,20 @@
+-- French (fr_FR): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Entraînement",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Les gardes s'entraînent avec le temps, plus vite quand ils sont rassemblés et après chaque bataille : l'entraînement au corps à corps améliore l'Attaque et le Bouclier, le tir à l'arc améliore l'attaque à distance des hommes qui portent un arc, jusqu'à +10 % chacun.",
+    ["attack bonus at the melee cap (+10%)"] = "bonus d'Attaque au plafond du corps à corps (+10 %)",
+    ["block bonus at the melee cap (+10%)"] = "bonus de Bouclier au plafond du corps à corps (+10 %)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonus d'attaque à distance au plafond du tir à l'arc (+10 %)",
+    ["the most attack that melee training can add"] = "le plus d'Attaque que l'entraînement au corps à corps peut ajouter",
+    ["the most block that melee training can add"] = "le plus de Bouclier que l'entraînement au corps à corps peut ajouter",
+    ["the most ranged attack that archery training can add"] = "le plus d'attaque à distance que l'entraînement au tir à l'arc peut ajouter",
+    ["melee {have} of {cap}"] = "mêlée {have}/{cap}",
+    ["archery {have} of {cap}"] = "tir à l'arc {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct} % attaque/bouclier",
+    ["+{pct}% attack"] = "+{pct} % attaque",
+    ["+{pct}% block"] = "+{pct} % bouclier",
+    ["+{pct}% ranged attack"] = "+{pct} % attaque à distance",
+    ["drilling"] = "en armes",
+    ["at rest"] = "au repos",
+    ["Soldier training"] = "Entraînement des soldats",
+}

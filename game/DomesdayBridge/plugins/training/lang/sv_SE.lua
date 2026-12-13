@@ -1,0 +1,20 @@
+-- Swedish (sv_SE): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Träning",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Gardister tränar med tiden, snabbare när de är samlade och efter varje slag: närstridsträning höjer anfall och blockering, bågskytte höjer avståndsanfall för män med båge, upp till +10% vardera.",
+    ["attack bonus at the melee cap (+10%)"] = "anfallsbonus vid närstridstaket (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "blockeringsbonus vid närstridstaket (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "bonus för avståndsanfall vid bågskyttetaket (+10%)",
+    ["the most attack that melee training can add"] = "så mycket anfall kan närstridsträning som mest ge",
+    ["the most block that melee training can add"] = "så mycket blockering kan närstridsträning som mest ge",
+    ["the most ranged attack that archery training can add"] = "så mycket avståndsanfall kan bågskytteträning som mest ge",
+    ["melee {have} of {cap}"] = "närstrid {have} av {cap}",
+    ["archery {have} of {cap}"] = "bågskytte {have} av {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% anfall och blockering",
+    ["+{pct}% attack"] = "+{pct}% anfall",
+    ["+{pct}% block"] = "+{pct}% blockering",
+    ["+{pct}% ranged attack"] = "+{pct}% avståndsanfall",
+    ["drilling"] = "övar",
+    ["at rest"] = "vilar",
+    ["Soldier training"] = "Soldatträning",
+}

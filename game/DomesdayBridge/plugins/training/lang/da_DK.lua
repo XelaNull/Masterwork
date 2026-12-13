@@ -1,0 +1,20 @@
+-- Danish (da_DK): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Træning",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Følgere træner med tiden, hurtigere når de er samlet og efter hvert slag: nærkamptræning øger angreb og blokering, bueskydning øger fjernangreb for mænd med bue, op til +10% hver.",
+    ["attack bonus at the melee cap (+10%)"] = "angrebsbonus ved nærkampsloftet (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "blokeringsbonus ved nærkampsloftet (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "fjernangrebsbonus ved bueskydningsloftet (+10%)",
+    ["the most attack that melee training can add"] = "så meget angreb kan nærkamptræning højst give",
+    ["the most block that melee training can add"] = "så meget blokering kan nærkamptræning højst give",
+    ["the most ranged attack that archery training can add"] = "så meget fjernangreb kan bueskydningstræning højst give",
+    ["melee {have} of {cap}"] = "nærkamp {have} af {cap}",
+    ["archery {have} of {cap}"] = "bueskydning {have} af {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% angreb og blokering",
+    ["+{pct}% attack"] = "+{pct}% angreb",
+    ["+{pct}% block"] = "+{pct}% blokering",
+    ["+{pct}% ranged attack"] = "+{pct}% fjernangreb",
+    ["drilling"] = "øver",
+    ["at rest"] = "hviler",
+    ["Soldier training"] = "Soldatertræning",
+}

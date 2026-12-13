@@ -1,0 +1,20 @@
+-- Turkish (tr_TR): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Talim",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Vasallar zamanla talim yapar; toplanmışken ve her savaştan sonra daha hızlı: yakın dövüş talimi saldırıyı ve bloğu, okçuluk ise yaylı adamların menzilli saldırısını artırır; her biri en fazla +%10.",
+    ["attack bonus at the melee cap (+10%)"] = "yakın dövüş sınırında saldırı bonusu (+%10)",
+    ["block bonus at the melee cap (+10%)"] = "yakın dövüş sınırında blok bonusu (+%10)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "okçuluk sınırında menzilli saldırı bonusu (+%10)",
+    ["the most attack that melee training can add"] = "yakın dövüş taliminin ekleyebileceği en fazla saldırı",
+    ["the most block that melee training can add"] = "yakın dövüş taliminin ekleyebileceği en fazla blok",
+    ["the most ranged attack that archery training can add"] = "okçuluk taliminin ekleyebileceği en fazla menzilli saldırı",
+    ["melee {have} of {cap}"] = "yakın dövüş {have} / {cap}",
+    ["archery {have} of {cap}"] = "okçuluk {have} / {cap}",
+    ["+{pct}% attack and block"] = "+%{pct} saldırı ve blok",
+    ["+{pct}% attack"] = "+%{pct} saldırı",
+    ["+{pct}% block"] = "+%{pct} blok",
+    ["+{pct}% ranged attack"] = "+%{pct} menzilli saldırı",
+    ["drilling"] = "talimde",
+    ["at rest"] = "istirahatte",
+    ["Soldier training"] = "Asker talimi",
+}

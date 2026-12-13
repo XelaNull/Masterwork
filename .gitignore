@@ -1,0 +1,60 @@
+# ---- built program: build it with build.cmd (the C# compiler that ships with Windows)
+*.exe
+*.pdb
+*.dll
+
+# ---- the Oodle runtime: proprietary (RAD Game Tools / Epic Games), never ours to share.
+# The editor copies one from a game in the player's own Steam library on first run.
+lib/
+
+# ---- the editor's working data and the player's own things
+# data/ holds the player's journals, labels, map notes and backups of mod records, plus material taken from the game
+# (paragraphs.json, diplo_text.json: game data tables and their translations; maps/*/survey.json and ortho/ tiles:
+# map data and pictures captured from the game; schema_main.txt: a survey of the player's own saves).
+data/
+backups/
+
+# ---- game files, saves and dumps: never commit
+*.sav
+*.pak
+*.utoc
+*.ucas
+*.sig
+UE4SS_ObjectDump.txt
+UE4SS.log
+CXXHeaderDump/
+UE4SS_SDK_Backends/
+
+# ---- the installed mod's runtime folders, should a copy of one ever land here
+**/DomesdayBridge/data/
+**/DomesdayBridge/io/
+**/DomesdayBridge/saves/
+**/DomesdayBridge/survey/
+editor_location.txt
+editor_watch.txt
+mods.txt.before-domesday
+
+# ---- decoder test vectors: copies of the player's own saves and their decoded GVAS
+research/kraken_vectors/
+
+# ---- logs, temp files, local tooling
+*.log
+*.tmp
+*.new
+*.bak
+fight_log*.txt
+.claude/
+.vs/
+.vscode/
+Thumbs.db
+desktop.ini
+
+# ---- release folder made by make-release.ps1 (holds a copy of UE4SS and, with -IncludeExe, Domesday.exe)
+dist/
+
+# ---- working material that stays on the developer's machine
+# research/ and game/research/ hold dumps and audits made from the running game (its text tables among them),
+# licence research and translation batches; game/NEXT_SESSION.md is the developer's own session handoff note.
+research/
+game/research/
+game/NEXT_SESSION.md

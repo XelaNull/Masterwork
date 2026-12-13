@@ -1,0 +1,20 @@
+-- Korean (ko_KR): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "훈련",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "수행원은 시간이 흐르며 훈련되고, 집결 중이거나 전투를 치른 뒤에는 더 빨리 는다. 근접 훈련은 공격력과 막기를, 궁술 훈련은 활을 든 자의 원거리 공격력을 올린다. 각각 최대 +10%.",
+    ["attack bonus at the melee cap (+10%)"] = "근접 훈련 상한의 공격력 보너스(+10%)",
+    ["block bonus at the melee cap (+10%)"] = "근접 훈련 상한의 막기 보너스(+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "궁술 훈련 상한의 원거리 공격력 보너스(+10%)",
+    ["the most attack that melee training can add"] = "근접 훈련으로 더해지는 공격력의 최대치",
+    ["the most block that melee training can add"] = "근접 훈련으로 더해지는 막기의 최대치",
+    ["the most ranged attack that archery training can add"] = "궁술 훈련으로 더해지는 원거리 공격력의 최대치",
+    ["melee {have} of {cap}"] = "근접 {have}/{cap}",
+    ["archery {have} of {cap}"] = "궁술 {have}/{cap}",
+    ["+{pct}% attack and block"] = "+{pct}% 공격력과 막기",
+    ["+{pct}% attack"] = "+{pct}% 공격력",
+    ["+{pct}% block"] = "+{pct}% 막기",
+    ["+{pct}% ranged attack"] = "+{pct}% 원거리 공격력",
+    ["drilling"] = "교련 중",
+    ["at rest"] = "휴식 중",
+    ["Soldier training"] = "병사 훈련",
+}

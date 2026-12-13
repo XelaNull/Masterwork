@@ -1,0 +1,20 @@
+-- Polish (pl_PL): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "Szkolenie",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "Dworzanie szkolą się z czasem, szybciej podczas zbiórki i po każdej bitwie: szkolenie w walce wręcz podnosi atak i blok, łucznictwo podnosi atak dystansowy u ludzi z łukiem, każde do +10%.",
+    ["attack bonus at the melee cap (+10%)"] = "premia do ataku na pułapie walki wręcz (+10%)",
+    ["block bonus at the melee cap (+10%)"] = "premia do bloku na pułapie walki wręcz (+10%)",
+    ["ranged attack bonus at the archery cap (+10%)"] = "premia do ataku dystansowego na pułapie łucznictwa (+10%)",
+    ["the most attack that melee training can add"] = "najwięcej ataku, ile może dodać szkolenie w walce wręcz",
+    ["the most block that melee training can add"] = "najwięcej bloku, ile może dodać szkolenie w walce wręcz",
+    ["the most ranged attack that archery training can add"] = "najwięcej ataku dystansowego, ile może dodać szkolenie łucznicze",
+    ["melee {have} of {cap}"] = "walka wręcz {have} z {cap}",
+    ["archery {have} of {cap}"] = "łucznictwo {have} z {cap}",
+    ["+{pct}% attack and block"] = "+{pct}% ataku i bloku",
+    ["+{pct}% attack"] = "+{pct}% ataku",
+    ["+{pct}% block"] = "+{pct}% bloku",
+    ["+{pct}% ranged attack"] = "+{pct}% ataku dystansowego",
+    ["drilling"] = "ćwiczy",
+    ["at rest"] = "odpoczywa",
+    ["Soldier training"] = "Szkolenie żołnierzy",
+}

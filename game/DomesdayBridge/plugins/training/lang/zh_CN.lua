@@ -1,0 +1,20 @@
+-- Simplified Chinese (zh_CN): Domesday texts of training. Keys are the English (research\i18n\source\training.txt).
+return {
+    ["Training"] = "训练",
+    ["Retainers train over time, faster while rallied and after each battle: melee training raises attack and block, archery raises ranged attack for men with a bow, up to +10% each."] = "家仆会随时间受训，集结期间及每场战斗后进步更快：近战训练提高攻击与格挡，弓术训练提高持弓者的远程攻击，每项至多 +10%。",
+    ["attack bonus at the melee cap (+10%)"] = "近战训练满级时的攻击加成（+10%）",
+    ["block bonus at the melee cap (+10%)"] = "近战训练满级时的格挡加成（+10%）",
+    ["ranged attack bonus at the archery cap (+10%)"] = "弓术训练满级时的远程攻击加成（+10%）",
+    ["the most attack that melee training can add"] = "近战训练最多可增加的攻击",
+    ["the most block that melee training can add"] = "近战训练最多可增加的格挡",
+    ["the most ranged attack that archery training can add"] = "弓术训练最多可增加的远程攻击",
+    ["melee {have} of {cap}"] = "近战 {have}/{cap}",
+    ["archery {have} of {cap}"] = "弓术 {have}/{cap}",
+    ["+{pct}% attack and block"] = "攻击与格挡 +{pct}%",
+    ["+{pct}% attack"] = "攻击 +{pct}%",
+    ["+{pct}% block"] = "格挡 +{pct}%",
+    ["+{pct}% ranged attack"] = "远程攻击 +{pct}%",
+    ["drilling"] = "操练中",
+    ["at rest"] = "休整中",
+    ["Soldier training"] = "士兵训练",
+}
