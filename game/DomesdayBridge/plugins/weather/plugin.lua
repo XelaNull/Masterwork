@@ -86,6 +86,7 @@ local CONFIG = {
     SHELTER_PER_PASS = 25,     -- most people started for home at one time (every 3 seconds until all are on their way)
     SHELTER_TRIES = 3,         -- how often one person is started for home again when the order did not take or other work called them away, per calamity
     SHELTER_MAX_DAYS = 1.5,    -- longest one person is kept from work in one calamity, in game days; after that they go about their work again (0: no limit)
+    AFTERMATH_MOOD = true,     -- After a calamity that killed someone or cost a building, the region's approval is a little lower for some weeks, and the approval list says why. It needs the mod's approval rows; without them nothing changes.
     USE_GAME_SETTING = true,
 }
 if Bridge.applySettings then Bridge.applySettings("weather", CONFIG) end   -- the player's own values from data/settings.lua
@@ -1681,8 +1682,11 @@ function SH.drop(rec, why)
     rec.st, rec.wait, rec.why, rec.out = nil, nil, why, why
 end
 -- the game gave them work that is not ours to take away
-function SH.away(rec, u)
+function SH.away(rec, u, task)
     rec.st, rec.wait = "away", nil
+    -- (for the report only: which task took them, and how often; a watched test on 2026-12-13 saw a held man 142 m
+    -- from his house before he was turned round, and nothing said what work had called him)
+    if task ~= nil then rec.awayTask, rec.aways = task, (rec.aways or 0) + 1 end
     SH.label(u, nil)
     SH.mark(rec.key, false)
     return "away"
@@ -1825,7 +1829,7 @@ function SH.step(sh, rec, now, clock, B)
             -- ours, by where it leads (a walk order of another feature or of the game is not fought)
             local ours = false
             pcall(function() local f = u.Tasks[1].finalLocation.Pos; ours = math.sqrt((num(f.X) - rec.hx) ^ 2 + (num(f.Y) - rec.hy) ^ 2) <= 300 end)
-            if not ours then return SH.away(rec, u) end
+            if not ours then return SH.away(rec, u, task) end
             local points = nil
             pcall(function() points = #u.Path end)
             if points == 0 and now - math.max(tonumber(rec.at) or 0, tonumber(sh.resumed) or 0) >= K.NOPATH_S then
@@ -1838,11 +1842,11 @@ function SH.step(sh, rec, now, clock, B)
             if now - (tonumber(rec.at) or 0) >= K.RESEND_S then return SH.send(sh, rec, u, x, y, z, B, nil, task) end
             return
         end
-        return SH.away(rec, u)
+        return SH.away(rec, u, task)
     end
     -- held and the hold was replaced, or away at work
     if not SH.outside(task) then
-        if rec.st == "held" then return SH.away(rec, u) end
+        if rec.st == "held" then return SH.away(rec, u, task) end
         return
     end
     if d <= K.DRIFT_M then return SH.hold(sh, rec, u, x, y, z, B) end
@@ -1958,6 +1962,7 @@ function SH.line(rec)
         pcall(function() bits[#bits + 1] = "label " .. tostring(u.taskLabelOverride:ToString()) end)
     else bits[#bits + 1] = "not found in the game" end
     bits[#bits + 1] = "walk orders " .. (rec.sends or 0) .. " (for no path: " .. (rec.kicks or 0) .. "), Delaying orders " .. (rec.holds or 0)
+    if rec.aways then bits[#bits + 1] = "left to other work " .. rec.aways .. " time(s), last for task " .. tostring(rec.awayTask) end
     if type(rec.g) == "table" then bits[#bits + 1] = SH.gline(rec.g) end
     local sh = S.shelter
     local e = type(sh) == "table" and type(sh.later) == "table" and sh.later[rec.key] or nil
@@ -2142,6 +2147,139 @@ function SH.status()
         sh.failed and ("ended by an error: " .. tostring(sh.failed) .. "; ") or "",
         "looks still due after letting go " .. looks .. ", Lazy tasks given " .. (tonumber(sh.lazy) or 0) .. (sh.last and ("; last: " .. tostring(sh.last)) or ""))
 end
+
+-- ---------------------------------------------------------------- the mood after a calamity
+-- (a field of SH, not a local: the main chunk is near Lua's 200-locals limit)
+-- After a calamity of ours that killed someone or cost a building, the region where it happened carries a small malus
+-- on its approval for some weeks, and the game's own approval list names it ("After the storm"). The writing is not
+-- done here: it is asked of the approval rows (another plugin) through its service. With that service missing, not
+-- proven in play or switched off, nothing here does anything: no note is taken, nothing is read and nothing is asked.
+-- What counts as harm, by this plugin's own count: a death of the toll (also the crushed and the frost's dead), a roof
+-- or building the gale brought down, a building a fire took. Not counted: scaffolding, fields, goods, a fire put out.
+-- The game itself already lowers approval for a death (the dead person's own family remembers it) and for a family
+-- left homeless; in a village of twenty families one death is a quarter of a point there and shows no row at all
+-- (2026-12-13, read from the game's program on disk, untested in play).
+-- This is the whole village's shock, kept small: 2, 3 or 4 points by severity, for 15, 20 or 25 days.
+-- The names are plain English here; the approval rows put them into the player's language from this plugin's files.
+tr.MOOD = { thunder = "After the storm", hail = "After the hail", gale = "After the gale", late_frost = "After the frost",
+    flood = "After the flood", drought = "After the drought", frost = "After the great frost" }
+SH.mood = { OWNER = "weather", SIZE = { 2, 3, 4 }, DAYS = { 15, 20, 25 } }
+-- is there anybody to ask, and may they write?
+function SH.mood.on()
+    if CONFIG.AFTERMATH_MOOD == false then return false end
+    local ok, ready = pcall(function()
+        local D = Bridge.Domesday
+        return D ~= nil and D.has ~= nil and D.ask ~= nil and D.has("approval_rows.add") == true and D.ask("approval_rows.ready") == true
+    end)
+    return ok and ready == true
+end
+-- the key (as the approval rows keep it) of the region a building stands in, or nil
+function SH.mood.keyOf(building)
+    local key = nil
+    pcall(function()
+        if not valid(building) then return end
+        local reg = building.Region
+        if valid(reg) then key = Bridge.Domesday.ask("approval_rows.key", reg) end
+    end)
+    return type(key) == "string" and key or nil
+end
+-- one death or one building lost: counted for the region of that building, or under key; "?" where the place is
+-- not known (the player's main region carries it). Never throws, and does nothing while nobody can be asked.
+function SH.mood.note(cal, building, key)
+    pcall(function()
+        if not SH.mood.on() then return end
+        local k = (type(key) == "string" and key) or SH.mood.keyOf(building) or "?"
+        local t = cal.toll
+        t.harm = type(t.harm) == "table" and t.harm or {}
+        t.harm[k] = (t.harm[k] or 0) + 1
+        S.dirty = true
+    end)
+end
+-- a building that caught fire: its region is remembered by the building's key, for the day the fire has taken it
+function SH.mood.mark(cal, e)
+    pcall(function()
+        if not SH.mood.on() then return end
+        local k = SH.mood.keyOf(e.obj)
+        if not k then return end
+        local t = cal.toll
+        t.burnReg = type(t.burnReg) == "table" and t.burnReg or {}
+        t.burnReg[e.key] = k
+    end)
+end
+-- what one region would be asked to carry after a calamity of this kind and severity
+function SH.mood.ask(regionKey, kind, sev)
+    sev = clamp(math.floor(num(sev)), 1, 3)
+    return { owner = SH.mood.OWNER, region = regionKey, amount = -SH.mood.SIZE[sev], name = tr.MOOD[kind] or tr.MOOD.thunder, days = SH.mood.DAYS[sev] }
+end
+-- the calamity is over (aftermath): every region that came to real harm is given its malus
+function SH.mood.after(w, cal)
+    local harm = cal.toll.harm
+    if type(harm) ~= "table" or next(harm) == nil or not SH.mood.on() then return end
+    local D = Bridge.Domesday
+    local main = D.ask("approval_rows.key", w.region)
+    local per = {}
+    for key, n in pairs(harm) do
+        local k = key == "?" and main or key
+        if type(k) == "string" then per[k] = (per[k] or 0) + n end
+    end
+    local asked = {}
+    for key in pairs(per) do
+        local a = SH.mood.ask(key, cal.kind, cal.sev)
+        local ok, took, why = pcall(D.ask, "approval_rows.add", a)
+        asked[#asked + 1] = key .. ": " .. ((ok and took == true) and (a.amount .. " for " .. a.days .. " days (" .. a.name .. ")")
+            or ("not taken: " .. tostring((ok and why) or took or "no answer")))
+    end
+    table.sort(asked)
+    S.mood = { day = w.day, asked = asked }
+end
+-- every malus of ours taken away (the weather switched off, or this setting)
+function SH.mood.clear()
+    local D = Bridge.Domesday
+    if not (D and D.has and D.ask and D.has("approval_rows.end")) then return end
+    pcall(D.ask, "approval_rows.end", { owner = SH.mood.OWNER })
+    S.mood = nil
+end
+-- every tick: the setting switched off takes the malus away once
+function SH.mood.tick()
+    if CONFIG.AFTERMATH_MOOD == false then
+        if not S.moodOff then S.moodOff = true; SH.mood.clear() end
+    else
+        S.moodOff = nil
+    end
+end
+-- for weather_status
+function SH.mood.status()
+    if CONFIG.AFTERMATH_MOOD == false then return "off" end
+    local D = Bridge.Domesday
+    if not (D and D.has and D.has("approval_rows.add")) then return "waits: the approval rows are not running (nothing is changed)" end
+    if not SH.mood.on() then return "waits: the approval rows are not proven in play yet or are switched off (nothing is changed)" end
+    local m = SH.mood
+    local text = string.format("on: a calamity that kills someone or costs a building leaves -%d, -%d or -%d approval (by severity) on that region for %d, %d or %d days",
+        m.SIZE[1], m.SIZE[2], m.SIZE[3], m.DAYS[1], m.DAYS[2], m.DAYS[3])
+    if type(S.mood) == "table" then text = text .. "; last asked on day " .. tostring(S.mood.day) .. ": " .. table.concat(S.mood.asked, "; ") end
+    return text
+end
+-- weather_mood: a watched look at the malus without waiting for a calamity. { kind = "thunder", sev = 1, go = true }
+-- asks for it on the player's main region exactly as a calamity's end would; { undo = true, go = true } takes every
+-- malus of ours away. Without go = true it only says what it would ask.
+function SH.mood.command(args, w)
+    args = type(args) == "table" and args or {}
+    local D = Bridge.Domesday
+    if args.undo == true then
+        if args.go ~= true then return { ok = true, would = "ask the approval rows to end every row of the weather's", note = "add go = true to do it" } end
+        SH.mood.clear()
+        return { ok = true, note = "asked; the numbers are taken back at once, the entries leave the game's list at its next day change" }
+    end
+    local kind = tr.MOOD[tostring(args.kind)] and tostring(args.kind) or "thunder"
+    if not w then return { ok = false, error = "no game is running" } end
+    if not (D and D.has and D.has("approval_rows.add")) then return { ok = false, error = "the approval rows are not running", status = SH.mood.status() } end
+    local a = SH.mood.ask(D.ask("approval_rows.key", w.region), kind, args.sev or 1)
+    if args.go ~= true then return { ok = true, would = "ask the approval rows for this row", row = a, status = SH.mood.status(), note = "add go = true to do it" } end
+    if not SH.mood.on() then return { ok = false, error = "nothing was asked", status = SH.mood.status() } end
+    local ok, took, why = pcall(D.ask, "approval_rows.add", a)
+    if ok and took == true then S.mood = { day = w.day, asked = { tostring(a.region) .. ": " .. a.amount .. " for " .. a.days .. " days (" .. a.name .. "), by weather_mood" } } end
+    return { ok = ok and took == true, row = a, answer = (ok and took == true) and why or nil, error = not (ok and took == true) and tostring((ok and why) or took or "no answer") or nil }
+end
 if Bridge.TESTKIT then S.test = { SH = SH, CONFIG = CONFIG, pace = { set = setPace, release = releasePace, own = ownSpeed } } end
 
 -- ---------------------------------------------------------------- choosing what a calamity hits
@@ -2242,6 +2380,7 @@ local function doStep(w, D, cal, st, T, lv)
             -- (its key, to see at the end whether the fire took the building or was put out: finish)
             toll.burnKeys = type(toll.burnKeys) == "table" and toll.burnKeys or {}
             toll.burnKeys[#toll.burned] = e.key
+            SH.mood.mark(cal, e)                                             -- (its region, should the fire take it)
         end
     elseif a == "kill" then
         if not lv.kill or #toll.dead + pending >= caps.deaths or not wants("DEATH") then return end
@@ -2253,6 +2392,7 @@ local function doStep(w, D, cal, st, T, lv)
         if pull("DEATH", function() p.u:just_die() end) then
             toll.dead[#toll.dead + 1] = { name = name, cause = st.cause }
             logLine(w, "dd_wxlog_" .. tostring(st.cause), name, valid(home) and home or T.actor)
+            SH.mood.note(cal, home)                                          -- (a death, in the region of their house)
         end
     elseif a == "flatten" or a == "drown_field" or a == "nip" then
         if #toll.fields >= caps.fields or not wants("CROPS") then return end
@@ -2311,14 +2451,16 @@ local function doStep(w, D, cal, st, T, lv)
         local e = pickRoof(T, lv, cal, mayCrush, safe)
         if not e then return end
         local _, near = safe(e)
+        local moodKey = SH.mood.on() and SH.mood.keyOf(e.obj) or nil         -- (its region, read while it still stands)
         if pull("COLLAPSE", function() e.obj:collapseBuilding() end) then
             -- the whole building gone, or only its roof (the object still stands)
             toll.unroofed[#toll.unroofed + 1] = (valid(e.obj) and "the roof of the " or "the ") .. nameOf(e); cal.hit[e.key] = true
+            SH.mood.note(cal, nil, moodKey)                                  -- (a building lost)
             if near and #near > 0 then
                 local who = {}
                 for _, p in ipairs(near) do who[#who + 1] = { key = p.key, name = personName(p.u) } end
                 cal.crush = type(cal.crush) == "table" and cal.crush or {}
-                cal.crush[#cal.crush + 1] = { at = os.time(), where = nameOf(e), who = who }
+                cal.crush[#cal.crush + 1] = { at = os.time(), where = nameOf(e), who = who, reg = moodKey }
                 S.dirty = true
             end
         end
@@ -2582,6 +2724,9 @@ local function aftermath(w, D, cal)
     if Bridge.Domesday and Bridge.Domesday.emit then
         Bridge.Domesday.emit("weather.over", { kind = cal.kind, sev = cal.sev, day = w.day, dead = info.dead, lost = info.lost })
     end
+    -- the mood after it: the regions where someone died or a building was lost (nothing without the approval rows)
+    local okm, em = pcall(SH.mood.after, w, cal)
+    if not okm then S.actProblem = "the mood after a calamity: " .. tostring(em) end
 end
 local function scheduleAfter(w, D, lvKey, cal, endDay)
     local K = { day0 = w.day, yd0 = w.yd, year0 = w.year }
@@ -2610,6 +2755,7 @@ KINDS.gale.lookCrushed = function(w, cal, final)
                     p.done = true
                     named[p.name] = true
                     cal.toll.dead[#cal.toll.dead + 1] = { name = p.name, cause = "crushed", where = c.where }
+                    SH.mood.note(cal, nil, c.reg)                            -- (a death, in the region of that building)
                     local home = nil
                     pcall(function() home = u.Home end)
                     if w and valid(home) then pcall(logLine, w, "dd_wxlog_crushed", p.name, home) end
@@ -2637,7 +2783,10 @@ KINDS.frost.lookCold = function(w, cal)
         if not now[key] then
             local u, dead = find(key), false
             if u then pcall(function() dead = u.dead == true end) end
-            if dead and not ours[name] and not have[name] then cal.toll.coldDead[#cal.toll.coldDead + 1] = name; have[name] = true end
+            if dead and not ours[name] and not have[name] then
+                cal.toll.coldDead[#cal.toll.coldDead + 1] = name; have[name] = true
+                SH.mood.note(cal)                                            -- (a death; where is not known: the main region)
+            end
             alive[key] = nil
         end
     end
@@ -2650,6 +2799,7 @@ KINDS.thunder.lookFires = function(cal, T)
     for _, e in ipairs(T.all) do
         if e.fire and e.t ~= FIELD and not cal.hit[e.key] and not (type(cal.fire0) == "table" and cal.fire0[e.key]) and not t.spread[e.key] then
             t.spread[e.key] = "the " .. nameOf(e)
+            SH.mood.mark(cal, e)
             S.dirty = true
         end
     end
@@ -2674,12 +2824,13 @@ local function finish(w, D, cal, lv, lvKey)
         local Tn = survey(w)
         if cal.kind == "thunder" or cal.kind == "drought" then pcall(KINDS.thunder.lookFires, cal, Tn) end
         local took, at = {}, {}
+        local burnReg = type(t.burnReg) == "table" and t.burnReg or {}     -- (the regions of what caught fire: SH.mood.mark)
         for i, n in ipairs(t.burned) do
             local key = type(t.burnKeys) == "table" and t.burnKeys[i] or nil
-            if key and not Tn.byKey[key] then took[#took + 1] = n else at[#at + 1] = n end
+            if key and not Tn.byKey[key] then took[#took + 1] = n; SH.mood.note(cal, nil, burnReg[key]) else at[#at + 1] = n end
         end
         for key, n in pairs(type(t.spread) == "table" and t.spread or {}) do
-            if Tn.byKey[key] then at[#at + 1] = n else took[#took + 1] = n end
+            if Tn.byKey[key] then at[#at + 1] = n else took[#took + 1] = n; SH.mood.note(cal, nil, burnReg[key]) end
         end
         table.sort(took); table.sort(at)
         t.fireTook, t.fireAt = took, at
@@ -2697,6 +2848,9 @@ local function finish(w, D, cal, lv, lvKey)
         (#would > 0 and (" [waited for tests: " .. table.concat(would, ", ") .. "]") or ""))
     D.cal = nil
     scheduleAfter(w, D, lvKey, cal, w.day)
+end
+if Bridge.TESTKIT and type(S.test) == "table" then       -- (for the desk tests of the mood after a calamity: seen only there)
+    S.test.toll = { new = newToll, step = doStep, aftermath = aftermath, finish = finish, world = world, data = levelData, survey = survey }
 end
 -- a calamity ended early (switched off, another game, too old): put back what it holds; no more toll
 local function callOff(w, D, why)
@@ -3021,6 +3175,7 @@ local function quietAll(w, D, why)
     pcall(restoreSpoil)
     releaseAllPace()
     pcall(SH.release, why, false, true)                              -- nobody stays held at home (the test person neither)
+    pcall(SH.mood.clear)                                             -- the malus a calamity left on a region's approval
     -- step() does not run while the weather is off: the dark and the fog a storm left (letGo) are put back here, at
     -- once, and the sky is no longer hurried. (With SMOOTH_TASK on, a step toward the storm's dark may still be
     -- queued: dropped first, or it would be written over what is put back here.)
@@ -3067,6 +3222,7 @@ local function run()
     -- shelter, calamity or not: the looks after letting go, the lever switched off, the watched test person
     local oks, es = pcall(SH.tick, w)
     if not oks then S.actProblem = "shelter: " .. tostring(es); pcall(SH.release, "an error", false, true) end
+    pcall(SH.mood.tick)
     if not lvKey then
         if not S.quiet then quietAll(w, D, CONFIG.ENABLED and "the weather was set to off" or "the feature was switched off"); S.quiet = true end
         if next(D.paused) and S.ticks % 5 == 0 then wakeOwn(w, D) end
@@ -3411,7 +3567,8 @@ local function cmd_status()
         current = "none", next = "not planned yet", year = "unknown", history = {}, levers = leverList(), nextTestStep = nextStep(),
         ownPauses = {}, paceHeldNow = 0, spoilageRaisedRows = 0, tests = {}, lastTickMs = S.tickMs or 0,
         messages = not CONFIG.TELL and "off" or (type(Bridge.eventsTell) == "function" and (S.tellProblem or "through the village events") or "the village events feature is not running"),
-        leverProblem = "none", stepProblem = S.stepProblem or "none", lastTollStepProblem = S.actProblem or "none" }
+        leverProblem = "none", stepProblem = S.stepProblem or "none", lastTollStepProblem = S.actProblem or "none",
+        aftermathMood = SH.mood.status() }
     for id, why in pairs(S.broken) do out.leverProblem = id .. ": " .. why end
     if lv then
         local caps = capsOf(lv)
@@ -3728,6 +3885,7 @@ return {
         api.command("hail_step", cmd_hail_step)
         api.command("gale_test", cmd_gale_test)
         api.command("gale_stats", cmd_gale_stats)
+        api.command("mood", function(args) return SH.mood.command(args, world()) end)   -- weather_mood: see SH.mood.command
     end,
 
     -- switched off or reloaded: the per-frame work stops (a storm in progress is kept in its records and goes on

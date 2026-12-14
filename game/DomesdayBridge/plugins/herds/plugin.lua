@@ -29,6 +29,26 @@
 -- NEVER used here (they hung or crashed the game, or are unproven): SpawnLivestock, breedAnimal, LoadAsset, moving
 -- resource nodes, steering hares, the Delaying task (19), equip/equipResource/unequip, ExecuteWithDelay, LoopAsync,
 -- key-bind closures, the cheat manager, reading the player's log entries, FStrings inside list-of-struct entries.
+--
+-- THE SECOND WAY (2026-12-13): THE GAME'S OWN HERDS, UNMARKED UNTIL FOUND. WRITTEN AT THE DESK; NOTHING OF IT HAS RUN IN
+-- THE GAME. It makes no herd, no animal and no node, and it moves and removes none. It takes a wild herd the game
+-- itself made and takes away the two marks that show it: the circle on the ground (the node's ResourceZoneDecal) and
+-- the picture on the paper map (its PaperMapDecal). The marks come back when one of the player's people has been near
+-- the herd (the rule the rumoured woods have: EXPLORE_SECONDS within EXPLORE_RADIUS_M, 80 m at least), or when a
+-- hunting camp could work it. Section "the game's own herds, unmarked until found" below; its three switches are in
+-- PROVEN (look, hide, show), all false, and while one of them is false nothing of this way runs by itself: no look,
+-- no write, no record.
+--   reads: FindAllOf("ResourceNode"), node.PaperMapDecal / .ResourceZoneDecal (class-checked DecalComponent),
+--     decal:GetDecalMaterial():GetFName() (how a hare ground is told; read in the live game on 2026-12-05 by the first
+--     design), node:K2_GetActorLocation(), getRegionByPos + ownerPawn + regionName (as the woods' survey does), and
+--     the decal's two flags bVisible and bHiddenInGame (new; decal:IsVisible() in the look step only).
+--   writes: decal:SetHiddenInGame(flag, false) on the two decals of one node (or decal:SetVisibility(flag, false): see
+--     MARK below). Nothing else of the node, its squad or its hares is touched.
+--   the mark in the 3D view (herds_step float_look, reads only, NEVER RUN; each part only when asked with go = true):
+--     the player's pawn (hoverSquadID.Value, lengths of visibleSquads and squadIconDrawList, the entries'
+--     screenPos and squadID.Value), the HUD actor HudCPP (drawList: length and each entry's ID, Pos, scale and
+--     Texture name; bShouldClearDrawList), the game instance's alwaysShowResourceIcons, and of SquadComponent:GetSquad's
+--     copy: squadType, Icon, iconTexture's name, visibleToPlayer, concealmentLevel (WeightedCenter is proven).
 
 -- Which kinds of game write the AUTOMATIC behaviour may do. Set one to true only after its test step has passed with
 -- the user in play (herds_step log_line / walk / give). The test steps themselves run with go = true regardless.
@@ -40,16 +60,54 @@ local PROVEN = {
     give = true,        -- Small Game into the home granary at the end of a trip (automatic trips wait for it as well as
                         -- for walk: a trip takes hares from the herd, so it must be able to bring them in)
                         -- PASSED 2026-12-06: 2 into the granary, Small Game in the stores 99 -> 101
+    -- the game's own herds, unmarked until found (the second way). NONE HAS RUN IN THE GAME. What each needs seen:
+    -- (2026-12-13 19:07, WATCHED BY THE PLAYER, Mistlitz herd n@-321,-727: hide_once wrote both flags and the player
+    -- reported: "it hides it on the paper map but not on the zoomed in game". So the PaperMapDecal flag works and
+    -- show_once brought it back; the mark in the 3D view is NOT the ResourceZoneDecal we hide, or the game draws it
+    -- anew. All three stay false until the mark in the 3D view is found and goes too. TO DO: find what draws it.)
+    look = false,       -- herds_step marks: every hare ground of the map is listed (as many as the map shows), with
+                        -- its region and owner, and the flags read true / false for both decals. Run it with the
+                        -- paper map closed and again with it open: "changed" names the flag the GAME moves. MARK.flag
+                        -- below must be the OTHER one, or the game undoes the hiding at every map change.
+    hide = false,       -- herds_step hide_once on one named node: the circle on the ground goes (resource overlay
+                        -- on) and the picture on the paper map goes; both STAY gone through opening and closing the
+                        -- paper map and the overlay (step marks again); the herd's hares, its count in the region's
+                        -- list and a hunting camp's work go on as before; a save made now loads with the marks back.
+    show = false,       -- herds_step show_once: both marks are back exactly as before, in both views.
+    -- The mark in the 3D view (2026-12-13; section "what draws a herd's mark in the 3D view" below). The header dump
+    -- does not say what draws it, so there is only a look so far: herds_step float_look, reads only, each part a new
+    -- kind of read made once with go = true. NOTHING reads this switch yet: there is no float_hide_once, because no
+    -- call is known that would take the mark away. It is here so that the hide, once one is found, has its switch.
+    -- Before it may be true: a float_hide_once must exist, and the player must have SEEN the herd's mark go from the
+    -- 3D view at every zoom, with the resource overlay on and off, stay gone through a paper-map change and a minute
+    -- of play, and come back with its undo; the hares, the hunting camp's work and the region's list unchanged.
+    float = false,
 }
+-- Which of a decal's two flags this plugin moves. "hidden": bHiddenInGame, through SetHiddenInGame. "visible":
+-- bVisible, through SetVisibility. The game switches the two decals itself when the paper map opens and closes
+-- (ResourceNode:onPaperMapViewChanged); with which flag is not known until the marks step has been run in both views.
+-- We must use the flag the game leaves alone: then a hidden mark stays hidden without being set again, and putting it
+-- back never shows a decal the game wants off. hide_once takes { how = "visible" } to try the other flag.
+local MARK = { flag = "hidden" }
+local function ready() return PROVEN.look == true and PROVEN.hide == true and PROVEN.show == true end
 
 Bridge.G.herds2 = Bridge.G.herds2 or {}
 local S = Bridge.G.herds2
 S.steps = S.steps or {}
 S.session = S.session or ("run" .. os.time())     -- a new one whenever a save's records are put back
+-- the wild herds whose marks this plugin has taken away in this session: [node path] = { key, how, was = { zone, paper }
+-- (each flag's value before), test (taken by herds_step hide_once: never touched by the automatic part), undone }.
+-- It is kept here, outside the records, so that stop() can put every one back whatever the records say.
+S.marks = S.marks or {}
 
 local UNIT_PATH = "/Script/ManorLords.SMUnit"
 local BUILDING_PATH = "/Script/ManorLords.SMBuildingMaster"
 local REGION_PATH = "/Script/ManorLords.Region"
+local RW = {}       -- the second way's names and helpers, in one table (the file's main part is near Lua's limit of 200 locals)
+RW.NODE_PATH = "/Script/ManorLords.ResourceNode"
+RW.DECAL_PATH = "/Script/Engine.DecalComponent"
+RW.HERD_PICTURE = "resourceNodeDecal_SmallGame"        -- a hare ground's picture on the paper map (and ...SmallGameRich)
+RW.DECALS = { { "zone", "ResourceZoneDecal" }, { "paper", "PaperMapDecal" } }
 local T_GOTO, T_HUNT = 17, 18
 local SMALL_GAME, CAMP_TYPE = 330, 14
 local GRANARY = { [80] = true, [68] = true }
@@ -77,6 +135,13 @@ local K = {
     MAX_STUCK = 3,
     SCAN_GAP_S = 9,        -- real seconds between two looks for a free hunter
     MAX_LOOKS = 2,         -- people sent to look at once
+    -- the game's own herds (the second way)
+    REAL_LOOK_S = 60,      -- real seconds between two looks at the wild herds' nodes
+    CAMP_REACH_CM = 40000, -- a hunting camp this near a wild herd could work it, whatever the region: never unmarked
+    REAL_SIGHT_CM = 8000,  -- someone of the player's this near a wild herd sees it (or EXPLORE_RADIUS_M, if that is more)
+    MOVED_CM = 30000,      -- a node this near a record's old place is the same herd (the game moves a lair away from buildings)
+    MAX_UNDONE = 10,       -- the game put a mark back this often: the wrong flag is in use, the way rests for the session
+    MAX_ERRORS = 3,        -- errors in a row before the way rests for the session
 }
 local DIRS = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }
 local VOICES = { "dd_hdlog_rumour1", "dd_hdlog_rumour2", "dd_hdlog_rumour3" }
@@ -225,6 +290,7 @@ local function world()
     -- one pass over the regions gives both: the people of all the player's regions (what API.view.population().total
     -- gives; that view walked the regions a second time) and the largest of them
     local best, bn, people = nil, nil, 0
+    local mine = {}                                   -- every region of the player's (the objects, for this look only)
     for _, r in ipairs(FindAllOf("BP_Region_C") or {}) do
         pcall(function()
             if not isA(r, REGION_PATH) then return end
@@ -233,10 +299,11 @@ local function world()
                 local n = num(r:getNumTotalPopulation())
                 if n > 0 then people = people + math.floor(n) end
                 if not bn or n > bn then best, bn = r, n end
+                mine[#mine + 1] = r
             end
         end)
     end
-    w.people = people
+    w.people, w.mine = people, mine
     if not best then return nil end
     w.region, w.homePeople = best, bn
     pcall(function() w.homeFull = best:GetFullName(); w.homeName = best.regionName:ToString() end)
@@ -602,6 +669,7 @@ local function plan(W, R, C)
     R.nextRumourDay = R.nextRumourDay or (num(R.startDay) + C.RUMOUR_FIRST_DAYS)
     S.why = nil
     if not young or R.fadeDay then S.why = "no new rumours: the village is no longer young (" .. (W.people >= C.EARLY_PEOPLE and (W.people .. " people") or "its first year is over") .. ")"
+    elseif C.RUMOURS == false then S.why = "no new rumours: switched off (RUMOURS); the herds already given go on"
     elseif num(R.given) >= C.MAX_HERDS then S.why = "no new rumours: all " .. C.MAX_HERDS .. " hidden herds have been given"
     elseif W.daysTotal < R.nextRumourDay then S.why = "the next rumour comes about day " .. R.nextRumourDay
     elseif not W.woods then S.why = "a rumour is due: waiting for the look at the woods"
@@ -623,8 +691,9 @@ end
 
 -- ---------------------------------------------------------------- who of the player's is near each wood
 -- { [i] = who } for spots { { x, y } }: you in visit mode, your soldiers (commanded squads), or a villager of the home
--- region (at work, or sent to look). Positions from realPos.
-local function explorersAt(W, spots, rcm)
+-- region (at work, or sent to look). Positions from realPos. regions: the regions whose villagers count (objects of
+-- this look); left out: the home region only, as the rumoured woods have it.
+local function explorersAt(W, spots, rcm, regions)
     local found = {}
     if #spots == 0 then return found end
     local R2 = rcm ^ 2
@@ -655,8 +724,9 @@ local function explorersAt(W, spots, rcm)
             end
         end
     end)
-    pcall(function()      -- the villagers of the home region
-        local wf = W.region.workerFamilies
+    for _, reg in ipairs(regions or { W.region }) do
+    pcall(function()      -- the villagers of the home region (or of each region handed in)
+        local wf = reg.workerFamilies
         for i = 1, #wf do
             pcall(function()
                 local mm = wf[i].familyMembers
@@ -678,6 +748,7 @@ local function explorersAt(W, spots, rcm)
             end)
         end
     end)
+    end
     return found
 end
 local function exploreLook(W, R, C, dt)
@@ -693,6 +764,608 @@ local function exploreLook(W, R, C, dt)
             S.dirty = true
         end
     end
+end
+
+-- ---------------------------------------------------------------- the game's own herds, unmarked until found
+-- The second way (the head of the file; PROVEN.look / hide / show; MARK). Nothing is made, moved or removed.
+--
+-- Records, per map, beside the hidden herds' own: R.real = { nodes = { { key ("n@x,y", metres), x, y, z (cm), region
+-- (its name), state, seenDay, sinceDay, foundDay, foundBy, presence, lastWho, why } } }.
+--   state "hidden": no marks until found;  "found": someone was there, or a hunting camp came;  "known": never
+--   unmarked (it was on the map when the plugin first looked at this game, or a rule keeps it there).
+-- R.real is made only when the way runs: a game played without it has none, and the hidden herds' records (R.herds)
+-- are not touched by any of this.
+--
+-- Which wild herds may go unmarked (RW.mayHide), and why:
+--   * never one in another lord's land: the player cannot hunt there, and the lord's own camp works it;
+--   * never one a hunting camp could work: a camp (anyone's, finished or still a building site) in the herd's region,
+--     or within CAMP_REACH_CM of it. The game sends hunters to the herd of the camp's region whether the player sees
+--     it or not, so the marks come back the moment a camp is placed, at the next look (REAL_LOOK_S at most);
+--   * the home region always keeps its nearest herd on the map, unless HIDE_HOME_HERD says otherwise: a new village
+--     with no food animal in sight in its first year is the complaint this plugin was written against;
+--   * only in a NEW game (the plugin's first look falls within NEW_GAME_DAYS of its start): in a game under way the
+--     player has seen every mark already, and taking one away would only confuse.
+-- So what goes unmarked is: the herds of unclaimed land and of the player's further regions, and (with the setting)
+-- the home region's own. AI lords are not touched: a lord does not read marks, and no herd of a lord's is unmarked.
+--
+-- Found: the rumoured woods' own rule, on the herd's place: EXPLORE_SECONDS within EXPLORE_RADIUS_M (REAL_SIGHT_CM at
+-- least), by the player in visit mode, the player's squads, or a villager of ANY region of the player's (explorersAt,
+-- the same reads). A hunter of a far camp who comes for one of its hares is such a villager: the herd he hunts is found.
+--
+-- Save and load: the game does not save a decal's flags (its record of a node has no such field), so a loaded game
+-- has every mark; the records say which herds are not found yet and the next look takes those marks away again. With
+-- the plugin switched off, removed, refused or resting after an error nothing takes them away: they stay. In a
+-- running game stop() puts back every mark this session took (S.marks), whatever the records say.
+function RW.realOn(C) return ready() and C.ENABLED == true and C.HIDE_REAL == true and not S.realHalted end
+function RW.nodeKey(x, y) return "n@" .. m(x) .. "," .. m(y) end
+function RW.nodeObj(path) local o = find(path); if isA(o, RW.NODE_PATH) then return o end return nil end
+function RW.decalOf(node, field)
+    local d
+    pcall(function() d = node[field] end)
+    if isA(d, RW.DECAL_PATH) then return d end
+    return nil
+end
+-- a decal's flags as plain booleans, copied at once (full: also what the engine answers to IsVisible())
+function RW.decalFlags(d, full)
+    local f = {}
+    pcall(function() f.visible = d.bVisible == true end)
+    pcall(function() f.hiddenInGame = d.bHiddenInGame == true end)
+    if full then pcall(function() f.shown = d:IsVisible() == true end) end
+    return f
+end
+function RW.awayValue(how) return how ~= "visible" end            -- the flag's value that takes a mark away
+function RW.flagOf(f, how) if how == "visible" then return f.visible end return f.hiddenInGame end
+function RW.away(f, how) return RW.flagOf(f, how) == RW.awayValue(how) end
+function RW.callWords(how, value)
+    if how == "visible" then return "SetVisibility(" .. tostring(value) .. ", false)" end
+    return "SetHiddenInGame(" .. tostring(value) .. ", false)"
+end
+-- One node's two decals. take = true: the marks go. take = false: each flag goes back to what `was` says (the flag's
+-- ordinary value where nothing is known). A flag that already has the value is not written. Plain values back.
+function RW.setMarks(node, how, take, was)
+    local out = { how = how, before = {}, after = {}, wrote = 0 }
+    for _, dn in ipairs(RW.DECALS) do
+        local d = RW.decalOf(node, dn[2])
+        if d then
+            local b = RW.decalFlags(d, false)
+            out.before[dn[1]] = b
+            local value = RW.awayValue(how)
+            if not take then
+                value = nil
+                if type(was) == "table" then value = was[dn[1]] end
+                if value == nil then value = not RW.awayValue(how) end
+            end
+            if RW.flagOf(b, how) ~= nil and RW.flagOf(b, how) ~= value then
+                if how == "visible" then d:SetVisibility(value, false) else d:SetHiddenInGame(value, false) end
+                out.wrote = out.wrote + 1
+            end
+            out.after[dn[1]] = RW.decalFlags(d, false)
+        end
+    end
+    return out
+end
+-- e = { path, key }: take the two marks of that node away, and remember how they were
+function RW.takeMarks(e, how, test, why)
+    local node = RW.nodeObj(e.path)
+    if not node then return nil, "the node was not found again" end
+    -- The note is made BEFORE the write, so that stop() puts the marks back even if a call fails half way.
+    -- It keeps how each flag was: put back exactly so later. If both marks are away already (taken by us before this
+    -- session's notes were lost) nothing is known of before, and the flag's ordinary value is put back later.
+    local old = S.marks[e.path]
+    local was = old and old.was or nil
+    if not old then
+        local seen, anyThere = {}, false
+        for _, dn in ipairs(RW.DECALS) do
+            local d = RW.decalOf(node, dn[2])
+            if d then
+                local v = RW.flagOf(RW.decalFlags(d, false), how)
+                seen[dn[1]] = v
+                if v ~= nil and v ~= RW.awayValue(how) then anyThere = true end
+            end
+        end
+        if anyThere then was = seen end
+    end
+    S.marks[e.path] = { key = e.key, how = how, was = was, test = test or nil, at = os.time(), undone = old and old.undone or 0 }
+    Bridge.log("herds: " .. RW.callWords(how, RW.awayValue(how)) .. " on the two decals of the wild herd " .. tostring(e.key) .. " (" .. tostring(why) .. ")")
+    return RW.setMarks(node, how, true, nil)
+end
+function RW.giveMarks(path, why, how)
+    local mk = S.marks[path]
+    local node = RW.nodeObj(path)
+    if not node then S.marks[path] = nil; return nil, "the node was not found again (the map was left, or a save was loaded: its marks are back anyway)" end
+    how = mk and mk.how or how or MARK.flag
+    Bridge.log("herds: " .. RW.callWords(how, not RW.awayValue(how)) .. " on the two decals of the wild herd " .. tostring(mk and mk.key or path) .. " (" .. tostring(why) .. ")")
+    local r = RW.setMarks(node, how, false, mk and mk.was)
+    S.marks[path] = nil
+    return r
+end
+-- every mark this session took is put back (stop, an error, the game undoing us). Returns how many nodes.
+function RW.marksBack(why)
+    local paths, n = {}, 0
+    for path in pairs(S.marks) do paths[#paths + 1] = path end
+    for _, path in ipairs(paths) do
+        local ok, r = pcall(RW.giveMarks, path, why)
+        if ok and r then n = n + 1 end
+        S.marks[path] = nil
+    end
+    return n
+end
+
+-- ---------------------------------------------------------------- what draws a herd's mark in the 3D view
+-- (PROVEN.float; herds_step float_look. Reads only: nothing in this section writes. NEVER RUN. 2026-12-13.)
+-- hide_once took the picture off the paper map but not the mark in the 3D view (watched in play). The header dump
+-- was read for what draws that mark and what decides whether it shows. It does not settle either. What it says:
+--   * A ResourceNode has nothing of its own to show or hide but the two decals: no flag, no icon, and one function
+--     (onPaperMapViewChanged). The floaters of the main screen are kept by building, for buildings only.
+--   * What is painted over the 3D view is painted by the HUD actor (HudCPP). It holds the pictures and a list of the
+--     icons to paint (drawList: a number, a place on the screen, a size, a picture), filled by code that is not
+--     reflected. Its pictures for RESOURCES are iron, stone, clay, salt, berries, mushrooms, bees, the trade point
+--     and the bandit camp: none for hares or deer. Its pictures for SQUADS include a deer (squadDeer).
+--   * A squad may be of the kind Wildlife (5); the game's saved record of a node carries a squad's number; and the
+--     player's pawn keeps the squad icons on the screen (squadIconDrawList: place, squad), the squads it may see
+--     (visibleSquads, renewed on a timer) and the squad under the mouse (hoverSquadID).
+--   * One switch for all resource icons at once: the game instance's alwaysShowResourceIcons (the player's own
+--     setting). It is no lever for one herd.
+-- Two candidates:
+--   A. the mark is the icon of the herd's SQUAD. Then the game's own sight rule for squads decides whether it shows
+--      (the pawn's visibleSquads, the squad's visibleToPlayer), and no reflected call sets either: a script is handed
+--      a copy of the squad, and the pawn's list is the game's to renew.
+--   B. the mark is a resource icon the HUD paints from a list of nodes of its own (not reflected). Then the node's
+--      actor is the only reflected thing left to hide, and what is known of another mod that hides deposit actors is
+--      that their icons stayed.
+-- ONE live read decides between them: with the mouse resting on the herd's mark in the 3D view,
+-- float_look { part = "pawn", go = true } reads the pawn's hoverSquadID, and once more with the mouse on bare ground.
+-- A number that is there only over the mark: A (then { part = "squad", squad = <it> } says whether that squad is
+-- Wildlife and stands where the herd is). The same number both times: B (then { part = "icons" } says whether an
+-- entry of the HUD's list sits at the herd's place on the screen, and with which picture).
+-- Until that is read there is no float_hide_once and no float_show_once: no call is known that would do it.
+RW.FLOAT = {
+    PAWN = "/Script/ManorLords.PawnCPP", HUD = "/Script/ManorLords.HudCPP", GI = "/Script/ManorLords.MLGameInstance", TEX = "/Script/Engine.Texture",
+    PC = "/Script/Engine.PlayerController", SC = "/Script/ManorLords.SquadComponent", MOST = 400, SHOWN = 40, NEAR_PX = 80, WILDLIFE = 5,
+    PARTS = {
+        { "pawn", "your own pawn: hoverSquadID.Value (the squad under the mouse) and how long its lists visibleSquads and squadIconDrawList are. Three numbers" },
+        { "squad", "{ squad = <number> }: the copy SquadComponent:GetSquad hands out of that ONE squad: squadType (5 = Wildlife), Icon, the picture's name, visibleToPlayer, concealmentLevel, its middle, and how far that is from each wild herd. Its name is not read" },
+        { "hud", "the HUD actor (HudCPP): how long its drawList is, and bShouldClearDrawList; the game instance: alwaysShowResourceIcons. Three values" },
+        { "icons", "the HUD's drawList, 400 entries at most: ID, Pos, scale and the picture's name of each; and for each wild herd on the screen the entry nearest to it" },
+        { "squadicons", "your pawn's squadIconDrawList, 400 entries at most: screenPos and squadID.Value of each; and for each wild herd on the screen the entry nearest to it" },
+    },
+}
+function RW.floatPart(name) for _, p in ipairs(RW.FLOAT.PARTS) do if p[1] == name then return p end end return nil end
+-- each wild herd's place on the screen now, in pixels (the controller's ProjectWorldLocationToScreen, as the cards of
+-- the villager and the company camp use it): { { node, region, onScreen, sx, sy } }
+function RW.floatSpots(W)
+    local pc = FindFirstOf("PlayerController")
+    if not isA(pc, RW.FLOAT.PC) then return {}, "the player's controller was not found: no herd's place on the screen" end
+    local out = {}
+    for _, n in ipairs(RW.lookNodes(W, false)) do
+        local e = { node = n.key, region = n.region, onScreen = false }
+        pcall(function()
+            local scr = {}
+            local r = pc:ProjectWorldLocationToScreen({ X = n.x, Y = n.y, Z = n.z }, scr, false)
+            if r ~= false and scr.X ~= nil then e.onScreen, e.sx, e.sy = true, round(num(scr.X)), round(num(scr.Y)) end
+        end)
+        out[#out + 1] = e
+    end
+    return out
+end
+-- for each herd on the screen: the entry of `list` ({ x, y, ... }) nearest to it, and whether one is close by
+function RW.floatNearest(spots, list, words)
+    local close = 0
+    for _, s in ipairs(spots) do
+        if s.onScreen then
+            local best, bd = nil, nil
+            for _, e in ipairs(list) do
+                if e.x and e.y then
+                    local d = math.sqrt((e.x - s.sx) ^ 2 + (e.y - s.sy) ^ 2)
+                    if not bd or d < bd then best, bd = e, d end
+                end
+            end
+            if best then
+                s.nearest, s.pixelsAway = words(best), round(bd)
+                s.oneCloseBy = bd <= RW.FLOAT.NEAR_PX
+                if s.oneCloseBy then close = close + 1 end
+            end
+        end
+    end
+    return close
+end
+-- One part of the look. Plain values back; every game object is class-checked before a field of it is read, and
+-- every read stands in its own pcall. Returns the answer, or nil and why not.
+function RW.floatLook(W, part, args)
+    local F = RW.FLOAT
+    local out = { part = part }
+    if part == "pawn" then
+        local me = W.me
+        if not isA(me, F.PAWN) then return nil, "your pawn was not found" end
+        pcall(function() local v = me.hoverSquadID.Value; if type(v) == "number" then out.squadUnderTheMouse = math.floor(v) end end)
+        pcall(function() out.visibleSquads = #me.visibleSquads end)
+        pcall(function() out.squadIconsOnScreen = #me.squadIconDrawList end)
+        if out.squadUnderTheMouse == nil then return nil, "hoverSquadID could not be read" end
+        -- (what a look saw of the number under the mouse, this session: plain numbers)
+        S.floatHover = S.floatHover or {}
+        local seen = false
+        for _, v in ipairs(S.floatHover) do if v == out.squadUnderTheMouse then seen = true end end
+        if not seen then S.floatHover[#S.floatHover + 1] = out.squadUnderTheMouse end
+        out.numbersSeenThisSession = S.floatHover
+        out.verdict = #S.floatHover < 2
+            and "one number so far: look once with the mouse resting on the herd's mark in the 3D view and once with it on bare ground (the game may be paused)"
+            or "the number under the mouse differed between looks: if it is there only while the mouse rests on the herd's mark, the mark is a SQUAD's icon (candidate A); float_look { part = \"squad\", squad = <that number>, go = true } says which squad"
+        return out
+    elseif part == "squad" then
+        local id = tonumber(args.squad)
+        if not id then return nil, "name ONE squad: { squad = <the number part pawn read under the mouse> }" end
+        local sc = FindFirstOf("SquadComponent")
+        if not isA(sc, F.SC) then return nil, "the squad component was not found" end
+        local h = { Value = math.floor(id) }
+        out.squad = h.Value
+        local okV, isSquad = pcall(function() return sc:IsValidSquad(h) == true end)
+        out.aSquad = okV and isSquad
+        if not out.aSquad then out.verdict = "the game knows no squad of that number: it was no squad under the mouse"; return out end
+        local okS, s = pcall(function() return sc:GetSquad(h) end)
+        if not (okS and s) then return nil, "the squad could not be read" end
+        pcall(function() out.squadType = math.floor(num(s.squadType)) end)
+        pcall(function() out.icon = math.floor(num(s.Icon)) end)
+        pcall(function() local t = s.iconTexture; if isA(t, F.TEX) then out.picture = t:GetFName():ToString() end end)
+        pcall(function() out.visibleToPlayer = s.visibleToPlayer == true end)
+        pcall(function() out.concealmentLevel = math.floor(num(s.concealmentLevel)) end)
+        pcall(function() out.units = math.floor(num(sc:GetSquadUnitCount(h))) end)
+        local cx, cy
+        pcall(function() local wc = s.WeightedCenter; cx, cy = num(wc.X), num(wc.Y) end)
+        out.wildlife = out.squadType == F.WILDLIFE
+        if cx then
+            out.middle = { x = m(cx), y = m(cy) }
+            local best, bd = nil, nil
+            for _, n in ipairs(RW.lookNodes(W, false)) do
+                local d = math.sqrt(d2(cx, cy, n.x, n.y))
+                if not bd or d < bd then best, bd = n, d end
+            end
+            if best then out.nearestHerd, out.metresFromIt = best.key, m(bd) end
+        end
+        out.verdict = out.wildlife and ("a Wildlife squad" .. (out.nearestHerd and (", " .. out.metresFromIt .. " m from the wild herd " .. out.nearestHerd) or "")
+                .. ": if the mouse rested on that herd's mark, the mark is this squad's icon (candidate A). The game's own sight rule decides whether it shows; no reflected call sets it")
+            or ("a squad of kind " .. tostring(out.squadType) .. ", not Wildlife: this was not a herd's mark")
+        return out
+    end
+    local list = {}
+    if part == "hud" or part == "icons" then
+        local hud = FindFirstOf("HudCPP")
+        if not isA(hud, F.HUD) then return nil, "the HUD actor was not found" end
+        local n
+        pcall(function() n = #hud.drawList end)
+        if n == nil then return nil, "the HUD's drawList could not be read" end
+        out.iconsInTheHudList = n
+        if part == "hud" then
+            pcall(function() out.listIsClearedEachFrame = hud.bShouldClearDrawList == true end)
+            local gi = FindFirstOf("MLGameInstance")
+            if isA(gi, F.GI) then pcall(function() out.alwaysShowResourceIcons = gi.alwaysShowResourceIcons == true end) end
+            out.verdict = n == 0 and "the HUD's list is empty at this moment: it is filled and emptied within a frame, or nothing is on the screen. Look again with a herd's mark in view; if it stays empty, part icons can say nothing and only part pawn decides"
+                or (n .. " icons in the HUD's list: float_look { part = \"icons\", go = true } says which sits at a herd's place")
+            return out
+        end
+        local pictures, ids = {}, {}
+        for i = 1, math.min(n, F.MOST) do
+            local e = { i = i }
+            pcall(function()
+                local it = hud.drawList[i]
+                e.id = math.floor(num(it.ID))
+                local p = it.Pos
+                e.x, e.y = round(num(p.X)), round(num(p.Y))
+                e.scale = math.floor(num(it.scale) * 100 + 0.5) / 100
+            end)
+            pcall(function() local t = hud.drawList[i].Texture; if isA(t, F.TEX) then e.picture = t:GetFName():ToString() end end)
+            local pk = e.picture or "(none)"
+            pictures[pk] = (pictures[pk] or 0) + 1
+            if e.id then ids[tostring(e.id)] = (ids[tostring(e.id)] or 0) + 1 end
+            list[#list + 1] = e
+        end
+        out.byPicture, out.byId = pictures, ids
+    elseif part == "squadicons" then
+        local me = W.me
+        if not isA(me, F.PAWN) then return nil, "your pawn was not found" end
+        local n
+        pcall(function() n = #me.squadIconDrawList end)
+        if n == nil then return nil, "the pawn's squadIconDrawList could not be read" end
+        out.squadIconsOnScreen = n
+        for i = 1, math.min(n, F.MOST) do
+            local e = { i = i }
+            pcall(function()
+                local it = me.squadIconDrawList[i]
+                local p = it.screenPos
+                e.x, e.y = round(num(p.X)), round(num(p.Y))
+                e.squad = math.floor(num(it.squadID.Value))
+            end)
+            list[#list + 1] = e
+        end
+    else
+        return nil, "no such part"
+    end
+    local spots, why = RW.floatSpots(W)
+    out.herds, out.note = spots, why
+    local close = RW.floatNearest(spots, list, function(e)
+        if part == "icons" then return { id = e.id, picture = e.picture, scale = e.scale, x = e.x, y = e.y } end
+        return { squad = e.squad, x = e.x, y = e.y }
+    end)
+    local onScreen = 0
+    for _, s in ipairs(spots) do if s.onScreen then onScreen = onScreen + 1 end end
+    out.herdsOnScreen, out.herdsWithOneCloseBy = onScreen, close
+    out.entries = {}
+    for i = 1, math.min(#list, args.all == true and F.MOST or F.SHOWN) do out.entries[i] = list[i] end
+    if #list > #out.entries then out.entriesLeftOut = #list - #out.entries end
+    local what = part == "icons" and "an icon of the HUD's list" or "a squad icon"
+    out.verdict = onScreen == 0 and "no wild herd is on the screen: turn the view until a herd's mark shows, and look again"
+        or (#list == 0 and ("the list is empty at this moment while " .. onScreen .. " herd(s) are on the screen: this list does not hold the mark when a script looks, or it is not the one that draws it"))
+        or (close > 0 and (close .. " of " .. onScreen .. " herd(s) on the screen have " .. what .. " within " .. F.NEAR_PX .. " pixels: see `nearest` of each"
+            .. (part == "icons" and " (its picture and its number say what is drawn there)" or " (float_look { part = \"squad\", squad = <its squad> } says whether it is Wildlife)")))
+        or ("not " .. what .. " is within " .. F.NEAR_PX .. " pixels of a herd on the screen (the places may be counted differently: compare `nearest` by eye)")
+    return out
+end
+-- herds_step float_look: what it would read, or one part read once
+function RW.floatStep(W, args, go, record)
+    local F = RW.FLOAT
+    local part = args.part == nil and "pawn" or tostring(args.part)
+    local p = RW.floatPart(part)
+    if not p then
+        local names = {}
+        for _, x in ipairs(F.PARTS) do names[#names + 1] = x[1] .. ": " .. x[2] end
+        return { ok = false, error = "part is one of: pawn (the default), squad, hud, icons, squadicons", parts = names }
+    end
+    if not go then
+        local parts = {}
+        for _, x in ipairs(F.PARTS) do parts[#parts + 1] = x[1] .. ": " .. x[2] end
+        return { ok = true, would = "read, and write nothing: " .. p[2] .. ". A new kind of read, never made in this game: save first",
+            parts = parts, switch = "float = " .. tostring(PROVEN.float) .. ": no float_hide_once exists yet",
+            candidates = { A = "the mark is the icon of the herd's squad (Wildlife): the game's sight rule for squads decides whether it shows",
+                B = "the mark is a resource icon the HUD paints from its own list of nodes" },
+            decides = "rest the mouse on the herd's mark in the 3D view: float_look { part = \"pawn\", go = true }; then with the mouse on bare ground, once more. A number there only over the mark: A. The same number both times: B" }
+    end
+    Bridge.log("herds: float_look reads " .. p[2] .. " (reads only)")
+    local called, r, why = pcall(RW.floatLook, W, part, args)
+    if not called then return record(false, "the read failed: " .. tostring(r)) end
+    if not r then return record(false, why) end
+    return record(true, r)
+end
+
+-- every hare ground of the map as plain values: { key, path, x, y, z, rich, region, regionFull, owner ("you" /
+-- "another lord" / "nobody"), home, zone = { visible, hiddenInGame }, paper = { ... }, unreadable }. Also: how many
+-- other nodes there are, and (full) how many nodes carry which paper-map picture.
+function RW.lookNodes(W, full)
+    local out, others, pictures = {}, 0, {}
+    for _, n in ipairs(FindAllOf("ResourceNode") or {}) do
+        pcall(function()
+            if not isA(n, RW.NODE_PATH) then return end
+            local name = n:GetFullName()
+            if name:find("Default__", 1, true) then return end
+            local paper = RW.decalOf(n, "PaperMapDecal")
+            local picture = ""
+            if paper then local mm = paper:GetDecalMaterial(); if valid(mm) then picture = mm:GetFName():ToString() end end
+            if full then local pk = picture ~= "" and picture or "(none)"; pictures[pk] = (pictures[pk] or 0) + 1 end
+            if picture:sub(1, #RW.HERD_PICTURE) ~= RW.HERD_PICTURE then others = others + 1; return end
+            local l = vec(n:K2_GetActorLocation())
+            local e = { key = RW.nodeKey(l.x, l.y), path = name:match("^%S+%s+(.+)$"), x = round(l.x), y = round(l.y), z = round(l.z),
+                rich = picture:lower():find("rich", 1, true) ~= nil, owner = "nobody" }
+            e.paper = RW.decalFlags(paper, full)
+            local zone = RW.decalOf(n, "ResourceZoneDecal")
+            e.zone = zone and RW.decalFlags(zone, full) or nil
+            if not e.path or not e.zone or e.zone.visible == nil or e.zone.hiddenInGame == nil or e.paper.visible == nil or e.paper.hiddenInGame == nil then e.unreadable = true end
+            local reg = regionAt(l.x, l.y)
+            if reg then
+                pcall(function()
+                    e.regionFull = reg:GetFullName()
+                    local own = reg.ownerPawn
+                    if valid(own) then e.owner = own:GetFullName() == W.meName and "you" or "another lord" end
+                end)
+                pcall(function() e.region = reg.regionName:ToString() end)
+            end
+            e.home = e.regionFull ~= nil and e.regionFull == W.homeFull
+            out[#out + 1] = e
+        end)
+    end
+    table.sort(out, function(a, b) return a.key < b.key end)
+    return out, others, pictures
+end
+-- every hunting camp on the map (anyone's, finished or a site), with the region it stands in
+function RW.campsOf(W)
+    local out = {}
+    for _, b in ipairs(W.buildings or {}) do
+        if b.t == CAMP_TYPE then
+            local c = { x = b.x, y = b.y }
+            local reg = regionAt(b.x, b.y)
+            if reg then pcall(function() c.regionFull = reg:GetFullName() end) end
+            out[#out + 1] = c
+        end
+    end
+    return out
+end
+-- May this wild herd go unmarked? Plain values in; true, or false, why, and what its record becomes ("found": a camp
+-- came; "known": it stays on the map by a rule). The rules are set out at the head of this section.
+function RW.mayHide(C, node, nodes, camps, cx, cy)
+    if node.owner == "another lord" then return false, "it lives in another lord's land", "known" end
+    if not node.regionFull then return false, "it lies in no region", "known" end
+    for _, c in ipairs(camps or {}) do
+        if c.regionFull ~= nil and c.regionFull == node.regionFull then return false, "a hunting camp stands in its region", "found" end
+        if d2(c.x, c.y, node.x, node.y) < K.CAMP_REACH_CM ^ 2 then return false, "a hunting camp stands within " .. m(K.CAMP_REACH_CM) .. " m of it", "found" end
+    end
+    if node.home and C.HIDE_HOME_HERD ~= true then
+        local best, bd
+        for _, o in ipairs(nodes or {}) do
+            if o.home then local dd = d2(o.x, o.y, num(cx), num(cy)); if not bd or dd < bd then best, bd = o, dd end end
+        end
+        if best == nil or best.key == node.key then return false, "your home region keeps its nearest herd on the map", "known" end
+    end
+    return true
+end
+function RW.realRecords(R, make)
+    if type(R.real) ~= "table" then
+        if not make then return nil end
+        R.real = { nodes = {} }
+        S.dirty = true
+    end
+    R.real.nodes = type(R.real.nodes) == "table" and R.real.nodes or {}
+    return R.real
+end
+-- a wild herd's marks come back for good. quiet: a rule keeps it on the map (a line on the Mod page only); else it
+-- was found (by = who was there, or "a hunting camp"): the hidden herds' own "found" line and event.
+function RW.realShown(W, R, r, state, by, quiet)
+    r.state, r.foundDay, r.foundBy, r.presence = state, W.daysTotal, by, nil
+    S.dirty, S.realDue = true, true
+    local place = r.region or "the woods"
+    if quiet then note(R, W.daysTotal, "the wild herd in " .. place .. " keeps its marks: " .. tostring(by)); return end
+    local who = (by == "you" or by == "your soldiers" or by == "villagers" or by == "a hunting camp") and tx(by) or by
+    say(R, W.daysTotal, "dd_hdlog_found", tx("in {place}", { place = place }) .. " (" .. tostring(who) .. ")", r.x, r.y)
+    if not S.dryRun then API.emit("herds.found", { real = true, node = r.key, place = place, by = by, x = m(r.x), y = m(r.y), day = W.daysTotal }) end
+end
+-- the look (every REAL_LOOK_S seconds, and at once after a find or a load): the records are brought up to date with
+-- the nodes that are there, and each node's marks are put as its record wants them
+function RW.realLook(W, R, C)
+    local nodes = RW.lookNodes(W, false)
+    S.realScanAt, S.realSeen = W.at, #nodes
+    local real = RW.realRecords(R, true)
+    local camps = RW.campsOf(W)
+    local used = {}
+    for _, n in ipairs(nodes) do
+        for _, r in ipairs(real.nodes) do if not used[r] and r.key == n.key then used[r] = true; n.rec = r; break end end
+    end
+    -- a node with no record, and a record with no node in the same region or within MOVED_CM: the same herd, its lair
+    -- moved by the game (it moves a lair away from a new building, inside the herd's own region)
+    for _, n in ipairs(nodes) do
+        if not n.rec then
+            local best, bd
+            for _, r in ipairs(real.nodes) do
+                if not used[r] then
+                    local dd = d2(num(r.x), num(r.y), n.x, n.y)
+                    local same = dd < K.MOVED_CM ^ 2 or (r.region ~= nil and r.region == n.region)
+                    if same and (not bd or dd < bd) then best, bd = r, dd end
+                end
+            end
+            if best then
+                used[best] = true
+                n.rec = best
+                best.key, best.x, best.y, best.z, best.presence = n.key, n.x, n.y, n.z, nil
+                S.dirty = true
+            end
+        end
+    end
+    local newGame = W.daysTotal <= math.floor(num(C.NEW_GAME_DAYS))
+    for _, n in ipairs(nodes) do
+        local ok, why, state = RW.mayHide(C, n, nodes, camps, W.cx, W.cy)
+        local r = n.rec
+        if not r then
+            r = { key = n.key, x = n.x, y = n.y, z = n.z, region = n.region, seenDay = W.daysTotal }
+            if ok and newGame and not n.unreadable then
+                r.state, r.sinceDay = "hidden", W.daysTotal
+                note(R, W.daysTotal, "a wild herd in " .. tostring(n.region or "unnamed land") .. " has no marks until one of your people has been near it")
+            else
+                r.state = "known"
+                r.why = (not ok and why) or (n.unreadable and "its marks could not be read") or "the game was already under way when the plugin first looked"
+            end
+            real.nodes[#real.nodes + 1] = r
+            n.rec = r
+            S.dirty = true
+        elseif r.state == "hidden" and not ok then
+            r.why = why
+            RW.realShown(W, R, r, state, state == "found" and "a hunting camp" or why, state ~= "found")
+        end
+        if n.region and r.region ~= n.region then r.region = n.region; S.dirty = true end
+    end
+    -- the marks. One taken by a test step (herds_step hide_once) is left to that step.
+    for _, n in ipairs(nodes) do
+        local mk = S.marks[n.path]
+        if not (mk and mk.test) and not n.unreadable then
+            local want = n.rec.state == "hidden"
+            if want and not mk then RW.takeMarks(n, MARK.flag, false, "not found yet")
+            elseif not want and mk then RW.giveMarks(n.path, n.rec.state) end
+        end
+    end
+    S.realDue = nil
+end
+-- After a save was loaded (reloaded() marks every note "loaded"): a noted node that is gone, or that has a mark again,
+-- belongs to the map as it was before the load, and the note is dropped; one whose marks are still away is the node
+-- we knew (the records were put back without a new map), and the note stays.
+function RW.settleMarks()
+    for path, mk in pairs(S.marks) do
+        if mk.loaded then
+            local node = RW.nodeObj(path)
+            local back = node == nil
+            if node then
+                for _, dn in ipairs(RW.DECALS) do
+                    local d = RW.decalOf(node, dn[2])
+                    if d and not RW.away(RW.decalFlags(d, false), mk.how) then back = true end
+                end
+            end
+            if back then S.marks[path] = nil else mk.loaded = nil end
+        end
+    end
+end
+-- every tick: is each mark we took still away? If the game put one back, the wrong flag is in use (MARK): it is taken
+-- away again and counted, and after MAX_UNDONE times the way rests. False: rest now.
+function RW.keepMarks()
+    RW.settleMarks()
+    for path, mk in pairs(S.marks) do
+        if not mk.test then
+            local node = RW.nodeObj(path)
+            if not node then S.marks[path] = nil          -- (the map was left or loaded: its nodes are new, with their marks)
+            else
+                local back = false
+                for _, dn in ipairs(RW.DECALS) do
+                    local d = RW.decalOf(node, dn[2])
+                    if d and not RW.away(RW.decalFlags(d, false), mk.how) then back = true end
+                end
+                if back then
+                    mk.undone = num(mk.undone) + 1
+                    S.realUndone = num(S.realUndone) + 1
+                    if mk.undone >= K.MAX_UNDONE then
+                        S.realHalted = "the game put a mark back " .. mk.undone .. " times, so the flag in use (" .. tostring(mk.how)
+                            .. ") is the one the game itself moves; every mark was put back, and nothing is unmarked until the game is started again"
+                        return false
+                    end
+                    RW.takeMarks({ path = path, key = mk.key }, mk.how, false, "the game had put it back")
+                end
+            end
+        end
+    end
+    return true
+end
+-- How near counts for a wild herd: the rumoured woods' radius, and REAL_SIGHT_CM at least (hares are seen from farther
+-- than a wood is looked round; and a hunter who comes for a hare is caught by it at his first kill).
+function RW.realSight(C) return math.max(num(C.EXPLORE_RADIUS_M) * 100, K.REAL_SIGHT_CM) end
+-- who of the player's is near an unmarked herd (the rumoured woods' rule, on the herd's own place)
+function RW.realExplore(W, R, C, dt)
+    local real = RW.realRecords(R, false)
+    if not real then return end
+    local spots, idx = {}, {}
+    for _, r in ipairs(real.nodes) do if r.state == "hidden" then spots[#spots + 1] = { x = num(r.x), y = num(r.y) }; idx[#spots] = r end end
+    if #spots == 0 then return end
+    local who = explorersAt(W, spots, RW.realSight(C), W.mine)
+    for j, r in ipairs(idx) do
+        if who[j] then
+            r.presence = num(r.presence) + math.min(dt, 10)
+            r.lastWho = who[j]
+            if r.presence >= C.EXPLORE_SECONDS then RW.realShown(W, R, r, "found", who[j], false) end
+            S.dirty = true
+        end
+    end
+end
+function RW.realTick(W, R, C, running, dt, exploreNow)
+    if not RW.keepMarks() then RW.marksBack("the way rests"); return end
+    if S.realDue or not S.realScanAt or W.at < S.realScanAt or W.at - S.realScanAt >= K.REAL_LOOK_S then RW.realLook(W, R, C) end
+    if running and exploreNow then
+        RW.realExplore(W, R, C, dt)
+        if S.realDue then RW.realLook(W, R, C) end            -- found just now: its marks come back in this same look
+    end
+end
+function RW.realTrouble(err)
+    S.realErr = tostring(err)
+    S.realErrs = num(S.realErrs) + 1
+    if S.realErrs >= K.MAX_ERRORS then
+        S.realHalted = "an error " .. S.realErrs .. " times in a row (" .. S.realErr .. "); every mark was put back, and nothing is unmarked until the game is started again"
+        pcall(RW.marksBack, "an error")
+    end
+end
+function RW.realHiddenLeft(R)
+    local real = RW.realRecords(R, false)
+    if not real then return false end
+    for _, r in ipairs(real.nodes) do if r.state == "hidden" then return true end end
+    return false
 end
 
 -- ---------------------------------------------------------------- the walker (shape of companies' deliveries.lua)
@@ -1041,7 +1714,7 @@ local function tick()
     CLS = {}
     local w = world()
     if not w then S.state = "no game"; return end
-    if S.levelKey ~= w.level then S.levelKey = w.level; S.slow, S.rivers, S.survey, S.woods = nil, nil, nil, nil end
+    if S.levelKey ~= w.level then S.levelKey = w.level; S.slow, S.rivers, S.survey, S.woods = nil, nil, nil, nil; S.realScanAt = nil end
     local dt = S.lastTick and math.min(10, w.at - S.lastTick) or 3
     S.lastTick = w.at
     local running = S.lastClock ~= nil and w.clock > S.lastClock          -- the game's clock moved: not paused
@@ -1077,6 +1750,11 @@ local function tick()
     -- explorers, every other tick, while the game runs
     S.exploreTick = (S.exploreTick or 0) + 1
     if running and S.exploreTick % 2 == 0 then exploreLook(W, R, C, dt * 2) end
+    -- the game's own herds, unmarked until found: nothing of it runs until its three switches are proven (RW.realOn)
+    if RW.realOn(C) then
+        local ok, err = pcall(RW.realTick, W, R, C, running, dt * 2, S.exploreTick % 2 == 0)
+        if ok then S.realErrs = 0 else RW.realTrouble(err) end
+    end
     -- walks under way (and those a load left behind)
     if running then
         for _, wk in ipairs(R.walks) do
@@ -1126,6 +1804,7 @@ local function tick()
     saveSoon(false)
     local busy = not R.fadeDay or num(R.larder) > 0 or #R.walks > 0 or S.dirty
     if not busy then for _, h in ipairs(R.herds) do if h.state ~= "gone" then busy = true; break end end end
+    if not busy and RW.realOn(C) and (RW.realHiddenLeft(R) or next(S.marks) ~= nil) then busy = true end     -- an unmarked herd waits to be found
     S.quietUntil = (not busy) and (os.clock() + 60) or nil
 end
 
@@ -1166,6 +1845,40 @@ local function phaseWords(W, R, C)
     return "fading since day " .. tostring(R.fadeDay) .. " (" .. round(fadeT * 100) .. "% gone)"
 end
 
+-- the game's own herds, in plain words: what is proven, what the way does or would do, what is unmarked now, the
+-- records, and the last error
+function RW.realStatus(R)
+    local C = cfg()
+    local out = { proven = { look = PROVEN.look, hide = PROVEN.hide, show = PROVEN.show }, ready = ready(), setting = C.HIDE_REAL == true,
+        flagInUse = MARK.flag, lastError = S.realErr, gamePutAMarkBack = S.realUndone, nodesAtLastLook = S.realSeen }
+    local missing = {}
+    for _, k in ipairs({ "look", "hide", "show" }) do if PROVEN[k] ~= true then missing[#missing + 1] = k end end
+    if S.realHalted then out.says = "resting: " .. tostring(S.realHalted)
+    elseif #missing > 0 then
+        out.says = "not switched on: not proven in play yet (" .. table.concat(missing, ", ") .. "; herds_step marks, hide_once, show_once). Every wild herd keeps its marks, and the plugin does not look at them."
+    elseif not C.ENABLED then out.says = "the plugin is switched off: every wild herd keeps its marks"
+    elseif not C.HIDE_REAL then out.says = "switched off (HIDE_REAL): every wild herd keeps its marks"
+    else out.says = "on: wild herds that are not found yet have no circle on the ground and no picture on the paper map" end
+    out.would = "In a new game (the plugin's first look within " .. tostring(C.NEW_GAME_DAYS) .. " days of its start) a wild herd in your land or in unclaimed land loses its two marks until someone of yours has spent "
+        .. tostring(C.EXPLORE_SECONDS) .. " s within " .. m(RW.realSight(C)) .. " m of it. Never: a herd in another lord's land; a herd with a hunting camp in its region or within "
+        .. m(K.CAMP_REACH_CM) .. " m (a camp placed later brings the marks back); your home region's nearest herd" .. (C.HIDE_HOME_HERD and " (this last rule is switched off: HIDE_HOME_HERD)" or "")
+        .. ". No animal is made, moved or removed. Switching the plugin off puts every mark back; a loaded save has its marks anyway."
+    out.unmarkedNow = {}
+    for _, mk in pairs(S.marks) do
+        out.unmarkedNow[#out.unmarkedNow + 1] = { node = mk.key, how = mk.how, by = mk.test and "a test step (show_once puts it back)" or "the plugin's rule", gamePutItBack = num(mk.undone) }
+    end
+    table.sort(out.unmarkedNow, function(a, b) return tostring(a.node) < tostring(b.node) end)
+    local real = R and RW.realRecords(R, false) or nil
+    if real then
+        out.records = {}
+        for _, r in ipairs(real.nodes) do
+            out.records[#out.records + 1] = { node = r.key, state = r.state, region = r.region, at = m(r.x) .. "," .. m(r.y), sinceDay = r.sinceDay, foundDay = r.foundDay,
+                foundBy = r.foundBy, secondsThere = r.state == "hidden" and round(num(r.presence)) or nil, needed = r.state == "hidden" and C.EXPLORE_SECONDS or nil, why = r.why }
+        end
+    end
+    return out
+end
+
 local function cmdStatus()
     local C = cfg()
     local out = { enabled = C.ENABLED, proven = PROVEN, huntTrips = C.HUNT_TRIPS, logLines = C.LOG_LINES, state = S.state, tickMs = S.tickMs, world = S.W,
@@ -1184,6 +1897,9 @@ local function cmdStatus()
         out.broughtIn = R.broughtIn
         out.startDay = R.startDay
         out.lately = R.log
+        out.wildHerds = RW.realStatus(R)
+    else
+        out.wildHerds = RW.realStatus(nil)
     end
     out.stepsTried = S.steps
     return out
@@ -1308,14 +2024,20 @@ local STEPS = {
     { "explore_read", "reads only: who of yours is within EXPLORE_RADIUS_M of { x, y } in metres (default: the open rumour's wood)" },
     { "log_line", "WRITE (go): this plugin's rows in the log text tables, and one test line in the game's log" },
     { "rumour", "records only (go): a hidden herd now, in the best wood, whatever the village's age (its line goes to the game's log only once log_line is proven); it is a real herd of the save: it counts as one of MAX_HERDS and the next rumour comes RUMOUR_GAP_DAYS later" },
-    { "find", "records only (go): mark { herd } found, as if someone had looked round its wood" },
+    { "find", "records only (go): mark { herd } found, as if someone had looked round its wood; with { node = <key> }: mark that unmarked wild herd found (its marks come back at the plugin's next look)" },
     { "walk", "WRITE (go): setTask(GoToLocation): one hunting trip to a found { herd } by a free person of your hunting camp; no goods are added, and the herd loses no hares and its hunters take no rest for it" },
     { "give", "WRITE (go): addToInventory { n = 2 } Small Game into your home granary; the stock is read before and after" },
     { "forget", "records only (go): wipe this map's hidden-herd records (to test again from the start); a walk under way stops after its current leg and what a hunter carries is lost; the young period and the count of hidden herds start again from today" },
+    -- the game's own herds, unmarked until found (the second way; PROVEN.look, hide, show)
+    { "marks", "reads only: every wild herd's node of the map with its place, its region and whose that is, and the flags of its two marks (zone = the circle on the ground, paper = the picture on the paper map; visible, hiddenInGame, shown = what IsVisible() answers). Run it with the paper map closed and again with it open: \"changed\" names the flag the game itself moved, and the plugin must use the other one. Proves: look." },
+    { "hide_once", "WRITE (go): takes the two marks of ONE wild herd away, { node = <key from marks> }: SetHiddenInGame(true, false) on its ResourceZoneDecal and its PaperMapDecal ({ how = \"visible\" }: SetVisibility(false, false) instead); a line in the log first; nothing else of the herd is touched, and nothing takes the marks away again later. Proves: hide." },
+    { "show_once", "WRITE (go): puts the marks hide_once took back as they were ({ node = <key> } for a herd no test holds: its flags go to their ordinary values). Proves: show." },
+    -- the mark in the 3D view (PROVEN.float): a look only; no call is known yet that would take it away
+    { "float_look", "reads only (go: a NEW kind of read, save first): what draws a wild herd's mark in the 3D view. { part = \"pawn\" } (the default): the squad under the mouse, read once with the mouse resting on the herd's mark and once on bare ground; then { part = \"squad\", squad = <number> }, \"hud\", \"icons\" or \"squadicons\". Without go it says what the part would read. Writes nothing; there is no float_hide_once yet." },
 }
 -- the steps that write to the game or to the records refuse while the plugin is switched off ("Off: the plugin does
--- nothing at all"); forget is still allowed (it only wipes the records)
-local WRITE_STEPS = { log_line = true, rumour = true, find = true, walk = true, give = true }
+-- nothing at all"); forget is still allowed (it only wipes the records), and so is show_once (it only puts back)
+local WRITE_STEPS = { log_line = true, rumour = true, find = true, walk = true, give = true, hide_once = true }
 local function cmdStep(args)
     local step = tostring(args.step or "list")
     local go = args.go == true
@@ -1340,6 +2062,7 @@ local function cmdStep(args)
     lookBuildings(slow)
     W.buildings, W.camps, W.granaries, W.cx, W.cy, W.ground, W.woods = slow.buildings, slow.camps, slow.granaries, slow.cx, slow.cy, ground, S.woods
     local R = rec(W.level, W.daysTotal)
+    if step == "marks" or step == "hide_once" or step == "show_once" then RW.settleMarks() end
 
     if step == "read" then
         local camps = {}
@@ -1372,6 +2095,15 @@ local function cmdStep(args)
         saveSoon(true)
         return record(true, "herd " .. h.id .. ": " .. h.heard .. " at " .. m(wood.x) .. "," .. m(wood.y))
     elseif step == "find" then
+        if args.node ~= nil then          -- an unmarked wild herd of the game's own (records only)
+            local real, r = RW.realRecords(R, false), nil
+            if real then for _, x in ipairs(real.nodes) do if x.key == tostring(args.node) then r = x end end end
+            if not (r and r.state == "hidden") then return { ok = false, error = "no unmarked wild herd " .. tostring(args.node) .. " in the records (step marks lists the nodes; herds_status the records)" } end
+            if not go then return { ok = true, would = "mark the wild herd " .. r.key .. " found (records only); its marks come back at the plugin's next look, 3 seconds at most while that way is switched on" } end
+            RW.realShown(W, R, r, "found", "a test step", false)
+            saveSoon(true)
+            return record(true, "the wild herd " .. r.key .. " is found in the records; its marks come back at the plugin's next look")
+        end
         local h = args.herd and herdById(R, args.herd) or nil
         if not h then for _, x in ipairs(R.herds) do if unfound(x) then h = x; break end end end
         if not (h and unfound(h)) then return { ok = false, error = "no herd waiting to be found" } end
@@ -1402,6 +2134,85 @@ local function cmdStep(args)
             .. cfg().YOUNG_DAYS .. " days) and the count of hidden herds (" .. cfg().MAX_HERDS .. ") start again from today" } end
         local d = data(); d.games[W.level] = fresh(W.daysTotal); S.dirty = true; saveSoon(true)
         return record(true, "records wiped; walks under way are no longer followed (what they carried is lost); the young period and the count of hidden herds start again today; the first rumour comes about day " .. (W.daysTotal + cfg().RUMOUR_FIRST_DAYS) .. " if the village is young")
+    elseif step == "marks" then
+        local nodes, others, pictures = RW.lookNodes(W, true)
+        local camps = RW.campsOf(W)
+        local real = RW.realRecords(R, false)
+        S.lastMarks = S.lastMarks or {}
+        local list, gameMoved = {}, {}
+        for i, n in ipairs(nodes) do
+            local ok, why = RW.mayHide(cfg(), n, nodes, camps, W.cx, W.cy)
+            local e = { n = i, node = n.key, x = m(n.x), y = m(n.y), rich = n.rich, region = n.region, owner = n.owner, home = n.home, zone = n.zone, paper = n.paper,
+                unreadable = n.unreadable, couldGoUnmarked = ok == true, whyNot = why }
+            local mk = S.marks[n.path]
+            if mk then e.unmarkedBy, e.how = mk.test and "a test step" or "the plugin's rule", mk.how end
+            if real then for _, r in ipairs(real.nodes) do if r.key == n.key then e.record = r.state end end end
+            -- what moved since this step's last look at the node (open or close the paper map between two looks)
+            local last = S.lastMarks[n.path]
+            if last and not mk then
+                local ch = {}
+                for _, dn in ipairs(RW.DECALS) do
+                    local a, b = last[dn[1]], n[dn[1]]
+                    if a and b then
+                        local moved = {}
+                        if a.visible ~= b.visible then moved[#moved + 1] = "visible"; gameMoved.visible = true end
+                        if a.hiddenInGame ~= b.hiddenInGame then moved[#moved + 1] = "hiddenInGame"; gameMoved.hidden = true end
+                        if #moved > 0 then ch[dn[1]] = table.concat(moved, " and ") end
+                    end
+                end
+                if next(ch) ~= nil then e.changed = ch end
+            end
+            S.lastMarks[n.path] = (not mk) and { zone = n.zone, paper = n.paper } or nil      -- (our own writes are not the game's)
+            list[#list + 1] = e
+        end
+        local verdict = "no flag of a herd we hold no mark of moved since the last look (or this is the first look): look once with the paper map closed and once with it open"
+        if gameMoved.visible and gameMoved.hidden then verdict = "the game moved BOTH flags: neither is free for the plugin; tell the developer before hide is switched on"
+        elseif gameMoved[MARK.flag] then verdict = "the game moved the flag the plugin uses (" .. MARK.flag .. "): MARK.flag must be changed to \"" .. (MARK.flag == "hidden" and "visible" or "hidden") .. "\" before hide is switched on"
+        elseif next(gameMoved) ~= nil then verdict = "the game moved the other flag; the one the plugin uses (" .. MARK.flag .. ") was left alone: as it should be" end
+        return record(true, { herds = list, otherNodes = others, pictures = pictures, flagInUse = MARK.flag, verdict = verdict })
+    elseif step == "hide_once" then
+        local nodes = RW.lookNodes(W, false)
+        local key, n = args.node ~= nil and tostring(args.node) or nil, nil
+        for _, x in ipairs(nodes) do if x.key == key then n = x end end
+        if not n then
+            local keys = {}
+            for _, x in ipairs(nodes) do keys[#keys + 1] = x.key .. " (" .. tostring(x.region or "?") .. ", " .. x.owner .. ")" end
+            return { ok = false, error = "name ONE wild herd: { node = <key> }, as step marks lists them", nodes = keys }
+        end
+        local how = args.how == nil and MARK.flag or tostring(args.how)
+        if how ~= "hidden" and how ~= "visible" then return { ok = false, error = "how is \"hidden\" (SetHiddenInGame) or \"visible\" (SetVisibility)" } end
+        for _, mk in pairs(S.marks) do if mk.test then return { ok = false, error = "a hide test is still on (" .. tostring(mk.key) .. "): show_once first" } end end
+        if S.marks[n.path] then return { ok = false, error = "the plugin's own rule has this herd unmarked already" } end
+        if n.unreadable then return { ok = false, error = "the flags of its two decals could not be read: nothing is written" } end
+        local ok, why = RW.mayHide(cfg(), n, nodes, RW.campsOf(W), W.cx, W.cy)
+        local rule = ok and "the plugin's own rule would let this herd go unmarked" or ("the plugin's own rule would keep this herd's marks (" .. tostring(why) .. "); the test step does it all the same")
+        local call = RW.callWords(how, RW.awayValue(how)) .. " on the ResourceZoneDecal and on the PaperMapDecal of the wild herd " .. n.key .. " (" .. tostring(n.region or "?") .. ")"
+        if not go then
+            return { ok = true, would = call .. "; a line goes to the log first; nothing else is touched; show_once puts both back, and so does switching the plugin off",
+                now = { zone = n.zone, paper = n.paper }, rule = rule }
+        end
+        local called, r, err = pcall(RW.takeMarks, n, how, true, "herds_step hide_once")
+        if not called then return record(false, "the call failed: " .. tostring(r) .. " (show_once puts back whatever was written)") end
+        if not r then return record(false, err) end
+        return record(true, { node = n.key, did = call, flagsWritten = r.wrote, before = r.before, after = r.after, rule = rule,
+            watch = "the circle on the ground (resource overlay on) and the picture on the paper map are gone; open and close the paper map, then step marks: both are still away; the hares, the herd's line in the region's list and a hunting camp's work go on; show_once puts both back" })
+    elseif step == "show_once" then
+        local key = args.node ~= nil and tostring(args.node) or nil
+        local path, mk
+        for p, x in pairs(S.marks) do if (key and x.key == key) or (not key and x.test) then path, mk = p, x end end
+        if not path and key then for _, x in ipairs(RW.lookNodes(W, false)) do if x.key == key then path = x.path end end end
+        if not path then return { ok = false, error = key and ("no wild herd " .. key .. " (step marks lists them)") or "no hide test is on; { node = <key> } puts the flags of a herd no test holds at their ordinary values" } end
+        if mk and not mk.test then return { ok = false, error = "the plugin's own rule has this herd unmarked: step find { node = \"" .. tostring(mk.key) .. "\" } marks it found, and its marks come back at the next look" } end
+        local how = mk and mk.how or (args.how == "visible" and "visible" or (args.how == "hidden" and "hidden" or MARK.flag))
+        local words = mk and "puts the two marks of the wild herd " .. tostring(mk.key) .. " back as hide_once found them"
+            or (RW.callWords(how, not RW.awayValue(how)) .. " on the two decals of the wild herd " .. key .. " (no test holds it: the flag's ordinary value)")
+        if not go then return { ok = true, would = words .. "; a line goes to the log first" } end
+        local r, err = RW.giveMarks(path, "herds_step show_once", how)
+        if not r then return record(false, err) end
+        return record(true, { node = mk and mk.key or key, did = words, flagsWritten = r.wrote, before = r.before, after = r.after,
+            watch = "the circle on the ground and the picture on the paper map are back, each in its own view, exactly as before" })
+    elseif step == "float_look" then
+        return RW.floatStep(W, args, go, record)
     end
     return { ok = false, error = "unknown step; try { step = 'list' }" }
 end
@@ -1418,7 +2229,16 @@ local function panelNote(path)
         local r = h.wood and ((h.state == "rumoured" and 3) or (h.state == "hidden" and 2) or (h.state == "found" and 1)) or 0
         if r > rank then best, rank = h, r end
     end
-    if not best then return nil end
+    if not best then
+        -- nothing of the plugin's own herds to say: a wild herd of the game's that nobody has found yet (only while
+        -- that way runs; the land is named, the place is not)
+        if not RW.realOn(cfg()) then return nil end
+        local real = RW.realRecords(rec(S.levelKey, S.W.day), false)
+        for _, r in ipairs(real and real.nodes or {}) do
+            if r.state == "hidden" and r.region then return tx(". Hares are said to live in {place}, unseen so far", { place = r.region }) end
+        end
+        return nil
+    end
     if rank == 3 then return tx(". Rumour: hares in {place}", { place = woodName(best.wood) }) end
     if rank == 2 then
         local hint = type(best.hintTo) == "table" and hintWords(best.hintTo) or best.hint
@@ -1428,11 +2248,15 @@ local function panelNote(path)
     return tx(". Hidden herd in {place}: {n} hares", { place = woodName(best.wood), n = math.floor(num(best.stock)) })
 end
 
+if Bridge.TESTKIT and S.kit then      -- (the desk tests of tools\testkit: seen only there)
+    S.kit.PROVEN, S.kit.MARK, S.kit.mayHide, S.kit.ready, S.kit.marksBack = PROVEN, MARK, RW.mayHide, ready, RW.marksBack
+end
+
 -- ---------------------------------------------------------------- the plugin
 return {
     name = "herds",
     title = "Hidden herds",
-    version = "0.2.0",
+    version = "0.3.0",
     api = "1",
     about = "Experimental: while your village is young, rumours tell of hidden hares in the woods; find them and your hunting camp hunts them through the first year.",
     author = "Domesday",
@@ -1472,6 +2296,16 @@ return {
         SURVEY_DAYS = { type = "number", default = 15, min = 3, max = 120, text = "The woods are looked at again every this many game days (the village grows)." },
         EXPLORE_RADIUS_M = { type = "number", default = 40, min = 10, max = 150, text = "Someone of yours within this many metres of a rumoured wood counts as being there (you in visit mode, your soldiers, or a villager of your home region)." },
         EXPLORE_SECONDS = { type = "number", default = 15, min = 3, max = 300, text = "Seconds of real time (game running) someone must spend there, in all, before the herd is found." },
+        -- The game's own herds, unmarked until found (the second way). Hidden from the player until its three switches
+        -- are proven in play (ready()); until then none of them changes anything, except RUMOURS, which does what it says.
+        HIDE_REAL = { type = "bool", default = true, hide = not ready(), since = "0.3.0", group = "The game's own herds", label = "Wild herds must be found",
+            text = "In a new game, a wild herd in your land or in unclaimed land has no circle on the ground and no picture on the map until one of your people has been near it. A herd that a hunting camp could work is always marked. Off: every herd is marked, as in the game itself." },
+        HIDE_HOME_HERD = { type = "bool", default = false, hide = not ready(), since = "0.3.0", group = "The game's own herds", label = "Your home region's herd too",
+            text = "Off: your home region always keeps its nearest wild herd on the map, so a new village sees its food animals. On: that herd must be found as well. This is settled when a new game begins." },
+        RUMOURS = { type = "bool", default = true, hide = not ready(), since = "0.3.0", group = "The game's own herds", label = "Rumours of hidden hares",
+            text = "Rumours tell of hares that are the mod's own, kept in its records and hunted by trips from your camp. Off: no new rumour comes, and herds already given go on; only the game's own herds are left to find." },
+        NEW_GAME_DAYS = { type = "number", default = 10, min = 1, max = 5000, hide = true,
+            text = "A game counts as new for this many days. Only in a new game do wild herds lose their marks; in a game under way every herd you have seen stays on the map." },
     },
 
     start = function(api)
@@ -1502,12 +2336,22 @@ return {
         end)
     end,
 
+    -- Switched off, reloaded (a setting changed, the file changed) or taken out: every mark of a wild herd that this
+    -- session took away is put back, whatever the records say and whatever is proven. With none taken (always, until
+    -- hide_once has been run or the second way is switched on) this calls nothing in the game.
     stop = function(api)
         pcall(function() saveSoon(true) end)
+        if next(S.marks) ~= nil then
+            CLS = {}
+            pcall(RW.marksBack, "the plugin stops")
+        end
     end,
 
     -- a save was loaded: the store now holds that save's records. Walks under way belong to the old session: the next
     -- look ends them (what a hunter carried goes in at once).
+    -- The wild herds' marks: the loaded map's nodes are new and have their marks, so the notes of what this session
+    -- took away are only marked "loaded" here (no game call while a save loads) and dropped at the next look; that
+    -- look takes away again what the loaded records say is not found yet, if the second way runs.
     reloaded = function(api)
         S.slow, S.survey, S.W, S.why = nil, nil, nil, nil
         S.woods, S.woodsDay, S.woodsRejected = nil, nil, nil     -- another save (maybe another game on this map): look again
@@ -1515,9 +2359,11 @@ return {
         S.lastClock = nil
         S.quietUntil = nil
         S.session ="run" .. os.time() .. "-" .. math.random(1000)
+        for _, mk in pairs(S.marks) do mk.loaded = true end       -- (settleMarks: dropped at the next look if the node is new)
+        S.lastMarks, S.realScanAt, S.realDue, S.realSeen = nil, nil, nil, nil
     end,
 
     -- pure parts, for a stand-in test (no game calls): research\hidden_herds.md
     _pure = { phase = phase, pickRumourWood = pickRumourWood, pickWanderWood = pickWanderWood, tripYield = tripYield, daily = daily, plan = plan,
-        fresh = fresh, compass = compass, woodPoints = woodPoints, tripPlan = tripPlan, S = S, setApi = function(a) API = a end },
+        fresh = fresh, compass = compass, woodPoints = woodPoints, tripPlan = tripPlan, mayHide = RW.mayHide, S = S, setApi = function(a) API = a end },
 }

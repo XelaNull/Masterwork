@@ -26,6 +26,9 @@
 -- And a service for other plugins, "events.choice" (2026-12-13, for the Tales): a choice of theirs shown on this same
 -- card. It takes a turn of the deck's and never adds a message; its answer is told on the bus ("events.answered") and
 -- nothing is applied here (see Bridge.eventsChoice and the HQ.choice... functions).
+-- And a waiting bar (2026-12-13, written at the desk, NOT PROVEN IN PLAY, so it does nothing by itself yet): while a
+-- message of ours waits, a small card at the top left names it and a bar on it shrinks with the days left (see "the
+-- waiting bar" before the reports: its PROVEN switches, the events_step command, the setting WAIT_BAR).
 --
 -- How it is built: each event is a copy of one of the game's own two-answer rows (see T_CHOICE) with its names
 -- changed (plain fields set, list entries changed in place, never a list assigned), raised by the game's own director. The
@@ -4165,6 +4168,670 @@ local function tick()
     if S.dirty then save() end
 end
 
+-- ---------------------------------------------------------------- the waiting bar
+-- WRITTEN AT THE DESK 2026-12-13. NOTHING OF IT HAS RUN IN THE GAME. Every part is switched by PROVEN below; while a
+-- part is not proven it runs only from a manual step (events_step, one step a request), never by itself.
+--
+-- The owner's game, 2026-12-13: two village events lapsed unanswered in one afternoon, because nothing showed them
+-- running out. A message of ours waits as a closed scroll and is settled by silence after its days (windowOf).
+-- What this adds: while a message of the village events waits, a small card in the list at the top left of the
+-- screen names it and carries a bar that shrinks with the days it has left. No popup, no letter, no scroll, no line in
+-- the player's log, and no click: it is only looked at.
+--
+-- How (another mod's way, knowledge\techniques\progress-bar-in-the-claims-list.md; our own code): the card is the one
+-- the game itself shows while a region is being claimed, currentClaimingWidget_C, made with
+-- WidgetBlueprintLibrary:Create (the traders' and the claims plugin's call, new for this class) and hung into the
+-- main screen's claimsAndChallenges_VB. Its title block takes the event's name, the line under it the days left, its
+-- ProgressBar_118 the share of the waiting time that is left. Its claim parts are put away.
+--
+-- What waits comes from this plugin's own records and nothing else: L.pending (the deck's events, the rescue, the
+-- hunger quests, "Spoils of war", a card another plugin asked for with "events.choice": the Tales come that way) and
+-- L.wx (the weather news, a lane of its own). So at most two bars, and after a load they are made again from the
+-- records of the save that was loaded. A card is never kept in a variable: its path is, and it is looked up each time.
+--
+-- The game empties its list of claims regularly (the other mod's finding; it re-adds its card every frame). Here a
+-- look every 3 seconds, on the plugin's own timer, does one hashed lookup and one GetParent for each bar; a card that
+-- hangs nowhere is hung in again (the same card: nothing is made anew unless the game has thrown it away). The texts
+-- and the fill are written again only when the day, the name or the fill changed, or the game wrote its own. No work
+-- in a frame. The price: a bar the game took out can be missing for up to 3 seconds.
+--
+-- NOT A CLAIM, for the claims plugin and for the player:
+--   * It hangs only in claimsAndChallenges_VB, the outer list. The claims plugin reads the children of
+--     currentClaims_VB and nothing else (its look), so it never meets our card. There is no fallback to the inner list.
+--   * It names no Region. Should it ever stand among real claims, the claims plugin finds "the card names no region",
+--     so no lord, and it neither dresses nor asks a card without a lord. BAR.card takes a card for ours only while its
+--     Region is empty, so a real claim's card is never touched, moved or removed from here.
+--   * Any plugin can ask: the service "events.isWaitBar"(path) answers true for a card of ours.
+--   * For the player: no flag, no buttons, the event's name where a region's name would stand, and "days left to
+--     answer" under it.
+-- A CLICK DOES NOTHING: the card is set HitTestInvisible (SetVisibility(3): neither it nor anything in it takes the
+-- mouse, a click goes through to the map), its row of claim options and its three buttons are collapsed, and the
+-- three buttons are disabled as well. The card's one bound click (the challenge button, which would act on a Region
+-- the card does not have) can so not be reached. Each look checks that the card is still deaf and the row still
+-- collapsed and puts both back if the game changed them; a card that cannot be made deaf is taken out at once.
+--
+-- What is not known until somebody looks in the game (each line is one switch of PROVEN):
+--   make    WidgetBlueprintLibrary:Create of a claim card that names no region: does its own Construct mind? And the
+--           writes that make it quiet: SetVisibility on the card and its parts, SetIsEnabled(false) on its buttons.
+--   hang    claimsAndChallenges_VB:AddChildToVerticalBox(card): where it stands, how it looks; and hanging the same
+--           card in again after the game took it out (how often does the game empty that list?).
+--   fill    SetText on regionName_txt and Claiming_txt, SetPercent on ProgressBar_118: do they stay, or does the
+--           card's own updateProgress / UpdateContent write its own back (the look step and the status say)?
+--   box     SetVisibility(4) on claimsAndChallenges_VB when the game has it collapsed (it may, while no claim is up),
+--           and putting its old value back once our last bar is gone and no real claim is up.
+--   remove  RemoveFromParent() on our card.
+-- (2026-12-13 18:00, watched in play and SEEN ON THE SCREEN, save Foothills: bar_once made the card and hung it; it
+-- stands at the top LEFT of the screen, under the top bar, in the game's own lettering, with no flag and no buttons.
+-- bar_set changed its name, line and fill; after 45 seconds the game had neither taken it out nor written over it.
+-- bar_undo took it out and the list read as before. So: make, hang, fill, remove = true. box was not met: with no
+-- claim up the game had the list on show (it read 4), so there was nothing to show. 18:27 and 18:34: two real bars
+-- seen on the screen, "Midsummer fires, 26 days left to answer" and "Lammas, 2 days left to answer". It no longer holds the bars
+-- back: should the list ever read collapsed, showBox does its one SetVisibility and says so in the log.)
+local PROVEN = { make = true, hang = true, fill = true, box = false, remove = true }
+local BAR = {
+    SWITCHES = { "make", "hang", "fill", "box", "remove" },
+    MAX = 2,                    -- at most this many bars at a time
+    NEWS = true,                -- a bar also for news with one button (how a gamble fell out, weather news, a card of
+                                -- news another plugin asked for): it lapses unread after its days. false: choices only
+    TITLE_MAX = 48,             -- a longer name is cut (bytes; never inside a letter)
+    MAX_FAILS = 3,              -- making or hanging a card is given up for this run after so many failures
+    SAY_MAX = 30,               -- lines the bars write to the log by themselves in one run (a step always writes its lines)
+    LOOK_MAX = 12,              -- children of a list the look step reads
+    MAIN = "MainUICPP_C",       -- the game's main screen (CXXHeaderDump\MainUICPP.hpp)
+    BOX = "claimsAndChallenges_VB", INNER = "currentClaims_VB", BOX_CLASS = "VerticalBox",
+    CARD = "/Game/UI/HUD/currentClaimingWidget.currentClaimingWidget_C", CARD_CLASS = "currentClaimingWidget_C",
+    CARD_KIND = "WidgetBlueprintGeneratedClass",
+    LIB = "/Script/UMG.Default__WidgetBlueprintLibrary", LIB_CLASS = "WidgetBlueprintLibrary",
+    TITLE = "regionName_txt", LINE = "Claiming_txt", FILL = "ProgressBar_118", FLAG = "claim_Flag",
+    OPTIONS = "claimResolveOptions",
+    -- the card's claim parts, collapsed: the row of options first, then what stands in it
+    OFF = { { "claimResolveOptions", "HorizontalBox" }, { "Button_InitChallenge", "Button" }, { "Button_KingFavour", "Button" },
+        { "Button_Negotiate", "Button" }, { "naviBtn_InitChallenge", "MD_NaviAutoButton_C" }, { "naviBtn_kingfavour", "MD_NaviAutoButton_C" },
+        { "naviBtn_negotiate", "MD_NaviAutoButton_C" } },
+    BUTTONS = { "Button_InitChallenge", "Button_KingFavour", "Button_Negotiate" },
+    -- the claimant's flag: "collapsed" (gone, the texts move up to its place), "hidden" (gone, its place stays empty),
+    -- "keep" (left as the game draws it). The watched test may try each: events_step { step = "bar_once", flag = ... }
+    FLAG_HOW = "collapsed", FLAG_VIS = { collapsed = 1, hidden = 2 },
+    DEAF = 3, SHOWN = 4, COLLAPSED = 1, HIDDEN = 2,     -- ESlateVisibility (CXXHeaderDump\UMG_enums.hpp)
+    set = {},                   -- the plugin's own settings (WAIT_BAR): given when the plugin starts
+}
+-- plain values only, this game run: cards = { pending = { path, tag, since, title, line, pct, hung, wrote }, wx = ... },
+-- test (the manual steps' bar), mainPath, boxWas (the list's visibility before we showed it), counters, lastError
+S.bar = type(S.bar) == "table" and S.bar or {}
+S.bar.cards = type(S.bar.cards) == "table" and S.bar.cards or {}
+
+function BAR.proven()
+    for _, k in ipairs(BAR.SWITCHES) do if k ~= "box" and PROVEN[k] ~= true then return false end end
+    return true
+end
+-- (S.bar.try: the step bars_try, a watched run of the bars before they are marked proven; until the game is closed)
+function BAR.ready() return BAR.proven() or S.bar.try == true end
+function BAR.acting() return CONFIG.ENABLED == true and BAR.set.WAIT_BAR ~= false and BAR.ready() end
+function BAR.say(text)
+    local B = S.bar
+    B.lastCall = os.date("%H:%M:%S ") .. tostring(text)
+    if B.loud or (B.said or 0) < BAR.SAY_MAX then
+        if not B.loud then B.said = (B.said or 0) + 1 end
+        note("waiting bar: " .. tostring(text))
+    end
+end
+function BAR.fail(where, e)
+    S.bar.lastError = os.date("%H:%M:%S ") .. where .. ": " .. tostring(e)
+end
+
+-- ---- what waits, from the records alone (no game object comes in here)
+function BAR.cut(s)
+    if #s <= BAR.TITLE_MAX then return s end
+    local i = BAR.TITLE_MAX
+    while i > 1 do
+        local b = s:byte(i + 1)
+        if not (b and b >= 128 and b < 192) then break end       -- (the next byte begins a letter: cut here)
+        i = i - 1
+    end
+    return s:sub(1, i) .. "..."
+end
+function BAR.line(n, news)
+    if news then
+        if n <= 0 then return tr("Last day to read") elseif n == 1 then return tr("1 day left to read") end
+        return tr("{n} days left to read", { n = n })
+    end
+    if n <= 0 then return tr("Last day to answer") elseif n == 1 then return tr("1 day left to answer") end
+    return tr("{n} days left to answer", { n = n })
+end
+-- L: this map's records; day: today; answers: the clicks heard and not yet settled (S.answers). Gives, top to bottom,
+--   { slot = "pending" | "wx", tag, since (the day it was raised), title, left (whole days), window, pct (0..1), line, news }
+-- A message is listed once the game shows it (seen) and until it is answered, taken back, or its days are over: the
+-- same days windowOf gives the tick, so the bar is empty on the last day and gone when the tick settles it by silence.
+function BAR.waiting(L, day, answers)
+    local out = {}
+    if type(L) ~= "table" or not tonumber(day) then return out end
+    answers = type(answers) == "table" and answers or {}
+    local function add(slot, p, window, news)
+        if type(p) ~= "table" or p.seen ~= true or p.back or answers[p.tag] ~= nil then return end
+        if (news and not BAR.NEWS) or #out >= BAR.MAX then return end
+        window = math.max(1, tonumber(window) or 1)
+        local since = tonumber(p.day) or day
+        local left = window - (day - since)
+        if left < 0 then return end
+        local title = tostring(p.title or "")
+        if title == "" then title = tr("A village matter") end
+        out[#out + 1] = { slot = slot, tag = tostring(p.tag), since = since, title = BAR.cut(title), left = math.floor(left), window = window,
+            pct = math.floor(clamp(left / window, 0, 1) * 1000 + 0.5) / 1000, line = BAR.line(math.floor(left), news), news = news }
+    end
+    local p = L.pending
+    if type(p) == "table" then add("pending", p, windowOf(p), p.kind == "note" or (p.kind == "choice" and p.one == true)) end
+    add("wx", L.wx, NOTE_DAYS, true)
+    return out
+end
+-- this map's records, read only (nothing is made for a map that has none)
+function BAR.record()
+    local d = data()
+    local L = d.levels[Bridge.levelName()]
+    return type(L) == "table" and L or nil
+end
+
+-- ---- what touches the game (each call guards itself; a class is checked by the object's own full name first)
+function BAR.nameOf(o)
+    local ok, full = pcall(function() return o:GetFullName() end)
+    if not ok or type(full) ~= "string" then return nil, nil end
+    return full:match("^(%S+)"), full:match("^%S+%s+(.+)$")
+end
+-- a field of a game object that holds another object (of that class, when one is named), or nil
+function BAR.part(o, field, class)
+    local x = nil
+    pcall(function() local v = o[field]; if valid(v) then x = v end end)
+    if x and class and BAR.nameOf(x) ~= class then return nil end
+    return x
+end
+function BAR.vis(w)
+    if not w then return nil end
+    local ok, v = pcall(function() return w:GetVisibility() end)
+    return ok and tonumber(v) or nil
+end
+function BAR.parentOf(w)
+    local p = nil
+    pcall(function() local x = w:GetParent(); if valid(x) then p = x end end)
+    return p
+end
+-- the main screen: by its remembered path, else the first one found (the claims plugin's way)
+function BAR.main()
+    local B = S.bar
+    local m = findPath(B.mainPath)
+    if m then return m end
+    B.mainPath = nil
+    local ok, f = pcall(FindFirstOf, BAR.MAIN)
+    if not (ok and valid(f)) then return nil end
+    local cls, path = BAR.nameOf(f)
+    if cls ~= BAR.MAIN or not path or path:find("Default__", 1, true) then return nil end
+    B.mainPath = path
+    return f
+end
+-- the list our cards hang in: the outer one, and only as a VerticalBox. Never the inner list of real claims.
+function BAR.box(main) return main and BAR.part(main, BAR.BOX, BAR.BOX_CLASS) or nil end
+-- the card a record names, or nil: found by its path, of the card's class, and naming no region (a card with a
+-- Region is a claim of the game's and is never ours)
+function BAR.card(rec)
+    local w = type(rec) == "table" and findPath(rec.path) or nil
+    if not w or BAR.nameOf(w) ~= BAR.CARD_CLASS then return nil end
+    if BAR.part(w, "Region") then return nil end
+    return w
+end
+-- for other plugins ("events.isWaitBar"): is the widget at this path a waiting bar of ours?
+function BAR.isOurs(path)
+    if type(path) ~= "string" then return false end
+    for _, rec in pairs(S.bar.cards) do if rec.path == path then return true end end
+    return type(S.bar.test) == "table" and S.bar.test.path == path
+end
+-- The card made quiet: deaf to the mouse, its claim parts collapsed, its buttons disabled, its flag put away.
+-- Returns true when it cannot be clicked (the card deaf, the row of options collapsed, every button there is
+-- disabled), and what failed, in words.
+function BAR.quiet(w, flag)
+    local failed, safe = {}, true
+    local function try(what, must, fn)
+        local ok, e = pcall(fn)
+        if not ok then failed[#failed + 1] = what .. ": " .. tostring(e); if must then safe = false end end
+    end
+    BAR.say("SetVisibility(3) on the card, SetVisibility(1) on its claim parts, SetIsEnabled(false) on its buttons")
+    try("card", true, function() w:SetVisibility(BAR.DEAF) end)
+    for _, f in ipairs(BAR.OFF) do
+        local x = BAR.part(w, f[1], f[2])
+        if x then try(f[1], f[1] == BAR.OPTIONS, function() x:SetVisibility(BAR.COLLAPSED) end)
+        else failed[#failed + 1] = f[1] .. ": not there as a " .. f[2]; if f[1] == BAR.OPTIONS then safe = false end end
+    end
+    for _, f in ipairs(BAR.BUTTONS) do
+        local x = BAR.part(w, f, "Button")
+        if x then try(f .. " disabled", true, function() x:SetIsEnabled(false) end) end
+    end
+    local fv = BAR.FLAG_VIS[flag or BAR.FLAG_HOW]
+    if fv then
+        local x = BAR.part(w, BAR.FLAG, "Image")
+        if x then try(BAR.FLAG, false, function() x:SetVisibility(fv) end) end
+    end
+    if BAR.vis(w) ~= BAR.DEAF then safe = false; failed[#failed + 1] = "the card does not read as deaf after the call" end
+    return safe, failed
+end
+-- a new card: WidgetBlueprintLibrary:Create(pc, currentClaimingWidget_C, pc), made quiet before it hangs anywhere.
+-- Returns the card and its path, or nil and why. The class is only looked up: it is never loaded from here.
+function BAR.make(flag)
+    local lib, cls = findPath(BAR.LIB), findPath(BAR.CARD)
+    if not (cls and BAR.nameOf(cls) == BAR.CARD_KIND) then return nil, "the game's claim card class is not in memory (" .. BAR.CARD .. ")" end
+    if not (lib and BAR.nameOf(lib) == BAR.LIB_CLASS) then return nil, "no widget library" end
+    local okp, pc = pcall(FindFirstOf, "PlayerController")
+    if not (okp and valid(pc)) then return nil, "no player controller" end
+    BAR.say("WidgetBlueprintLibrary:Create(pc, currentClaimingWidget_C, pc)")
+    local ok, w = pcall(function() return lib:Create(pc, cls, pc) end)
+    if not (ok and valid(w)) then return nil, "Create gave nothing" .. (ok and "" or (": " .. tostring(w))) end
+    local cn, path = BAR.nameOf(w)
+    if cn ~= BAR.CARD_CLASS or not path then return nil, "Create gave a " .. tostring(cn) end
+    S.bar.made = (S.bar.made or 0) + 1
+    local safe, failed = BAR.quiet(w, flag)
+    if not safe then return nil, "the new card could not be made quiet (" .. table.concat(failed, "; ") .. "): it is not hung anywhere" end
+    return w, path
+end
+function BAR.hang(box, w, again)
+    BAR.say(BAR.BOX .. ":AddChildToVerticalBox(card)" .. (again and " again (the card hung nowhere)" or ""))
+    local ok, e = pcall(function() box:AddChildToVerticalBox(w) end)
+    if not (ok and BAR.parentOf(w)) then return false, ok and "AddChildToVerticalBox left the card hanging nowhere" or ("AddChildToVerticalBox failed: " .. tostring(e)) end
+    S.bar.hung = (S.bar.hung or 0) + 1
+    return true
+end
+-- the name, the line under it and the fill. Each text only on a field whose object says it is a TextBlock.
+function BAR.write(w, title, line, pct)
+    local t, l, f = BAR.part(w, BAR.TITLE, "TextBlock"), BAR.part(w, BAR.LINE, "TextBlock"), BAR.part(w, BAR.FILL, "ProgressBar")
+    if not (t and l and f) then return false, "the card lacks " .. (not t and BAR.TITLE or (not l and BAR.LINE or BAR.FILL)) end
+    BAR.say("SetText(\"" .. title .. "\") on " .. BAR.TITLE .. ", SetText(\"" .. line .. "\") on " .. BAR.LINE .. ", SetPercent(" .. pct .. ") on " .. BAR.FILL)
+    local ok, e = pcall(function()
+        t:SetText(FText(title))
+        l:SetText(FText(line))
+        f:SetPercent(pct + 0.0)
+    end)
+    if not ok then return false, tostring(e) end
+    S.bar.written = (S.bar.written or 0) + 1
+    return true
+end
+-- what a card of ours shows now, as plain values
+function BAR.read(w)
+    local r = { visibility = BAR.vis(w), hangs = BAR.parentOf(w) ~= nil, options = BAR.vis(BAR.part(w, BAR.OPTIONS)) }
+    pcall(function() r.title = BAR.part(w, BAR.TITLE, "TextBlock"):GetText():ToString() end)
+    pcall(function() r.line = BAR.part(w, BAR.LINE, "TextBlock"):GetText():ToString() end)
+    pcall(function() r.fill = tonumber(BAR.part(w, BAR.FILL, "ProgressBar").Percent) end)
+    return r
+end
+-- the list on show while a bar of ours hangs in it: only when the game has it collapsed or hidden
+function BAR.showBox(box)
+    local v = BAR.vis(box)
+    if v ~= BAR.COLLAPSED and v ~= BAR.HIDDEN then return false end
+    local B = S.bar
+    if B.boxWas == nil then B.boxWas = v end
+    BAR.say(BAR.BOX .. ":SetVisibility(4) (it read " .. v .. ")")
+    local ok, e = pcall(function() box:SetVisibility(BAR.SHOWN) end)
+    if not ok then BAR.fail("show the list", e); return false end
+    B.boxShown = (B.boxShown or 0) + 1
+    return true
+end
+-- our last bar is gone: the list as it was, but only if it still reads as we set it and no real claim is up
+function BAR.boxBack(main)
+    local B = S.bar
+    local was = B.boxWas
+    B.boxWas = nil
+    local box = BAR.box(main)
+    if was == nil or not box or BAR.vis(box) ~= BAR.SHOWN then return false end
+    local inner, n = BAR.part(main, BAR.INNER, BAR.BOX_CLASS), nil
+    if inner then pcall(function() n = tonumber(inner:GetChildrenCount()) end) end
+    if n ~= 0 then return false end
+    BAR.say(BAR.BOX .. ":SetVisibility(" .. was .. ") (as it was before the first bar)")
+    return pcall(function() box:SetVisibility(was) end) == true
+end
+-- a card of ours out of the list (only ours: BAR.card; only when it hangs somewhere)
+function BAR.take(rec, why)
+    local w = BAR.card(rec)
+    if not (w and BAR.parentOf(w)) then return false end
+    BAR.say("RemoveFromParent() on the card of \"" .. tostring(rec.title) .. "\" (" .. tostring(why) .. ")")
+    local ok, e = pcall(function() w:RemoveFromParent() end)
+    if not ok then BAR.fail("remove", e); return false end
+    S.bar.removed = (S.bar.removed or 0) + 1
+    return true
+end
+-- every card of ours out and forgotten (the plugin stops; a save was loaded)
+function BAR.dropAll(why)
+    local B = S.bar
+    local had = next(B.cards) ~= nil or B.test ~= nil
+    for slot, rec in pairs(B.cards) do BAR.take(rec, why); B.cards[slot] = nil end
+    if B.test then BAR.take(B.test, why); B.testBefore, B.test = B.test, nil end
+    if had and B.boxWas ~= nil then
+        local main = BAR.main()
+        if main then BAR.boxBack(main) else B.boxWas = nil end
+    end
+end
+
+-- ---- the look, every 3 seconds on the plugin's own timer. Does nothing at all unless the bars are proven and
+-- switched on, a card of ours is still up, or a manual step's test bar is watched.
+function BAR.watchTest()          -- reads only: what became of the manual steps' bar since it was hung
+    local t = S.bar.test
+    local w, after = BAR.card(t), os.time() - (tonumber(t.at) or os.time())
+    t.looks = (t.looks or 0) + 1
+    if not w then
+        if not t.goneAfter then t.goneAfter = after end          -- thrown away by the game, or a save was loaded
+        return
+    end
+    local r = BAR.read(w)
+    t.now = r
+    if r.hangs then t.hungFor = after
+    elseif not t.leftAfter then t.leftAfter = after end          -- the game took it out of its list (between two looks)
+    if r.hangs and not t.overwrittenAfter and ((r.title ~= nil and r.title ~= t.title) or (r.fill ~= nil and math.abs(r.fill - t.pct) > 0.004)) then
+        t.overwrittenAfter = after                               -- the game wrote its own name or fill
+    end
+    if r.hangs and not t.clickableAfter and (r.visibility ~= BAR.DEAF or r.options ~= BAR.COLLAPSED) then
+        t.clickableAfter = after                                 -- the game showed the card's own parts again
+    end
+end
+function BAR.pass()
+    local B = S.bar
+    if B.stale then
+        -- a save was loaded: whatever still hangs is taken out, and the bars are made again from the loaded records
+        B.stale = nil
+        BAR.dropAll("a save was loaded")
+        B.boxWas = nil
+    end
+    if B.test then BAR.watchTest() end
+    local acting = BAR.acting()
+    if not acting and next(B.cards) == nil then return end
+    -- what waits, from the records: while nothing does and no bar is up, nothing of the game is looked for at all
+    local want = {}
+    local L = acting and BAR.record() or nil
+    if L and (type(L.pending) == "table" or type(L.wx) == "table") then
+        local tc = HQ.kept("tc", function() return FindFirstOf("TemporalComponent") end)
+        local day = valid(tc) and tonumber(tc.daysTotal) or nil
+        if day then want = BAR.waiting(L, day, S.answers) end
+    end
+    if #want == 0 and next(B.cards) == nil and B.boxWas == nil then return end
+    B.passes = (B.passes or 0) + 1
+    local main = BAR.main()
+    if not main then want = {} end
+    local bySlot = {}
+    for _, x in ipairs(want) do bySlot[x.slot] = x end
+    for slot, rec in pairs(B.cards) do
+        local x = bySlot[slot]
+        if not x or x.tag ~= rec.tag or x.since ~= rec.since then
+            BAR.take(rec, x and "another message waits now" or "it no longer waits")
+            B.cards[slot] = nil
+        end
+    end
+    local box = #want > 0 and BAR.box(main) or nil
+    if #want > 0 and not box then BAR.fail("the list", "the main screen's " .. BAR.BOX .. " was not found as a " .. BAR.BOX_CLASS) end
+    local up = 0
+    for _, x in ipairs(box and want or {}) do
+        local rec = B.cards[x.slot]
+        local w = rec and BAR.card(rec) or nil
+        if rec and not w then B.cards[x.slot], rec = nil, nil; B.lost = (B.lost or 0) + 1 end     -- thrown away by the game
+        if not rec and (B.failures or 0) < BAR.MAX_FAILS then
+            local nw, path = BAR.make()
+            if nw then
+                rec = { path = path, tag = x.tag, since = x.since }
+                B.cards[x.slot], w = rec, nw
+            else
+                B.failures = (B.failures or 0) + 1
+                BAR.fail("make", path)
+            end
+        end
+        if w then
+            local fresh = false
+            if not BAR.parentOf(w) and (B.failures or 0) >= BAR.MAX_FAILS then
+                w = nil                                             -- given up for this run
+            elseif not BAR.parentOf(w) then
+                local ok, why = BAR.hang(box, w, rec.hung == true)
+                if ok then
+                    if rec.hung then B.hungAgain = (B.hungAgain or 0) + 1 end
+                    rec.hung, fresh = true, true
+                else
+                    B.failures = (B.failures or 0) + 1
+                    BAR.fail("hang", why)
+                    w = nil
+                end
+            end
+            local now = (w and not fresh) and BAR.read(w) or nil
+            if w and (fresh or now.visibility ~= BAR.DEAF or now.options ~= BAR.COLLAPSED) then
+                -- hung in (its own Construct may have run again), or the game showed its parts: quiet again; a card
+                -- that cannot be made quiet does not stay
+                if not fresh then B.quietedAgain = (B.quietedAgain or 0) + 1 end
+                local safe, failed = BAR.quiet(w)
+                if not safe then
+                    BAR.fail("quiet", table.concat(failed, "; "))
+                    B.failures = (B.failures or 0) + 1
+                    BAR.take(rec, "it could not be made quiet")
+                    B.cards[x.slot], w = nil, nil
+                end
+            end
+            if w then
+                up = up + 1
+                local fought = now ~= nil and rec.wrote == true and ((now.title ~= nil and now.title ~= rec.title) or (now.fill ~= nil and math.abs(now.fill - rec.pct) > 0.004))
+                if fought then B.overwritten = (B.overwritten or 0) + 1 end
+                if fresh or fought or not rec.wrote or rec.title ~= x.title or rec.line ~= x.line or rec.pct ~= x.pct then
+                    local ok, why = BAR.write(w, x.title, x.line, x.pct)
+                    if ok then rec.title, rec.line, rec.pct, rec.wrote = x.title, x.line, x.pct, true
+                    else
+                        -- a card that does not carry our words would read as a claim of the game's: it does not stay
+                        BAR.fail("write", why)
+                        B.failures = (B.failures or 0) + 1
+                        BAR.take(rec, "its name could not be written")
+                        B.cards[x.slot] = nil
+                        up = up - 1
+                    end
+                end
+            end
+        end
+    end
+    B.up = up
+    if up > 0 then BAR.showBox(box)
+    elseif next(B.cards) == nil and B.boxWas ~= nil then
+        if main then BAR.boxBack(main) else B.boxWas = nil end
+    end
+end
+
+-- ---- the manual steps (events_step), for the lead with the player: one step a request
+BAR.STEPS = {
+    { "look", "reads only: the main screen's two lists of claims (claimsAndChallenges_VB and, inside it, currentClaims_VB): how many children, their classes and visibility; for a claim card whether it names a region, its fill, its texts, and whether it is ours; whether the card's class and the widget library are in memory" },
+    { "bar_once", "(go) ONE test bar: Create a claim card, make it quiet, AddChildToVerticalBox on claimsAndChallenges_VB, show that list if the game has it collapsed, write the name \"Test\" and half fill. Args: title, pct (0..1), line, flag (collapsed | hidden | keep). again = true: hang the same test card in again after the game took it out. The 3-second timer then only WATCHES the test bar (reads): how long it hung, whether the game wrote its own texts" },
+    { "bar_set", "(go) the test bar's fill and texts written again: pct, title, line (SetPercent, SetText)" },
+    { "bar_undo", "(go) the test bar out (RemoveFromParent) and forgotten; the list's visibility as it was, if nothing else hangs in it" },
+    { "bars_try", "(go, on = true | false) a watched run: the bars act by themselves for this game run though not marked proven (needs the setting WAIT_BAR on). Only after the four steps above were watched" },
+}
+function BAR.look()
+    local B = S.bar
+    local out = { ok = true, step = "look", note = "reads only", cardClassInMemory = findPath(BAR.CARD) ~= nil, widgetLibrary = findPath(BAR.LIB) ~= nil }
+    local main = BAR.main()
+    if not main then out.ok, out.error = false, "the main screen was not found: is a game running?"; return out end
+    local ours = {}
+    for slot, rec in pairs(B.cards) do ours[tostring(rec.path)] = slot end
+    if B.test then ours[tostring(B.test.path)] = "test" end
+    local function list(field)
+        local box = BAR.part(main, field)
+        if not box then return { found = false } end
+        local cls = BAR.nameOf(box)
+        local r = { found = true, class = cls, visibility = BAR.vis(box), children = 0, claimCards = 0, ours = 0, list = {} }
+        if cls ~= BAR.BOX_CLASS then return r end
+        local n = 0
+        pcall(function() n = math.floor(tonumber(box:GetChildrenCount()) or 0) end)
+        r.children = n
+        for i = 0, math.min(n, BAR.LOOK_MAX) - 1 do
+            local row = { index = i }
+            pcall(function()
+                local c = box:GetChildAt(i)
+                if not valid(c) then row.class = "(nothing)"; return end
+                local cc, cp = BAR.nameOf(c)
+                row.class, row.visibility = cc, BAR.vis(c)
+                row.name = cp and cp:match("([^%.:]+)$") or nil
+                if cc == BAR.CARD_CLASS then
+                    r.claimCards = r.claimCards + 1
+                    row.namesRegion = BAR.part(c, "Region") ~= nil
+                    row.ours = ours[cp or ""] or false
+                    if row.ours then r.ours = r.ours + 1 end
+                    local now = BAR.read(c)
+                    row.title, row.line, row.fill, row.options = now.title, now.line, now.fill, now.options
+                elseif cc == BAR.BOX_CLASS then
+                    row.children = math.floor(tonumber(c:GetChildrenCount()) or 0)
+                end
+            end)
+            r.list[#r.list + 1] = row
+        end
+        return r
+    end
+    out[BAR.BOX], out[BAR.INNER] = list(BAR.BOX), list(BAR.INNER)
+    out.visibilityNumbers = "0 visible, 1 collapsed, 2 hidden, 3 deaf to the mouse with all in it, 4 shown and itself deaf"
+    out.test = B.test or B.testBefore or "none"
+    out.barsUp = {}
+    for slot, rec in pairs(B.cards) do out.barsUp[#out.barsUp + 1] = slot .. ": " .. tostring(rec.title) .. " (" .. tostring(rec.line) .. ")" end
+    return out
+end
+function BAR.stepOnce(args)
+    local B = S.bar
+    local title = BAR.cut(tostring(args.title or "Test"))
+    local pct = clamp(tonumber(args.pct) or 0.5, 0, 1)
+    local line = tostring(args.line or BAR.line(15, false))
+    local t = B.test
+    local w = t and BAR.card(t) or nil
+    if args.go ~= true then
+        return { ok = true, would = (t and w and not BAR.parentOf(w)) and "with again = true: AddChildToVerticalBox of the same test card on " .. BAR.BOX .. ", then its name and fill written again"
+                or ("WidgetBlueprintLibrary:Create(pc, currentClaimingWidget_C, pc); SetVisibility(3) on the card, SetVisibility(1) on its claim parts, SetIsEnabled(false) on its buttons; " ..
+                    BAR.BOX .. ":AddChildToVerticalBox(card); SetVisibility(4) on that list if it reads collapsed or hidden; SetText(\"" .. title .. "\"), SetText(\"" .. line .. "\"), SetPercent(" .. pct .. ")"),
+            test = t or "none", note = "add go = true to do it; a line goes to the log before each call" }
+    end
+    if t and w and BAR.parentOf(w) then return { ok = false, error = "a test bar is up: bar_undo first", test = t } end
+    local main = BAR.main()
+    local box = BAR.box(main)
+    if not box then return { ok = false, error = main and ("the main screen's " .. BAR.BOX .. " was not found as a " .. BAR.BOX_CLASS) or "the main screen was not found: is a game running?" } end
+    local again = false
+    if t and w then
+        if args.again ~= true then
+            return { ok = false, error = "the test card hangs nowhere (the game took it out of its list): again = true hangs the same card in again, bar_undo forgets it", test = t }
+        end
+        again = true
+    else
+        if t then B.testBefore, B.test = t, nil end              -- its card is gone: a new one
+        local path
+        w, path = BAR.make(args.flag)
+        if not w then return { ok = false, error = tostring(path) } end
+        t = { path = path, name = path:match("([^%.:]+)$"), flag = args.flag or BAR.FLAG_HOW, hangs = 0 }
+        B.test = t
+    end
+    local boxBefore = BAR.vis(box)
+    local ok, why = BAR.hang(box, w, again)
+    if not ok then return { ok = false, error = why, test = t } end
+    local safe, failed = BAR.quiet(w, t.flag)
+    if not safe then
+        BAR.take(t, "it could not be made quiet")
+        B.testBefore, B.test = t, nil
+        return { ok = false, error = "the card could not be made quiet and was taken out again", failed = failed }
+    end
+    local shown = BAR.showBox(box)
+    local wrote, whyNot = BAR.write(w, title, line, pct)
+    t.title, t.line, t.pct, t.at, t.hangs = title, line, pct, os.time(), (t.hangs or 0) + 1
+    t.leftAfter, t.goneAfter, t.overwrittenAfter, t.clickableAfter, t.hungFor, t.looks, t.now = nil, nil, nil, nil, nil, nil, nil
+    return { ok = wrote == true, error = (not wrote) and tostring(whyNot) or nil, hungAgain = again, quietFailures = failed, readBack = BAR.read(w),
+        list = { visibilityBefore = boxBefore, visibilityNow = BAR.vis(box), shownByUs = shown }, test = t,
+        note = wrote and ("look at the top left of the screen: a card named \"" .. title .. "\" with its bar at " .. math.floor(pct * 100 + 0.5) ..
+            "%, no flag, no buttons; a click on it must do nothing. Then the look step, now and after half a minute: does it still hang, did the game write its own name or fill. events_status (waitingBar.test) holds what the timer saw. bar_undo takes it out")
+            or "the card hangs, quiet, with the game's own words on it: its name and fill could not be written. bar_undo takes it out" }
+end
+function BAR.stepSet(args)
+    local t = S.bar.test
+    local w = t and BAR.card(t) or nil
+    local title = BAR.cut(tostring(args.title or (t and t.title) or "Test"))
+    local pct = clamp(tonumber(args.pct) or 0.25, 0, 1)
+    local line = tostring(args.line or (t and t.line) or BAR.line(7, false))
+    if args.go ~= true then
+        return { ok = true, would = w and ("SetText(\"" .. title .. "\"), SetText(\"" .. line .. "\"), SetPercent(" .. pct .. ") on the test card") or "nothing: no test bar is up (bar_once first)",
+            test = t or "none", note = "add go = true to do it" }
+    end
+    if not w then return { ok = false, error = "no test bar is up (bar_once first)" } end
+    local ok, why = BAR.write(w, title, line, pct)
+    if ok then t.title, t.line, t.pct, t.overwrittenAfter = title, line, pct, nil end
+    return { ok = ok, error = (not ok) and tostring(why) or nil, readBack = BAR.read(w), test = t }
+end
+function BAR.stepUndo(args)
+    local B = S.bar
+    local t = B.test
+    if args.go ~= true then
+        return { ok = true, would = t and ("RemoveFromParent() on the test card " .. tostring(t.name) .. "; " .. BAR.BOX .. ":SetVisibility(" .. tostring(B.boxWas) ..
+            ") if we showed that list, it still reads 4 and no real claim is up") or "nothing: no test bar is on", test = t or "none", note = "add go = true to do it" }
+    end
+    if not t then return { ok = false, error = "no test bar is on" } end
+    local removed = BAR.take(t, "bar_undo")
+    B.testBefore, B.test = t, nil
+    local main, back = BAR.main(), false
+    if next(B.cards) == nil and B.boxWas ~= nil then
+        if main then back = BAR.boxBack(main) else B.boxWas = nil end
+    end
+    return { ok = true, removed = removed, listPutBack = back, listVisibilityNow = BAR.vis(BAR.box(main)),
+        note = removed and "the card is out of the list" or "the card hung nowhere, or was gone: nothing to take out; it is forgotten" }
+end
+-- events_step {}: the list. events_step { step = "look" }. A write step without go = true only says what it would do.
+function BAR.step(args)
+    args = type(args) == "table" and args or {}
+    local step = args.step
+    if step == nil then
+        local list = {}
+        for _, s in ipairs(BAR.STEPS) do list[#list + 1] = s[1] .. ": " .. s[2] end
+        return { ok = true, steps = list, proven = { make = PROVEN.make, hang = PROVEN.hang, fill = PROVEN.fill, box = PROVEN.box, remove = PROVEN.remove },
+            note = "one step per request, in this order; without go = true a write step only says what it would do" }
+    end
+    local B = S.bar
+    B.lastStep = os.date("%H:%M:%S ") .. tostring(step) .. (args.go == true and " (go)" or "")
+    if step == "look" then return BAR.look() end
+    if step == "bars_try" then
+        local now = B.try == true
+        if args.go ~= true then
+            return { ok = true, tryBars = now, would = "set the watched run of the bars " .. (args.on == true and "on" or "off") .. " (it is " .. (now and "on" or "off") .. "); nothing is written to the game by this step itself",
+                note = "add go = true to do it" }
+        end
+        B.try = (args.on == true) or nil
+        B.failures = 0
+        note("waiting bar: the watched run of the bars is " .. (B.try and "on (until the game is closed)" or "off"))
+        return { ok = true, tryBars = B.try == true, setting = BAR.set.WAIT_BAR ~= false, acting = BAR.acting(),
+            note = B.try and (BAR.acting() and "the bars act from the next look (3 seconds): one for each message of the village events that waits"
+                or "nothing acts: the setting WAIT_BAR or the village events are switched off") or "off: the next look takes every bar out" }
+    end
+    local fn = (step == "bar_once" and BAR.stepOnce) or (step == "bar_set" and BAR.stepSet) or (step == "bar_undo" and BAR.stepUndo) or nil
+    if not fn then return { ok = false, error = "no step " .. tostring(step) .. " (events_step {} lists them)" } end
+    B.loud = args.go == true                 -- a step's calls are always written to the log
+    local ok, r = pcall(fn, args)
+    B.loud = nil
+    if ok then return r end
+    BAR.fail(tostring(step), r)
+    return { ok = false, error = tostring(r) }
+end
+-- for events_status: what is proven, what the bars would show now, what is up, what ran last. L and day: this map's
+-- records and today, when there is a settlement.
+function BAR.status(L, day)
+    local B = S.bar
+    local notProven, would, up = {}, {}, {}
+    for _, k in ipairs(BAR.SWITCHES) do if PROVEN[k] ~= true then notProven[#notProven + 1] = k end end
+    local why = "it runs: one bar for each waiting message, at most " .. BAR.MAX
+    if not BAR.acting() then
+        if not CONFIG.ENABLED then why = "the village events are switched off"
+        elseif BAR.set.WAIT_BAR == false then why = "the setting WAIT_BAR is off"
+        else why = "not proven in play yet: " .. table.concat(notProven, ", ") .. " (the steps: events_step {})" end
+    elseif (B.failures or 0) >= BAR.MAX_FAILS then
+        why = "given up for this run after " .. B.failures .. " failures (see lastError)"
+    end
+    for _, x in ipairs(BAR.waiting(L, day, S.answers)) do
+        would[#would + 1] = "\"" .. x.title .. "\": " .. x.line .. " (the bar at " .. math.floor(x.pct * 100 + 0.5) .. "% of " .. x.window .. " days)"
+    end
+    for slot, rec in pairs(B.cards) do up[#up + 1] = slot .. ": \"" .. tostring(rec.title) .. "\", " .. tostring(rec.line) .. ", the bar at " .. math.floor((tonumber(rec.pct) or 0) * 100 + 0.5) .. "%" end
+    table.sort(up)
+    return {
+        setting = BAR.set.WAIT_BAR ~= false, proven = { make = PROVEN.make, hang = PROVEN.hang, fill = PROVEN.fill, box = PROVEN.box, remove = PROVEN.remove },
+        actsByItself = BAR.acting(), why = why, tryBars = B.try == true, newsToo = BAR.NEWS,
+        wouldShowNow = #would > 0 and would or "nothing: no message of the village events waits on the screen",
+        barsUp = #up > 0 and up or "none",
+        cardsMade = B.made or 0, hungIn = B.hung or 0, hungInAgainAfterTheGameTookThemOut = B.hungAgain or 0, thrownAwayByTheGame = B.lost or 0,
+        textsWritten = B.written or 0, overwrittenByTheGame = B.overwritten or 0, madeQuietAgain = B.quietedAgain or 0, takenOut = B.removed or 0,
+        listShownByUs = B.boxShown or 0, failures = B.failures or 0, lastError = B.lastError or "none",
+        lastCall = B.lastCall or "none", lastStep = B.lastStep or "none", test = B.test or B.testBefore or "none",
+    }
+end
+if Bridge.TESTKIT then S.test = { BAR = BAR, PROVEN = PROVEN } end     -- (for the desk tests of tools\testkit: seen only there)
+
 -- ---------------------------------------------------------------- reports
 local function cmd_status()
     local out = { feature = "events", enabled = CONFIG.ENABLED, eventsAdded = CONFIG.BUILD_ROWS and S.rowsOk == true, eventsHappen = CONFIG.RAISE,
@@ -4173,10 +4840,12 @@ local function cmd_status()
         settledBySilenceAfterDays = CONFIG.ANSWER_WITHIN_DAYS, settledBySilenceThisRun = S.silenced or 0,
         hookError = S.hookError or "none", messageHookError = S.msgHookError or "none",
         rescue = CONFIG.RESCUE_ENABLED and "no settlement" or "switched off", rescueError = S.rescueError or "none" }
+    pcall(function() out.waitingBar = BAR.status(nil, nil) end)       -- (no settlement: what is proven, and the last error)
     pcall(function()
         local w = world()
         if not w then return end
         local L = levelData(Bridge.levelName())
+        out.waitingBar = BAR.status(L, w.day)
         out.people = w.people
         out.settlementTooSmall = w.people < CONFIG.MIN_PEOPLE
         out.rescue = rescueWords(L, w.day)
@@ -4750,6 +5419,7 @@ local MODULE_ENTRY = {
             S.partyHeld, S.hungerCache, S.partyWood = nil, nil, nil
             S.answers = nil               -- an answer heard just before the load belongs to the game that was left
             S.paths = nil                 -- the objects kept by path (HQ.kept) are looked for afresh
+            if type(S.bar) == "table" then S.bar.stale = true end     -- the waiting bars: out, and made again from the loaded records (BAR.pass)
             S.walkLoads = (S.walkLoads or 0) + 1; S.walkSession = "load" .. os.time() .. "." .. S.walkLoads end,
     },
 }
@@ -4760,18 +5430,43 @@ local realTell, realScrollStale = Bridge.eventsTell, Bridge.eventScrollStale
 return {
     name = "events",
     title = "Village events",
-    version = "2.2.0",
+    version = "2.3.0",
     api = "1",
     feature = "events",               -- its settings, records and game-update check keep the feature's old name
     about = "Every month or two the village brings you a choice (a pedlar, wolves, a fever, a pot of old coin) that costs or brings silver, goods or goodwill; some are gambles, some follow a storm.",
     author = "Domesday",
 
+    -- The waiting bar's own row on the game's Settings > Mods tab (PLUGINS.md, "A setting's row in the game"). The older
+    -- settings of this feature (CONFIG at the top) keep their hand-written rows in the platform's list. The row stays
+    -- out of the game (hide: the editor still shows it) until every part of the bar is proven in play: a switch that
+    -- does nothing is not shown to the player.
+    settings = {
+        WAIT_BAR = { type = "bool", default = true, order = 1, since = "2.3.0", hide = not BAR.proven(),
+            label = "Show how long a waiting choice still has",
+            text = "On: while a message of the village waits unopened, a small bar at the top left of the screen names it and shrinks as its days run out. It goes when you answer. Off: no bar." },
+    },
+
     start = function(api)
         Bridge.mods.events = MODULE_ENTRY
+        BAR.set = api.settings or {}
+        S.bar.failures = 0                    -- (a restart is a fresh try for the bars)
         api.every(3, function()
             if Bridge.featureOn and not Bridge.featureOn("events") then return end        -- the game-update check
             tick()
         end, "tick")
+        -- the waiting bars: a timer of their own, so that a failure there never costs the events their tick. It
+        -- returns at once unless the bars are proven and switched on, a bar is up, or a manual step's bar is watched
+        api.every(3, function()
+            if Bridge.featureOn and not Bridge.featureOn("events") then return end
+            local okb, eb = pcall(BAR.pass)
+            if not okb then BAR.fail("look", eb) end
+        end, "bar")
+        api.provide("events.isWaitBar", BAR.isOurs)   -- for a plugin that reads the game's claim cards: is this one a bar of ours?
+        api.command("step", function(args)            -- events_step: the waiting bar's manual steps
+            local oks, r = pcall(BAR.step, args)
+            if oks then return r end
+            return { ok = false, error = tostring(r) }
+        end)
         -- the answers others ask for, under the platform's names and the old Bridge.* names; the shared walk helper
         api.provide("news.tell", realTell, "eventsTell")
         api.provide("events.scrollStale", realScrollStale, "eventScrollStale")
@@ -4808,6 +5503,7 @@ return {
     -- are left with nothing to do; the storm listener and the developer command go
     stop = function(api)
         pcall(function() if S.dirty and S.data then save() end end)
+        pcall(BAR.dropAll, "the plugin stops")        -- the waiting bars go with the plugin (a manual step's test bar too)
         if Bridge.Domesday and Bridge.Domesday.off then Bridge.Domesday.off("events") end
         Bridge.eventAnswered, Bridge.eventMessageBuilt, Bridge.eventSweep, Bridge.eventsCalamity = nil, nil, nil, nil
         Bridge.commands.rescue_step = nil

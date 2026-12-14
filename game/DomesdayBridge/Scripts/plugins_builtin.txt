@@ -28,3 +28,14 @@ alerts
 fair_fight
 provisions
 forester
+approval_rows
+house_marks
+scenes
+orchards
+new_game_rows
+fallen_gear
+carrying
+contracts
+refugees
+winter_feed
+festivals

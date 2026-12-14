@@ -714,9 +714,21 @@ local function buildTopic(dt, def)
     if template == T_ASK then gateTopic(row, def) end
 end
 -- the two paragraphs about one lord: never offered in a letter to that same lord
+-- SEEN ON THE SCREEN 2026-12-13: sixteen of these lines stood on the Rhetoric tab of a game with three other lords.
+-- The rows are made for every lord of the catalogue, and the catalogue is kept for ALL saves (a save can hold a
+-- letter made of them), and they needed only the tag "acquainted". Since then each pair needs a tag of its own,
+-- dd_abt_<the lord>, on the relation with the lord written to; syncTags sets it for the few lords aboutWho chooses
+-- and for nobody else, so a lord of another game is never offered. (The same game call as before: the tags of
+-- changeRelationTags, with new names.)
+-- A SHORTER FORM WAS LOOKED FOR AND NOT FOUND: one "for" row and one "against" row with a choice of lord. A
+-- paragraph row takes a choice only through its paraPick (paraPick.hpp: MyRegion, OthersRegion, FreeRegion,
+-- Resource, OthersClaim, Amt, Time): regions, a resource, a claim, an amount, a time; no kind picks a lord.
+-- (Untried idea: OthersRegion, a region standing for its lord. What the game then joins to the row's name, and
+-- whether it lists the regions of the lord written to only, is not known; it is not built.)
+local ABOUT_MAX = 3            -- at most so many other lords can be spoken of in a letter to one lord (two lines each)
 local function lordTopics(key, lord)
-    return { "dd_ill_" .. key, 0, 5, 0, false, "Beware of " .. lord .. ". There is no friend of yours in that hall, whatever the letters from it may say.", nil, "dd_is_" .. key },
-        { "dd_well_" .. key, 0, 5, 0, false, lord .. " has dealt fairly with me. You would find a good neighbour there.", nil, "dd_is_" .. key }
+    return { "dd_ill_" .. key, 0, 5, 0, false, "Beware of " .. lord .. ". There is no friend of yours in that hall, whatever the letters from it may say.", "dd_abt_" .. key, "dd_is_" .. key },
+        { "dd_well_" .. key, 0, 5, 0, false, lord .. " has dealt fairly with me. You would find a good neighbour there.", "dd_abt_" .. key, "dd_is_" .. key }
 end
 -- An answer to a lord's letter, as a topic: offered only while that kind of matter is open with the lord.
 -- (They were first tied to "the previous letter contains the lord's closing line". In play that never offered
@@ -955,6 +967,34 @@ end
 -- how matters stand: who the lord is (so nothing about a lord is offered in a letter to that lord), whether
 -- there is a quarrel to mend, and whether a feast was held within the year.
 -- which answers a matter opened by the lord calls for: the kind of matter -> the tag its answers need
+-- WHOM A LETTER TO THIS LORD CAN SPEAK OF (the lines "Beware of ..." and "... has dealt fairly with me"):
+--   * only lords who are in THIS game now (c.others: the pawns the game has, never the catalogue of all saves);
+--   * never the lord written to, never the player (who is no entry of c.others), never bandits;
+--   * only a lord the player has met (the game's own tag "acquainted" on the player's relation with that lord): of
+--     a stranger the player has nothing to say. The lord written to must be met too (as before);
+--   * of those, the ABOUT_MAX about whom the lord written to FEELS MOST STRONGLY, for or against (the game's
+--     friendship between the two, by its size): there a word of the player's weighs most, and it is where the
+--     answer differs (a lord defends a friend, and believes ill of one already disliked). Equal feelings: by name.
+-- Returns the chosen as a set of row keys, and their names in order.
+local function aboutWho(c)
+    local set, list = {}, {}
+    if not (c.tags and c.tags.acquainted) then return set, list end
+    local own, cand, seen = keyOf(c.name), {}, {}
+    for _, o in ipairs(c.others or {}) do
+        local key = keyOf(o.name)
+        if not o.traits.bandit and o.name ~= "?" and key ~= own and not seen[key] then
+            local known
+            if c.knows then known = c.knows(o) == true else known = tagsOf(c.me, o.pawn).acquainted == true end
+            if known then
+                seen[key] = true
+                cand[#cand + 1] = { key = key, name = o.name, weight = math.abs(friendOf(c.lord, o.pawn)) }
+            end
+        end
+    end
+    table.sort(cand, function(a, b) if a.weight ~= b.weight then return a.weight > b.weight end return a.name < b.name end)
+    for i = 1, math.min(#cand, ABOUT_MAX) do set[cand[i].key] = true; list[#list + 1] = cand[i].name end
+    return set, list
+end
 local OPEN_TAGS = { counter = "dd_open_offer", final = "dd_open_final", amends = "dd_open_terms", pact_price = "dd_open_terms",
     ask = "dd_open_ask", oath = "dd_open_oath", demand = "dd_open_demand", gift = "dd_open_gift" }
 local function syncTags(c)
@@ -972,6 +1012,13 @@ local function syncTags(c)
     }
     for _, tag in pairs(OPEN_TAGS) do want[tag] = false end
     if st.open and OPEN_TAGS[st.open.kind] then want[OPEN_TAGS[st.open.kind]] = true end
+    -- whom a letter to this lord can speak of: a tag for each of the few chosen, none for anybody else (a tag left
+    -- from an earlier day, or of a lord who is gone, is taken off)
+    local about, aboutNames = aboutWho(c)
+    for key in pairs(about) do want["dd_abt_" .. key] = true end
+    for tag in pairs(c.tags) do if tag:sub(1, 7) == "dd_abt_" and want[tag] == nil then want[tag] = false end end
+    S.about = type(S.about) == "table" and S.about or {}
+    S.about[c.name] = table.concat(aboutNames, ", ")
     local add, remove = {}, {}
     for tag, on in pairs(want) do
         if on and not c.tags[tag] then add[#add + 1] = tag elseif not on and c.tags[tag] then remove[#remove + 1] = tag end
@@ -1910,6 +1957,8 @@ local function cmd_status()
                     oathOfPeaceDaysLeft = (st.pactUntil and not st.kin) and math.max(0, st.pactUntil - day) or 0, kin = st.kin ~= nil,
                     youOwe = st.loan and st.loan.owed or 0, yourDebtDueInDays = st.loan and (st.loan.due - day) or 0, defaulted = st.loan and st.loan.defaulted == true or false,
                     owesYou = st.owesYou and st.owesYou.amount or 0, mood = mood,
+                    -- (whom a letter to this lord can speak of: see aboutWho; set at the day's look at this lord)
+                    aWordAbout = type(S.about) == "table" and S.about[name] or "not looked at yet",
                     silver = silverOf(lord), influence = influenceOf(lord) }
             end)
         end
@@ -1951,7 +2000,7 @@ end
 -- args: { letters = { { "dd_gift+50" }, { "dd_take_offer" } ... }, name = "Cristoff", traits = { "villain" }, friend = 10,
 --         silver = 200 (the player's), influence = 50 (the player's), lordSilver = 0, lordInfluence = 80, atWar = false,
 --         acquainted = true, goodName = 50, daysBetween = 5,
---         others = { { name = "Hildebolt", likes = 30 (what this lord thinks of that one), likesYou = 0 } },
+--         others = { { name = "Hildebolt", likes = 30 (what this lord thinks of that one), likesYou = 0, known = true (you have met), traits = { } } },
 --         idleDays = 400 (after the letters: let this many days pass and show what the lord does unasked),
 --         answerIdle = { "dd_grant_ask" } (what to answer when an unasked letter leaves a matter open) }
 -- The letters are answered in order by the same lord, so an offer made in one answer can be taken up in the next.
@@ -1966,7 +2015,10 @@ local function cmd_dry(args)
     local others = {}
     for _, o in ipairs(args.others or {}) do
         local pawn = { likes = tonumber(o.likes) or 0, likesYou = tonumber(o.likesYou) or 0 }
-        others[#others + 1] = { pawn = pawn, name = tostring(o.name), traits = {} }
+        local otraits = {}
+        for _, t in ipairs(o.traits or {}) do otraits[tostring(t)] = true end
+        -- (known = false: a lord of this game the player has not met)
+        others[#others + 1] = { pawn = pawn, name = tostring(o.name), traits = otraits, known = o.known ~= false }
     end
     local function relation(a, b)
         if (a == me and b == lord) or (a == lord and b == me) then return friend end
@@ -2002,7 +2054,8 @@ local function cmd_dry(args)
     local day, out = 100, {}
     local function context(seed)
         return { me = me, lord = lord, name = name, traits = traits, t = temper(name, traits), st = st, L = L, day = day, friend = friend,
-            tags = tags, seed = seed, others = others, gen = function(text) return "(written) " .. text end }
+            tags = tags, seed = seed, others = others, knows = function(o) return o.known == true end,
+            gen = function(text) return "(written) " .. text end }
     end
     local function shown(say)
         local lines = {}
@@ -2065,8 +2118,11 @@ local function cmd_dry(args)
             end
         end
     end
-    return { lord = name, character = temperWords(temper(name, traits)), exchange = out }
+    -- whom a letter to this lord could speak of, as the letter screen would offer it now (see aboutWho)
+    local _, about = aboutWho(context("about"))
+    return { lord = name, character = temperWords(temper(name, traits)), exchange = out, aWordAbout = about, aWordAboutAtMost = ABOUT_MAX }
 end
+if Bridge.TESTKIT then S.test = { aboutWho = aboutWho, syncTags = syncTags, lordTopics = lordTopics, ABOUT_MAX = ABOUT_MAX } end   -- (for the desk tests of tools\testkit: seen only there)
 
 -- the stand-in module entry (registered in start() below): the records system copies diplomacy.lua with every save and
 -- puts it back on a load; the game-update check (compat.lua's contract "diplomacy") gates it; the Mod page finds its

@@ -237,7 +237,7 @@ local function title(page)
     for _, ms in ipairs({ 50, 300 }) do
         Bridge.after(ms, function()
             for _, x in ipairs(FindAllOf("W_MainMenu_SaveLoadScreenV2_C") or {}) do
-                if valid(x) and x:GetFullName() == full then titleNow(x) end
+                if valid(x) and x:GetFullName() == full then titleNow(x); pcall(M.plainRows, x) end
             end
         end)
     end
@@ -387,6 +387,52 @@ local function versionText(e, group)
 end
 local function pictureBox(r) return r.SlotImage:GetParent():GetParent() end   -- SizeBox_0, the save's picture
 
+-- What a save row shows that means nothing on a mod's row (seen on the screen 2026-12-13: a red warning triangle on
+-- EVERY line, which read as "every mod has a problem", a quill that renames a save, and the map name's bar lying
+-- across the description): the row's DeprecatedImage, its RenameButton, and the Images beside SlotMapText.
+-- Each part is looked at before it is called on (a name the row does not have comes back as an empty object, and a
+-- call on an empty object is not caught by pcall: BRIDGE_GUIDE.md); a row without one of them keeps the rest.
+-- Every row of the page is made by addRow, which ends here: the templates' rows, the platform's, each mod's and the
+-- foot line. The page also goes over its rows again a moment after it is filled (M.plainRows), as it does with its
+-- title: a row's own start-up runs when the row is first drawn and may put a part back on show.
+function M.plainRow(r)
+    if not valid(r) then return 0 end
+    local n = 0
+    local function hide(w)
+        if valid(w) then w:SetVisibility(1); n = n + 1 end
+    end
+    pcall(function() hide(r.DeprecatedImage) end)
+    pcall(function() hide(r.RenameButton) end)
+    pcall(function()
+        local text = r.SlotMapText
+        local ov = valid(text) and text:GetParent() or nil
+        if not valid(ov) then return end
+        for i = 0, ov:GetChildrenCount() - 1 do
+            local c = ov:GetChildAt(i)
+            if valid(c) then
+                local cls = c:GetClass()
+                if valid(cls) and cls:GetFullName():find("Image", 1, true) then hide(c) end
+            end
+        end
+    end)
+    return n
+end
+-- every row of ours on one page, again (the list is only looked for, never made here)
+function M.plainRows(page)
+    if not valid(page) then return 0 end
+    local cv = page.ContentVB
+    local sb = valid(cv) and cv:GetParent() or nil
+    if not valid(sb) or sb:GetChildrenCount() < 2 then return 0 end
+    local vb = sb:GetChildAt(1)
+    if not valid(vb) then return 0 end
+    local n = 0
+    for i = 0, vb:GetChildrenCount() - 1 do
+        local r = vb:GetChildAt(i)
+        if valid(r) and M.rowInfo[r:GetFullName()] then M.plainRow(r); n = n + 1 end
+    end
+    return n
+end
+
 local function addRow(vb, margin)
     local r = create(ROW_CLASS)
     if not r then return nil end
@@ -394,6 +440,7 @@ local function addRow(vb, margin)
     if valid(rs) then rs:SetPadding(margin) end
     pcall(function() r.DeleteButton:SetVisibility(1) end)
     pcall(function() r.LoadOrOverwriteButton:SetVisibility(1) end)
+    M.plainRow(r)
     return r
 end
 -- The checkbox goes in the picture's overlay (beside the save's two images, which are hidden), so the row's own
@@ -455,6 +502,7 @@ local function fill(page)
             r.SlotTitleText:SetText(FText(T("Templates"))); r.SlotMapText:SetText(FText(T(terr or "")))
             r.SlotVersionText:SetText(FText("")); r.SlotDateText:SetText(FText(""))
             pcall(function() pictureBox(r):SetVisibility(1) end)
+            M.rowInfo[r:GetFullName()] = { kind = "note" }       -- (ours, so the page's second look knows it; a press does nothing)
         end
     else
         local by = catalogBy()
@@ -557,21 +605,32 @@ end
 -- open the Mods page in one menu (built the first time, its rows made again each time)
 function M.open(m)
     if not valid(m) then return false, "no menu" end
+    M.state.openAsked = (M.state.openAsked or 0) + 1
     local page = findPage(m)
+    -- a page of ours that hangs in nothing any more (taken out of the menu's canvas by the game) would be filled
+    -- and "shown" without ever being seen: it is forgotten and a new one made. (A page the game moved elsewhere
+    -- still hangs in something and is used as before.)
+    if page and not valid(page:GetParent()) then
+        M.pages[m:GetFullName()] = nil
+        M.state.pagesLost = (M.state.pagesLost or 0) + 1
+        page = nil
+    end
     if not page and not valid(StaticFindObject(PAGE_CLASS)) then
         -- In a game the Load Game screen's class is unloaded until Load Game is opened, and loading it ourselves
         -- hangs the game. The menu's own Load Game path loads it in the background: ask for that, and our task pass
         -- opens the Mods page over it once it is there (M.pending).
         M.pending = { menu = m:GetFullName(), at = os.clock() }
         M.state.viaLoadGame = (M.state.viaLoadGame or 0) + 1
+        M.state.lastOpen = "waiting for the game to load its Load Game screen"
         m:SwitchToLoadScreen(false)
         return true, "waiting for the game to load its Load Game screen"
     end
     if not page then
         local err
         page, err = makePage(m)
-        if not page then return false, err end
+        if not page then M.state.lastOpen = "failed: " .. tostring(err); return false, err end
     end
+    M.state.lastOpen = "filling the page"                    -- (stays so if a step below fails: the error is in lastError)
     strip(page)
     local n = fill(page)
     m:SwitchMenu(page)
@@ -579,13 +638,26 @@ function M.open(m)
     title(page)
     M.state.opened = M.state.opened + 1
     M.state.rows = n
+    M.state.lastOpen = "opened, " .. tostring(n) .. " rows"
+    -- half a second on: is the page the menu's active screen, and on show? (read only; for mods_menu_status)
+    local pf, mf = page:GetFullName(), m:GetFullName()
+    M.state.lastOpenSeen = nil
+    Bridge.after(500, function()
+        local mm = M.menuByName and M.menuByName(mf)
+        local seen = false
+        if mm then
+            local am = mm.activeMenu
+            seen = valid(am) and am:GetFullName() == pf and am:IsVisible() == true
+        end
+        M.state.lastOpenSeen = seen
+    end)
     return true, n
 end
 
 -- ---------------------------------------------------------------- what a click does
 local function reopen(m)
     local page = findPage(m)
-    if page then strip(page); fill(page); page.ContentVB:SetVisibility(1); titleNow(page) end
+    if page then strip(page); fill(page); page.ContentVB:SetVisibility(1); title(page) end
 end
 local function act(a, m)
     if a.kind == "save" then
@@ -680,6 +752,7 @@ local function menuByName(full)
     end
     return nil
 end
+M.menuByName = menuByName
 
 -- Ask one menu to build its navigation grid again (PROVEN.navi, the head of this file). The call is never made where
 -- it is asked for: it is queued (later), so it runs from the mod's own pass, outside any hook and any click. There
@@ -718,16 +791,28 @@ function M.onClick(b)
     local full = b:GetFullName()
     if (M.buttons[full] or M.actions[full]) and repeated(full) then return end
     if M.buttons[full] then
+        -- What became of each press of "Mods" is kept for mods_menu_status (clicks, lastClick, openAsked, lastOpen,
+        -- lastOpenSeen), since 2026-12-13: after the Settings screen had been opened and left, presses of "Mods" no
+        -- longer opened the page and nothing told whether the press had arrived at all.
+        M.state.clicks = (M.state.clicks or 0) + 1
+        local holder, shown, nShown = nil, nil, 0
         for _, m in ipairs(FindAllOf("mainMenu_widget_C") or {}) do
-            if valid(m) and valid(m.main_buttons_vb) and m.main_buttons_vb:GetChildIndex(b) >= 0 then
-                local mf = m:GetFullName()
-                later("open", function()
-                    local mm = menuByName(mf)
-                    if mm then local ok, r = M.open(mm); if not ok then note("open: " .. tostring(r)) end end
-                end)
-                return
+            if valid(m) and valid(m.main_buttons_vb) then
+                if not holder and m.main_buttons_vb:GetChildIndex(b) >= 0 then holder = m end
+                if ourButtonIn(m.main_buttons_vb) and m:IsVisible() then shown, nShown = m, nShown + 1 end
             end
         end
+        -- (the button is in no menu's column, yet it was pressed: the one menu on show that has a Mods button is meant)
+        local m = holder or (nShown == 1 and shown) or nil
+        if not m then M.state.lastClick = "no menu holds the pressed button"; note("a press of Mods found no menu"); return end
+        M.state.lastClick = holder and "queued" or "queued for the menu on show (the button was in no menu's column)"
+        local mf = m:GetFullName()
+        later("open", function()
+            local mm = menuByName(mf)
+            if not mm then M.state.lastClick = "the menu was gone before the page could open"; return end
+            local ok, r = M.open(mm)
+            if not ok then note("open: " .. tostring(r)) end
+        end)
         return
     end
     local a = M.actions[full]
@@ -846,9 +931,29 @@ function M.onMenuMade()
 end
 local MENU_NATIVE = "/Script/ManorLords.MLMainMenuScreen"
 
+-- A Mods click waiting for the game to load its Load Game screen (M.open): open ours once it is there. Looked at
+-- ten times a second by the task below, and by the 3-second pass as well, so the click is finished even if the task
+-- is gone.
+function M.pendingPass()
+    local pend = M.pending
+    if not pend or os.clock() - (pend.looked or 0) < 0.25 then return end      -- (a failed StaticFindObject costs ~20 ms)
+    pend.looked = os.clock()
+    if os.clock() - pend.at > 10 then
+        M.pending = nil
+        M.state.lastOpen = "gave up: the game did not load its Load Game screen within 10 s"
+        note("the game did not load its Load Game screen within 10 s")
+    elseif valid(StaticFindObject(PAGE_CLASS)) and valid(StaticFindObject(ROW_CLASS)) then
+        M.pending = nil
+        local m = menuByName(pend.menu)
+        if m then local ok, e = pcall(M.open, m); if not ok then note("open: " .. tostring(e)) end
+        else M.state.lastOpen = "the menu was gone when its Load Game screen had loaded" end
+    end
+end
+
 -- every 3 seconds from the core's periodic pass (it runs in menus too)
 function M.tick()
     hook()
+    pcall(M.pendingPass)
     if not M.state.notifyOn and type(NotifyOnNewObject) == "function" and valid(StaticFindObject(MENU_NATIVE)) then
         local ok, e = pcall(NotifyOnNewObject, MENU_NATIVE, function()
             local MM = Bridge.ModsMenu
@@ -866,26 +971,21 @@ if Bridge.startTask then
     Bridge.startTask("mods_menu", function()
         local MM = Bridge.ModsMenu
         if not MM then return false end
-        -- a Mods click waiting for the game to load its Load Game screen (M.open): open ours once it is there
-        local pend = MM.pending
-        if pend and os.clock() - (pend.looked or 0) >= 0.25 then      -- (a failed StaticFindObject costs ~20 ms)
-            pend.looked = os.clock()
-            if os.clock() - pend.at > 10 then
-                MM.pending = nil; note("the game did not load its Load Game screen within 10 s")
-            elseif valid(StaticFindObject(PAGE_CLASS)) and valid(StaticFindObject(ROW_CLASS)) then
-                MM.pending = nil
-                local m = menuByName(pend.menu)
-                if m then local ok, e = pcall(MM.open, m); if not ok then note("open: " .. tostring(e)) end end
+        -- (all of it in a pcall: Bridge.runTasks drops for good a task whose step fails once, and a Mods click that
+        -- waits for the Load Game screen is finished here)
+        local okt, et = pcall(function()
+            MM.state.taskAt = os.clock()
+            if MM.pendingPass then MM.pendingPass() end
+            if os.clock() - quickAt < 0.5 then return end
+            if Bridge.frameDriven and Bridge.frameDriven() then return end   -- in play: nothing (the hooks and the 3 s pass do it)
+            quickAt = os.clock()
+            if menuShowing() then
+                pcall(MM.ensureAll)
+                local ok, e = pcall(MM.preload)
+                if not ok then note("preload: " .. tostring(e)) end
             end
-        end
-        if os.clock() - quickAt < 0.5 then return false end
-        if Bridge.frameDriven and Bridge.frameDriven() then return false end   -- in play: nothing (the hooks and the 3 s pass do it)
-        quickAt = os.clock()
-        if menuShowing() then
-            pcall(MM.ensureAll)
-            local ok, e = pcall(MM.preload)
-            if not ok then note("preload: " .. tostring(e)) end
-        end
+        end)
+        if not okt then note("task: " .. tostring(et)) end
         return false
     end)
 end
@@ -896,6 +996,31 @@ function Bridge.commands.mods_menu_status()
     local n = 0
     for _ in pairs(M.buttons) do n = n + 1 end
     s.buttonsMade = n
+    -- Each live menu and its Mods button, read only (fields named in mainMenu_widget.hpp and W_MaterialButton.hpp of
+    -- the header dump): is the menu on show, has it hidden its buttons, which screen is its active one; is our
+    -- button there, on show, and switched inactive. For a press of Mods that does nothing: if clicks does not rise,
+    -- the press never arrived, and this says what the button looked like to the game.
+    s.menus = {}
+    pcall(function()
+        local function flag(v) if type(v) == "boolean" then return v end return nil end
+        for _, m in ipairs(FindAllOf("mainMenu_widget_C") or {}) do
+            if valid(m) and not m:GetFullName():find("Default__", 1, true) then
+                local e = { menu = m:GetFullName():match("[^.:]+$"), onShow = m:IsVisible(), buttonsHidden = flag(m.MenuButtonsHidden) }
+                local am = m.activeMenu
+                if valid(am) then
+                    e.active = am:GetFullName():match("[^.:]+$")
+                    e.activeIsOurs = M.pages[m:GetFullName()] == am:GetFullName()
+                end
+                local vb = m.main_buttons_vb
+                local b, at = nil, nil
+                if valid(vb) then b, at = ourButtonIn(vb) end
+                if b then
+                    e.button = { place = at, of = vb:GetChildrenCount(), vis = tonumber(b:GetVisibility()), onShow = b:IsVisible(), inactive = flag(b.bInactive) }
+                end
+                s.menus[#s.menus + 1] = e
+            end
+        end
+    end)
     return s
 end
 function Bridge.commands.mods_menu_open()

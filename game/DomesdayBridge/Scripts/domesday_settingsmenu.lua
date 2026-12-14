@@ -380,9 +380,11 @@ local CATALOG = {
       -- (2026-12-13) version 0.4 of the plugin: the coin rules are the baron's alone (a village lord pays as you do),
       -- and five settings for the baron's pay through the native helper. Labels as the plugin's file has them.
       { key = "HONEST_COIN", label = "The baron pays his companies from coin he earned" },
-      { key = "INCOME_PER_REGION", label = "Silver the baron earns a month for each region", min = 0, max = 300, step = 1 },
+      { key = "INCOME_PER_REGION", label = "Silver the baron earns a month for each region with a village", min = 0, max = 300, step = 1 },
+      { key = "INCOME_PER_EMPTY_REGION", label = "Silver the baron earns a month for each region without a village", min = 0, max = 300, step = 1 },
       { key = "PRICE_PER_MAN", label = "A company's hire where the game gives none (silver a man)", min = 0, max = 20, step = 1 },
       { key = "CLAMP_TREASURY", label = "The baron's silver never exceeds what he earned" },
+      { key = "BARON_OWN_PRICE", label = "The baron's own army: its hire costs what yours would" },
       { key = "FEED_HIS_ARMY", label = "Other lords' armies need food" },
       { key = "FOOD_PER_EMPTY_REGION", label = "Food a day from a region without a village", min = 0, max = 20, step = 1 },
       { key = "UNPAID_HOLD_BACK", label = "How much a company the baron cannot pay holds back (percent)", min = 0, max = 90, step = 1 },
@@ -474,8 +476,11 @@ local function unitText(u)
 end
 
 -- ---------------------------------------------------------------- small helpers
+-- (on the desk, tools\testkit, a made-up game object is a Lua table; in the game it is always userdata)
+local DESK = Bridge.TESTKIT == true
 local function valid(x)
-    if x == nil or x == false or type(x) ~= "userdata" then return false end
+    if x == nil or x == false then return false end
+    if type(x) ~= "userdata" and not (DESK and type(x) == "table") then return false end
     local ok, v = pcall(function() return x:IsValid() end)
     return ok and v == true
 end
@@ -626,10 +631,81 @@ end
 local function tabText(t)
     pcall(function() t.textButton.ContentText:SetText(FText(T(TAB_LABEL))) end)
 end
+-- OUR TAB KEPT LIKE THE GAME'S TABS (2026-12-13). Seen on the full Settings screen (docs\images\raw\n05_settings.png):
+-- the game's five words stand 41 px apart, "Mods" stood 78 px after "Accessibility", and the place that took the
+-- click was where the word would stand at 41: the word was drawn to the right of its own button. In the small panel
+-- in the game the tab sat right. What moves the word could NOT be read from disk: the header dump names the tab's
+-- parts (MLStyledRadioButtonB_smaller.hpp: a textButton; textButton.hpp: Button, ContentText, two focus spacers and
+-- two focus symbols; HorizontalRadioSelect.hpp: the bar's SlotPadding, SizeRule and its OnButtonCreated, which the
+-- bar runs on its own tabs and never ran on ours), not how they are laid out. So two things are done, both with
+-- calls this file already makes, and what they find is kept for settings_menu_status (tabMatched, tabMatch):
+--   1. matchTab: our tab's slot (padding, size, alignments) and the room its text button gives the four focus marks
+--      are made those of a game tab of the same bar. The models are the bar's own tabs that are not the chosen one,
+--      the last ones first (they stand beside ours); a focus mark is only copied where two models agree, so a tab
+--      the mouse rests on is never the model. Done when the tab is made, when its texts are written again, and for
+--      three seconds after the tab is made or the screen opens.
+--   2. a tab made BEFORE its screen was first opened is made anew at that opening (S.onScreenOpen). The one thing
+--      this file did differently in the two places: the panel in the game is collapsed until it is opened, so its
+--      tab was made on an open, laid-out screen; the pause menu's screen counts as on show from the moment the menu
+--      is built, so its tab was made with Settings still closed.
+-- If the word still stands apart after this: settings_menu_look (the foot of this file) reads both kinds of tab.
+local TAB_MARKS = { "Focus_SpacingLeft", "Focus_SymbolLeft", "Focus_SymbolRight", "Focus_SpacingRight" }
+local function slotNumbers(w)
+    local s = w.Slot
+    if not valid(s) then return nil end
+    local p, z = s.Padding, s.Size
+    return { s = s, L = tonumber(p.Left) or 0, T = tonumber(p.Top) or 0, R = tonumber(p.Right) or 0, B = tonumber(p.Bottom) or 0,
+        rule = tonumber(z.SizeRule) or 0, value = tonumber(z.Value) or 1,
+        h = tonumber(s.HorizontalAlignment) or 0, v = tonumber(s.VerticalAlignment) or 0 }
+end
+local function matchTab(t, bc)
+    local models = {}
+    for i = bc:GetChildrenCount() - 1, 0, -1 do
+        local c = bc:GetChildAt(i)
+        if #models < 2 and valid(c) and not S.mine[c:GetFullName()] and cname(c) == cname(t) and c.Selected ~= true then models[#models + 1] = c end
+    end
+    local m1, m2 = models[1], models[2]
+    if not m1 then return 0 end
+    local said = {}
+    local a, b = slotNumbers(m1), slotNumbers(t)
+    if a and b then
+        if a.L ~= b.L or a.T ~= b.T or a.R ~= b.R or a.B ~= b.B then
+            b.s:SetPadding({ Left = a.L, Top = a.T, Right = a.R, Bottom = a.B })
+            said[#said + 1] = "padding " .. b.L .. "/" .. b.R .. " > " .. a.L .. "/" .. a.R
+        end
+        if a.rule ~= b.rule or a.value ~= b.value then
+            b.s:SetSize({ SizeRule = a.rule, Value = a.value })
+            said[#said + 1] = "size " .. b.rule .. " > " .. a.rule
+        end
+        if a.h ~= b.h then b.s:SetHorizontalAlignment(a.h); said[#said + 1] = "across " .. b.h .. " > " .. a.h end
+        if a.v ~= b.v then b.s:SetVerticalAlignment(a.v); said[#said + 1] = "down " .. b.v .. " > " .. a.v end
+    end
+    local mine, one, two = t.textButton, m1.textButton, m2 and m2.textButton
+    if valid(mine) and valid(one) then
+        for _, name in ipairs(TAB_MARKS) do
+            local w, model, other = mine[name], one[name], valid(two) and two[name] or nil
+            if valid(w) and valid(model) then
+                local want, have = tonumber(model:GetVisibility()), tonumber(w:GetVisibility())
+                local agreed = (not valid(two)) or (valid(other) and tonumber(other:GetVisibility()) == want)
+                if want and agreed and have ~= want then
+                    w:SetVisibility(want)
+                    said[#said + 1] = name .. " " .. tostring(have) .. " > " .. want
+                end
+            end
+        end
+    end
+    if #said > 0 then
+        S.state.tabMatched = (S.state.tabMatched or 0) + #said
+        S.state.tabMatch = table.concat(said, ", ")
+    end
+    return #said
+end
+S.matchTab = matchTab
 -- put our tab at the end of both tab bars of one Settings screen (nothing when it is already there)
 function S.ensureTabs(q)
     if not (valid(q) and on()) then return false end
     local made = false
+    local rec = S.screens[q:GetFullName()]
     for _, barName in ipairs(BARS) do
         local bar = q[barName]
         local bc = valid(bar) and bar.ButtonContainer
@@ -637,7 +713,9 @@ function S.ensureTabs(q)
             local proto = bc:GetChildAt(0)
             local t = create(TAB_CLASS)
             if t then
-                S.mine[t:GetFullName()] = { kind = "tab", screen = q:GetFullName() }
+                -- (early: made before this screen was seen to open; such a tab is made anew at the first opening)
+                S.mine[t:GetFullName()] = { kind = "tab", screen = q:GetFullName(), early = not (rec and rec.opened) or nil,
+                    matchUntil = os.clock() + 3 }
                 local s = bc:AddChild(t)
                 if valid(s) and valid(proto) then
                     -- the game's own tab slot, copied as plain numbers (read 2026-12-05: padding 0, Auto, left, top)
@@ -652,12 +730,17 @@ function S.ensureTabs(q)
                 end
                 pcall(function() t:SetLabel(FText(T(TAB_LABEL))) end)
                 tabText(t)
+                pcall(matchTab, t, bc)
                 made = true
                 S.state.made = S.state.made + 1
             end
         elseif valid(bc) then
             local t = ourTabIn(bc)
-            if t then tabText(t) end
+            if t then
+                tabText(t)
+                local info = S.mine[t:GetFullName()]
+                if info and os.clock() < (info.matchUntil or 0) then pcall(matchTab, t, bc) end
+            end
         end
     end
     if made then
@@ -951,16 +1034,63 @@ local function nativeOnlyMods(catalog, have)
 end
 S.test.nativeOnlyMods = nativeOnlyMods
 
--- the whole page: a line about it, then each mod (title, what it does, Show/Hide), the open one's settings below it
-local function fill(q, page)
-    -- forget what the old rows were
-    for full, info in pairs(S.mine) do if info.kind ~= "tab" and info.screen == q:GetFullName() then S.mine[full] = nil end end
-    for full, info in pairs(S.texts) do if info.screen == q:GetFullName() then S.texts[full] = nil end end
-    page:ClearChildren()
-    local by = current()
-    local qfull = q:GetFullName()
-    local intro = row(q, page, 0, T("Domesday mods"), T("Changes are saved and take effect at once. To switch a whole mod on or off, use Mods in the game's menu. The Domesday editor shows the same settings, and more of them."), 20)
-    local rows = 0
+-- ONE BLOCK FOR ONE MOD (2026-12-13). A mod's settings can live under two names: the name its feature always had
+-- (Bridge.applySettings("events", CONFIG), the rows written by hand in the list above) and "plugin_<name>", where the
+-- plugin loader keeps the settings a plugin declares itself (WAIT_BAR of the village events, the message kinds of
+-- Tidier messages). Each name used to get a block of its own, so "Village events" stood on the tab twice, with the
+-- same title and description. Now every settings name is traced to its mod, and a mod has one block that holds the
+-- rows of all its names; each row still writes to the name it belongs to.
+-- the mod a settings name belongs to: "plugin_events" -> "events"; a feature's old name -> the plugin that took the
+-- feature over (its def.feature), which is the same name for every built-in mod so far
+local function modOf(module)
+    module = tostring(module or "")
+    local plain = module:gsub("^plugin_", "")
+    if plain ~= module then return plain end
+    local owner = nil
+    pcall(function()
+        for name, rec in pairs(Bridge.G.plug.list) do
+            if type(rec) == "table" and type(rec.def) == "table" and rec.def.feature == module and (owner == nil or tostring(name) < owner) then owner = tostring(name) end
+        end
+    end)
+    return owner or module
+end
+-- The rows of one block, in the order they are shown: { e = the row or heading, m = the entry it came from, s = the
+-- setting as the game reports it }. The first entry's rows stand as they are. A further entry's rows under no heading
+-- go in before the first entry's first heading (so they are not read as part of its last group); its headings and
+-- the rows under them follow at the end. An entry the game reports nothing of gives no rows and no headings, and a
+-- heading with no row left under it is not shown.
+local function mergedRows(parts, by)
+    local out, headAt, first = {}, nil, true
+    for _, m in ipairs(parts) do
+        local vals = by[m.module]
+        if vals then
+            local grouped = false
+            for _, e in ipairs(m.rows or {}) do
+                local r = nil
+                if e.group then grouped = true; r = { e = e, m = m }
+                elseif vals[e.key] then r = { e = e, m = m, s = vals[e.key] } end
+                if r then
+                    if first then
+                        if e.group and not headAt then headAt = #out + 1 end
+                        out[#out + 1] = r
+                    elseif grouped or not headAt then out[#out + 1] = r
+                    else table.insert(out, headAt, r); headAt = headAt + 1 end
+                end
+            end
+            first = false
+        end
+    end
+    for i = #out, 1, -1 do
+        if out[i].e.group and (out[i + 1] == nil or out[i + 1].e.group) then table.remove(out, i) end
+    end
+    return out
+end
+-- What the page shows, worked out before a widget is made: the blocks in their order, each { module (the name its
+-- Show button and open state go by), modules (every settings name in it), plain, title, about, heading (the themed
+-- group's gold heading, where one begins), open, gone, nativeOnly, changed (settings not at their defaults, all its
+-- names together), changedIn (the names that have some), rows (mergedRows) }.
+function S.plan(by)
+    by = by or current()
     -- each mod under the title the Mods page shows (the plugin's own, in the player's language)
     local named, abouts, plugOff, cat = {}, {}, {}, {}
     pcall(function()
@@ -978,83 +1108,125 @@ local function fill(q, page)
         pcall(function() g, rank = Bridge.Plugins.groupOf(plain) end)
         return g, tonumber(rank) or 99
     end
-    local list, listed, have = {}, {}, {}
+    local list, listed, have, at = {}, {}, {}, {}
+    -- (key: the mod; an entry whose mod is in the list already becomes a further part of that block)
+    local function add(m, plain, title, key)
+        local it = at[key]
+        if it then it.parts[#it.parts + 1] = m; return it end
+        local g, rank = groupOf(plain)
+        it = { m = m, parts = { m }, title = title, plain = plain, group = g, rank = rank }
+        at[key] = it
+        list[#list + 1] = it
+        return it
+    end
     for _, m in ipairs(CATALOG) do
         local plain = tostring(m.module):gsub("^plugin_", "")
-        local g, rank = groupOf(plain)
+        local key = modOf(m.module)
         listed[m.module] = true
-        if by[m.module] or plugOff[plain] then have[plain] = true end          -- (shown below: see "if vals or gone")
-        list[#list + 1] = { m = m, title = named[m.module] or named[plain] or T(m.title), plain = plain, group = g, rank = rank }
+        if by[m.module] or plugOff[plain] then have[plain] = true; have[key] = true end      -- (shown below: see "if any or gone")
+        add(m, plain, named[m.module] or named[plain] or T(m.title), key)
     end
-    -- a plugin with settings that the list does not name: rows made from its own settings (S.autoEntry)
+    -- a plugin's own settings that the list does not name: rows made from them (S.autoEntry), in the block of that
+    -- mod if the list has one, else in a block of their own
+    local own = {}
     for module in pairs(by) do
-        if not listed[module] and tostring(module):find("^plugin_") then
-            local okm, m = pcall(S.autoEntry, module)
-            if okm and m then
-                local plain = module:gsub("^plugin_", "")
-                local g, rank = groupOf(plain)
-                have[plain] = true
-                list[#list + 1] = { m = m, title = named[plain] or plain, plain = plain, group = g, rank = rank }
-            end
+        if not listed[module] and tostring(module):find("^plugin_") then own[#own + 1] = module end
+    end
+    table.sort(own)
+    for _, module in ipairs(own) do
+        local okm, m = pcall(S.autoEntry, module)
+        if okm and m then
+            local plain = module:gsub("^plugin_", "")
+            have[plain] = true
+            add(m, plain, named[plain] or plain, plain)
         end
     end
     -- a mod with native parts that is not in the list so far: its title, its about and its native lines, no rows
     for _, plain in ipairs(nativeOnlyMods(cat, have)) do
-        local g, rank = groupOf(plain)
-        list[#list + 1] = { m = { module = "plugin_" .. plain, title = plain, rows = {}, nativeOnly = true }, title = named[plain] or plain, plain = plain, group = g, rank = rank }
+        add({ module = "plugin_" .. plain, title = plain, rows = {}, nativeOnly = true }, plain, named[plain] or plain, plain)
     end
     -- by group, and in alphabetical order of the titles within one
     table.sort(list, function(a, b)
         if a.rank ~= b.rank then return a.rank < b.rank end
-        return tostring(a.title):lower() < tostring(b.title):lower()
+        local ta, tb = tostring(a.title):lower(), tostring(b.title):lower()
+        if ta ~= tb then return ta < tb end
+        return tostring(a.m.module) < tostring(b.m.module)
     end)
-    local lastGroup = nil
+    local out, lastGroup = {}, nil
     for _, it in ipairs(list) do
         local m = it.m
-        local vals = by[m.module]
-        local off = (Bridge.Plugins and Bridge.Plugins.featureOff and Bridge.Plugins.featureOff(m.module)) or plugOff[it.plain]
+        local any, off = false, plugOff[it.plain]
+        for _, p in ipairs(it.parts) do
+            if by[p.module] then any = true end
+            if not off and Bridge.Plugins and Bridge.Plugins.featureOff and Bridge.Plugins.featureOff(p.module) then off = true end
+        end
         -- switched off by the player on the Mods page: the title and the note only, whether or not the mod was ever
         -- loaded in this run of the game (a mod that failed keeps its settings: one of them may be why it failed)
         local gone = plugOff[it.plain] == true
-        if vals or gone or m.nativeOnly then
-            vals = vals or {}
-            if it.group and it.group ~= lastGroup then row(q, page, 0, T(it.group), nil, 18, GOLD) end
+        if any or gone or m.nativeOnly then
+            local b = { module = m.module, modules = {}, plain = it.plain, title = it.title, gone = gone,
+                nativeOnly = (m.nativeOnly and not any) or nil, changed = 0, changedIn = {} }
+            if it.group and it.group ~= lastGroup then b.heading = it.group end
             lastGroup = it.group
-            local open = S.open[m.module] == true and not gone
+            b.open = S.open[m.module] == true and not gone
             local about = (off and (T("Switched off on the Mods page.") .. " ") or "") .. (abouts[it.plain] or (m.about and T(m.about)) or "")
             -- how many of the mod's settings are not at their defaults (all of them, also those only the editor shows)
-            local nch = 0
-            for _, s in pairs(vals) do if s.changed then nch = nch + 1 end end
-            if nch > 0 then about = about .. (about ~= "" and "  " or "") .. T("Changed from the defaults: {n}", { n = nch }) .. "." end
+            for _, p in ipairs(it.parts) do
+                b.modules[#b.modules + 1] = p.module
+                local n = 0
+                for _, s in pairs(by[p.module] or {}) do if s.changed then n = n + 1 end end
+                if n > 0 then b.changed = b.changed + n; b.changedIn[#b.changedIn + 1] = p.module end
+            end
+            if b.changed > 0 then about = about .. (about ~= "" and "  " or "") .. T("Changed from the defaults: {n}", { n = b.changed }) .. "." end
             for _, line in ipairs(nativeLines(it.plain, m.module)) do about = about .. (about ~= "" and "  " or "") .. line end
-            local hb = row(q, page, 0, it.title, about, 18)
-            if hb then
-                local b = (not gone) and (not m.nativeOnly) and radioButton(open and T("Hide") or T("Show"), open)
-                if b then
-                    control(hb, b)
-                    S.mine[b:GetFullName()] = { kind = "expand", module = m.module, screen = qfull }
+            b.about = about
+            b.rows = mergedRows(it.parts, by)
+            out[#out + 1] = b
+        end
+    end
+    return out
+end
+S.test.modOf, S.test.mergedRows = modOf, mergedRows
+
+-- the whole page: a line about it, then each mod (title, what it does, Show/Hide), the open one's settings below it
+local function fill(q, page)
+    -- forget what the old rows were
+    for full, info in pairs(S.mine) do if info.kind ~= "tab" and info.screen == q:GetFullName() then S.mine[full] = nil end end
+    for full, info in pairs(S.texts) do if info.screen == q:GetFullName() then S.texts[full] = nil end end
+    page:ClearChildren()
+    local qfull = q:GetFullName()
+    local intro = row(q, page, 0, T("Domesday mods"), T("Changes are saved and take effect at once. To switch a whole mod on or off, use Mods in the game's menu. The Domesday editor shows the same settings, and more of them."), 20)
+    local rows = 0
+    for _, b in ipairs(S.plan(current())) do
+        if b.heading then row(q, page, 0, T(b.heading), nil, 18, GOLD) end
+        local hb = row(q, page, 0, b.title, b.about, 18)
+        if hb then
+            local btn = (not b.gone) and (not b.nativeOnly) and radioButton(b.open and T("Hide") or T("Show"), b.open)
+            if btn then
+                control(hb, btn)
+                S.mine[btn:GetFullName()] = { kind = "expand", module = b.module, screen = qfull }
+            end
+        end
+        if b.open then
+            for _, r in ipairs(b.rows) do
+                if r.e.group then
+                    row(q, page, 28, T(r.e.group, nil, r.e.domain), nil, 16, GOLD)
+                else
+                    local ok, err = pcall(settingRow, q, page, r.m, r.e, r.s)
+                    if not ok then note("row " .. r.m.module .. "." .. tostring(r.e.key) .. ": " .. tostring(err)) else rows = rows + 1 end
                 end
             end
-            if open then
-                for _, e in ipairs(m.rows) do
-                    if e.group then
-                        row(q, page, 28, T(e.group, nil, e.domain), nil, 16, GOLD)
-                    elseif vals[e.key] then
-                        local ok, err = pcall(settingRow, q, page, m, e, vals[e.key])
-                        if not ok then note("row " .. m.module .. "." .. tostring(e.key) .. ": " .. tostring(err)) else rows = rows + 1 end
-                    end
-                end
-                -- back to the defaults: one press arms the button for 5 s, a second press resets (no popup)
-                if nch > 0 then
-                    local a = S.resetArmed
-                    local armed = (a and a.module == m.module and os.clock() - a.at < 5) and true or false
-                    local label = armed and T("Press again to reset") or T("Back to defaults")
-                    local hb2 = row(q, page, 28, T("Changed from the defaults: {n}", { n = nch }), T("Puts every setting of this mod back, also those only the editor shows."), 16, DIM)
-                    local b2 = hb2 and radioButton(label, armed)
-                    if b2 then
-                        control(hb2, b2)
-                        S.mine[b2:GetFullName()] = { kind = "reset", module = m.module, label = label, screen = qfull }
-                    end
+            -- back to the defaults: one press arms the button for 5 s, a second press resets (no popup)
+            if b.changed > 0 then
+                local a = S.resetArmed
+                local armed = (a and a.module == b.module and os.clock() - a.at < 5) and true or false
+                local label = armed and T("Press again to reset") or T("Back to defaults")
+                local hb2 = row(q, page, 28, T("Changed from the defaults: {n}", { n = b.changed }), T("Puts every setting of this mod back, also those only the editor shows."), 16, DIM)
+                local b2 = hb2 and radioButton(label, armed)
+                if b2 then
+                    control(hb2, b2)
+                    -- (modules: every settings name of this mod that has a changed setting; each is put back)
+                    S.mine[b2:GetFullName()] = { kind = "reset", module = b.module, modules = b.changedIn, label = label, screen = qfull }
                 end
             end
         end
@@ -1087,7 +1259,7 @@ function S.retext(qfull)
         local bar = q[barName]
         local bc = valid(bar) and bar.ButtonContainer
         local t = valid(bc) and ourTabIn(bc)
-        if t then tabText(t) end
+        if t then tabText(t); pcall(matchTab, t, bc) end
     end
 end
 
@@ -1104,6 +1276,16 @@ function S.show(q)
             local w = q[n]
             if valid(w) then rec.cats[n] = tonumber(w:GetVisibility()) or 4; w:SetVisibility(1) end
         end
+        -- The panel's own frame counter (quickSettings.hpp: fps_scalebox, a ScaleBox, beside refresh_fps() and
+        -- prevFPS; by those names the "82 FPS" seen lying over the top edge of the small panel while our tab showed,
+        -- 2026-12-13). It is in none of the five pages, or it would have gone with them. Whether the game shows it
+        -- for one tab or for all could not be read from disk; on our tab it says nothing, so it is taken off show
+        -- with the pages and put back with them (S.restoreNow), as it was.
+        rec.fps = nil
+        pcall(function()
+            local f = q.fps_scalebox
+            if valid(f) then rec.fps = tonumber(f:GetVisibility()) or 4; f:SetVisibility(1) end
+        end)
     end
     fill(q, page)
     page:SetVisibility(4)
@@ -1134,6 +1316,12 @@ function S.restoreNow(q)
     local page = pageOf(q, false)
     if page then page:SetVisibility(1) end
     setTabsSelected(q, false)
+    -- (last, and by itself: the pages are back whatever becomes of this)
+    if rec.fps ~= nil then
+        local was = rec.fps
+        rec.fps = nil
+        pcall(function() local f = q.fps_scalebox; if valid(f) then f:SetVisibility(was) end end)
+    end
 end
 
 -- ---------------------------------------------------------------- what a press does (queued; the hooks only look up)
@@ -1155,13 +1343,18 @@ local function act(info, w)
         local a = S.resetArmed
         if a and a.module == info.module and os.clock() - a.at < 5 then
             S.resetArmed = nil
-            local ok, r = pcall(Bridge.commands.settings_reset, { module = info.module })
-            if ok and type(r) == "table" and r.ok then
-                S.state.sets = S.state.sets + 1
-                S.state.lastSet = info.module .. " back to its defaults"
-            else
-                S.state.refused = S.state.refused + 1
-                note("reset " .. tostring(info.module) .. ": " .. tostring(ok and type(r) == "table" and r.error or r))
+            -- (a mod whose settings live under two names, "events" and "plugin_events": each name that has a changed
+            -- setting is put back)
+            local names = (type(info.modules) == "table" and #info.modules > 0) and info.modules or { info.module }
+            for _, name in ipairs(names) do
+                local ok, r = pcall(Bridge.commands.settings_reset, { module = name })
+                if ok and type(r) == "table" and r.ok then
+                    S.state.sets = S.state.sets + 1
+                    S.state.lastSet = tostring(name) .. " back to its defaults"
+                else
+                    S.state.refused = S.state.refused + 1
+                    note("reset " .. tostring(name) .. ": " .. tostring(ok and type(r) == "table" and r.error or r))
+                end
             end
         else
             S.resetArmed = { module = info.module, at = os.clock() }
@@ -1267,7 +1460,34 @@ function S.onScreenOpen(q)
     local full = q:GetFullName()
     later("open", function()
         local x = screenByName(full)
-        if x then S.restoreNow(x); S.ensureTabs(x) end
+        if not x then return end
+        S.restoreNow(x)
+        local rec = S.screens[full] or {}
+        S.screens[full] = rec
+        local first = not rec.opened
+        rec.opened = true
+        -- the screen opens for the first time: a tab made before that is made anew, on the open screen (see matchTab)
+        for _, barName in ipairs(BARS) do
+            local bar = x[barName]
+            local bc = valid(bar) and bar.ButtonContainer
+            local t = valid(bc) and ourTabIn(bc)
+            local info = t and S.mine[t:GetFullName()]
+            if info and first and info.early then
+                -- (forgotten only once it is out of the bar: a tab that stayed is kept as ours, never doubled)
+                local tfull = t:GetFullName()
+                info.early = nil
+                pcall(function() t:RemoveFromParent() end)
+                if ourTabIn(bc) == nil then
+                    S.mine[tfull] = nil
+                    S.state.remade = (S.state.remade or 0) + 1
+                else
+                    info.matchUntil = os.clock() + 3
+                end
+            elseif info then
+                info.matchUntil = os.clock() + 3
+            end
+        end
+        S.ensureTabs(x)
     end)
 end
 function S.onCategory(q)
@@ -1389,14 +1609,18 @@ if Bridge.startTask then
         if not SM then return false end
         local now = os.clock()
         -- twice a second: a Settings screen on show gets its tab (in case the Open hook did not run); 2 or 3 objects
+        -- (in a pcall: Bridge.runTasks drops for good a task whose step fails once, and this task is the tab's only pass)
         if now - quickAt >= 0.5 and on() and SM.state.qsHooked then
             quickAt = now
-            for _, q in ipairs(FindAllOf("quickSettings_C") or {}) do
-                if valid(q) and q:IsVisible() and not q:GetFullName():find("Default__", 1, true) then
-                    local ok, e = pcall(SM.ensureTabs, q)
-                    if not ok then note("tabs: " .. tostring(e)) end
+            local okq, eq = pcall(function()
+                for _, q in ipairs(FindAllOf("quickSettings_C") or {}) do
+                    if valid(q) and q:IsVisible() and not q:GetFullName():find("Default__", 1, true) then
+                        local ok, e = pcall(SM.ensureTabs, q)
+                        if not ok then note("tabs: " .. tostring(e)) end
+                    end
                 end
-            end
+            end)
+            if not okq then note("look: " .. tostring(eq)) end
         end
         if SM.showing and now - pollAt >= 1.0 then
             pollAt = now
@@ -1443,4 +1667,101 @@ function Bridge.commands.settings_menu_catalog()
         out[#out + 1] = { module = m.module, title = m.title, present = vals ~= nil, keys = keys }
     end
     return { shown = shown, missing = missing, mods = out }
+end
+-- settings_menu_look: what the tab bars and the panel of every Settings screen ON SHOW look like to the game, read
+-- only, for the two things that could not be settled from disk on 2026-12-13:
+--   * the "Mods" word standing apart from its click area on the full Settings screen. Per bar and tab: its words,
+--     whether it is ours or the chosen one, its slot (padding L/T/R/B, size rule, alignments), the size it asks for,
+--     the visibility of its text button's four focus marks, and the text button's DisableArrows, animates,
+--     IsShownActivated and FontSize. A game tab and ours should read alike; what differs is the cause.
+--   * the small panel in the game showing our tab in a strip four rows high. main_sb (the SizeBox around the pages)
+--     with its height, least and most height and whether each is set; the size main_sb, the scroll box, each of the
+--     five pages and our page ask for; the frame counter's visibility and what it hangs in. Run it once on a game
+--     tab and once on ours, in the small panel: the numbers that follow the tab are what sizes the strip.
+-- Every read is of a widget INSTANCE (fields named in the header dump, GetVisibility, GetParent of a valid widget);
+-- no class is walked, nothing is written. args.all = true: also the screens not on show.
+-- TWO KINDS OF READ THIS MOD HAS NOT MADE BEFORE are off unless asked for by hand, on a game that may be lost:
+--   args.sizes = true       the size each widget asks for (GetDesiredSize, a call that gives back a struct)
+--   args.transforms = true  each tab's, text button's and word's render shift (RenderTransform.Translation)
+-- Without them the command still gives the slots, the focus marks, the visibilities and main_sb's set heights.
+function Bridge.commands.settings_menu_look(args)
+    args = args or {}
+    local function vis(w)
+        if not valid(w) then return nil end
+        local ok, v = pcall(function() return tonumber(w:GetVisibility()) end)
+        return ok and v or nil
+    end
+    local function wants(w)
+        if args.sizes ~= true or not valid(w) then return nil end
+        local x, y = nil, nil
+        pcall(function() local d = w:GetDesiredSize(); x, y = tonumber(d.X), tonumber(d.Y) end)
+        return x and (math.floor(x + 0.5) .. " x " .. math.floor((y or 0) + 0.5)) or nil
+    end
+    local function hangsIn(w)
+        local n = nil
+        pcall(function() local p = w:GetParent(); if valid(p) then n = p:GetFName():ToString() end end)
+        return n
+    end
+    local function num(v) if type(v) == "number" then return math.floor(v * 10 + 0.5) / 10 end return nil end
+    local function flag(v) if type(v) == "boolean" then return v end return nil end
+    local function shift(w)
+        if args.transforms ~= true or not valid(w) then return nil end
+        local x, y = nil, nil
+        pcall(function() local t = w.RenderTransform.Translation; x, y = tonumber(t.X), tonumber(t.Y) end)
+        return x and (num(x) .. ", " .. num(y or 0)) or nil
+    end
+    local out = { screens = {} }
+    for _, q in ipairs(FindAllOf("quickSettings_C") or {}) do
+        if valid(q) and not q:GetFullName():find("Default__", 1, true) and (args.all == true or q:IsVisible()) then
+            local full = q:GetFullName()
+            local rec = S.screens[full]
+            local e = { screen = full:match("[^.:]+$"), onShow = q:IsVisible(), mainMenu = flag(q.isMainMenu), category = num(q.CurrentCategory),
+                showingOurs = rec and rec.showing == true or false, opened = rec and rec.opened == true or false, bars = {}, pages = {} }
+            for _, barName in ipairs(BARS) do
+                local bar = q[barName]
+                local bc = valid(bar) and bar.ButtonContainer
+                if valid(bc) then
+                    local b = { bar = barName, vis = vis(bar), hangsIn = hangsIn(bar), tabs = {} }
+                    pcall(function() local p = bar.SlotPadding; b.slotPadding = num(p.Left) .. "/" .. num(p.Top) .. "/" .. num(p.Right) .. "/" .. num(p.Bottom) end)
+                    pcall(function() b.sizeRule = tonumber(bar.SizeRule.SizeRule) end)
+                    for i = 0, bc:GetChildrenCount() - 1 do
+                        local c = bc:GetChildAt(i)
+                        if valid(c) then
+                            local t = { ours = S.mine[c:GetFullName()] ~= nil or nil, chosen = flag(c.Selected), asks = wants(c), shift = shift(c) }
+                            pcall(function() local z = slotNumbers(c); t.slot = z.L .. "/" .. z.T .. "/" .. z.R .. "/" .. z.B .. " rule " .. z.rule .. " across " .. z.h .. " down " .. z.v end)
+                            local tb = c.textButton
+                            if valid(tb) then
+                                pcall(function() t.words = tb.ContentText:GetText():ToString() end)
+                                t.button, t.word = wants(tb.Button), wants(tb.ContentText)
+                                t.buttonShift, t.wordShift = shift(tb), shift(tb.ContentText)
+                                local marks = {}
+                                for _, name in ipairs(TAB_MARKS) do marks[#marks + 1] = tostring(vis(tb[name])) end
+                                t.marks = table.concat(marks, " ")
+                                t.arrowsOff, t.animates, t.activated, t.font = flag(tb.DisableArrows), flag(tb.animates), flag(tb.IsShownActivated), num(tb.FontSize)
+                            end
+                            b.tabs[#b.tabs + 1] = t
+                        end
+                    end
+                    e.bars[#e.bars + 1] = b
+                end
+            end
+            local sb = q.main_sb
+            if valid(sb) then
+                e.main_sb = { vis = vis(sb), asks = wants(sb), hangsIn = hangsIn(sb),
+                    height = num(sb.HeightOverride), heightSet = flag(sb.bOverride_HeightOverride),
+                    least = num(sb.MinDesiredHeight), leastSet = flag(sb.bOverride_MinDesiredHeight),
+                    most = num(sb.MaxDesiredHeight), mostSet = flag(sb.bOverride_MaxDesiredHeight) }
+            end
+            e.scroll = wants(q.scrollbox_main)
+            for _, n in ipairs(CATS) do e.pages[n] = tostring(vis(q[n])) .. ", " .. tostring(wants(q[n])) end
+            local page = nil
+            pcall(function() page = pageOf(q, false) end)
+            if page then e.ourPage = tostring(vis(page)) .. ", " .. tostring(wants(page)) end
+            e.fps = { box = vis(q.fps_scalebox), boxIn = valid(q.fps_scalebox) and hangsIn(q.fps_scalebox) or nil,
+                rows = vis(q.FPS_VB), rowsIn = valid(q.FPS_VB) and hangsIn(q.FPS_VB) or nil, hiddenByUs = rec and rec.fps ~= nil or false }
+            out.screens[#out.screens + 1] = e
+        end
+    end
+    out.tabMatched, out.tabMatch, out.remade = S.state.tabMatched, S.state.tabMatch, S.state.remade
+    return out
 end

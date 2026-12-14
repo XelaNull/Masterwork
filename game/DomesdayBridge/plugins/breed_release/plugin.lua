@@ -870,6 +870,14 @@ local function uiTip(a)
             -- hidden; what the player needs to know (the cost, what the region has) is in our own text
             local x = t.extraRequirements_richText
             if x:GetVisibility() ~= UI.COLLAPSED then x:SetVisibility(UI.COLLAPSED) end
+            -- three ruled lines stood empty under the title (seen in a screenshot 2026-12-13): the two that frame
+            -- the game's cost and requirement rows, which this upgrade does not have. The line under the title stays.
+            for _, k in ipairs({ "construction_separator", "construction_separator_1" }) do
+                pcall(function()
+                    local sep = t[k]
+                    if valid(sep) and sep:GetVisibility() ~= UI.COLLAPSED then sep:SetVisibility(UI.COLLAPSED) end
+                end)
+            end
         end)
     end
 end

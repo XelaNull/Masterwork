@@ -675,7 +675,68 @@ local function queueSaid(d, s, tid, title, text)
     end
     remember(d.said, { tale = tid, title = title, text = text, day = s.day }, 6)
 end
-local function tell(event, info) if API.emit then pcall(API.emit, event, info) end end
+-- ---- moments acted out in the village
+-- A few moments of the tales fit one of the scenes the Village scenes plugin plays (plugins/scenes: a gathering, a
+-- feast, a vigil). When such an answer is given, or a tale ends so, the scene is asked for. Whether it is played is
+-- the scenes' own matter (few people, never in a storm or a fire, days apart): the tale goes on the same either
+-- way, and nothing of the tale waits for it. Not watched in play yet: ACT.proven ships false, and while it is false
+-- nothing is ever asked and the setting is hidden.
+-- The moments are named by the book's own ids and chosen from its scenes; no tale was changed for them.
+--   AT    "tale/scene" = every answer given in that scene; "tale/scene/answer" = that answer only
+--         (false: this answer has no scene, though its scene has one)
+--   ENDS  "tale#outcome" = the tale ends so
+local ACT = {
+    proven = false,
+    SERVICE = "scenes.play",
+    AT = {
+        ["tibb_wedding/wedding"] = "feast",              -- Tibb and Alys are married
+        ["wat_meg/wedding"] = "feast",                   -- Wat and Meg are married
+        ["harvest/supper"] = "feast",                    -- the harvest supper ...
+        ["harvest/supper/none"] = false,                 -- ... unless none is given
+        ["harvest/procession"] = "gathering",            -- the harvest home is brought in
+        ["misrule/election"] = "gathering",              -- a Lord of Misrule is chosen ...
+        ["misrule/election/forbid"] = false,             -- ... unless it is forbidden
+        ["misrule/twelfth/wassail"] = "feast",           -- Twelfth Night: the wassail
+        ["misrule/twelfth/orchard"] = "gathering",       -- Twelfth Night: out to the orchard
+        ["bell/casting"] = "gathering",                  -- the bell is cast
+        ["bell/naming"] = "vigil",                       -- the bell is hung and named
+        ["wendreda/curse/mass"] = "vigil",               -- a mass against the friar's curse
+        ["pig/trial"] = "gathering",                     -- the sow stands trial
+        ["visitation/arrival"] = "gathering",            -- the bishop arrives ...
+        ["visitation/arrival/dinner"] = "feast",         -- ... and is given a dinner
+    },
+    ENDS = {
+        ["bell#rung_dawn"] = "vigil", ["bell#rung_late"] = "vigil", ["bell#pie"] = "vigil", ["bell#storm_bell"] = "vigil",   -- the bell rings
+    },
+}
+-- the scene that fits what was just told on the bus, and the moment's name; nil when none does
+local function sceneFor(event, info)
+    if type(info) ~= "table" then return nil end
+    if event == "tales.answered" then
+        local at = tostring(info.tale) .. "/" .. tostring(info.node)
+        local one = at .. "/" .. tostring(info.choice)
+        if ACT.AT[one] ~= nil then return ACT.AT[one] or nil, one end
+        return ACT.AT[at] or nil, at
+    elseif event == "tales.ended" then
+        local at = tostring(info.tale) .. "#" .. tostring(info.outcome)
+        return ACT.ENDS[at], at
+    end
+    return nil
+end
+local function actOut(event, info)
+    if not ACT.proven or API.settings.ENABLED == false or API.settings.ACT_OUT == false then return end
+    if not (API.has and API.has(ACT.SERVICE)) then return end
+    local scene, moment = sceneFor(event, info)
+    if not scene then return end
+    local ok, yes, state = pcall(API.ask, ACT.SERVICE, { scene = scene, by = ASKER, why = moment })
+    local played = ok and yes == true
+    RUN.acted = { scene = scene, moment = moment, played = played, answer = played and "begun" or tostring(ok and state or yes) }
+end
+if Bridge.TESTKIT then RUN.kitAct = { ACT = ACT, sceneFor = sceneFor } end
+local function tell(event, info)
+    if API.emit then pcall(API.emit, event, info) end
+    pcall(actOut, event, info)
+end
 -- silence settled a scene (the engine's result r): its outcomes are made, and it is told like the village events
 -- tell theirs ("No answer was given. ...")
 local function settleSilence(T, B, d, s, r)
@@ -962,6 +1023,11 @@ local function cmdStatus()
         local okB, whyB = mayBegin(d, { day = tonumber(cal.daysTotal) or 0 })
         out.begins.byItself, out.begins.why = okB, whyB
     end)
+    -- moments acted out in the village (plugins/scenes): what stands in the way, and how the last asking went
+    local hasScenes = (API.has and API.has(ACT.SERVICE)) and true or false
+    out.actedOut = { proven = ACT.proven, setting = API.settings.ACT_OUT ~= false, service = hasScenes, last = RUN.acted,
+        would = (not ACT.proven and "nothing: not watched in play yet") or (API.settings.ACT_OUT == false and "nothing: switched off")
+            or (not hasScenes and "nothing: the Village scenes are not running") or "ask for a scene at a wedding, a supper, a naming and the like" }
     return out
 end
 local function cmdOffers(args)
@@ -1173,6 +1239,8 @@ return {
             text = "When a tale rests or ends, what was said to your answer comes as one more short card. Off: no card more; the reply is kept in the record, and when the tale goes straight on it is told on the next scene's card." },
         OUTCOMES_REAL = { type = "bool", default = true, order = 3, since = "0.2.0", label = "Answers cost and bring what they say",
             text = "Silver, goods, influence and the like change with your answer. Off: the change is only written down." },
+        ACT_OUT = { type = "bool", default = true, order = 3.5, hide = not ACT.proven, label = "Act out moments of a tale in the village",
+            text = "At a wedding, a harvest supper, the naming of a bell and the like, a few villagers come together for a short while. Off: a tale is told in words only." },
         BEGIN_BY_ITSELF = { type = "bool", default = false, order = 4, group = "When tales begin", label = "Tales begin by themselves",
             text = "A tale may begin when one fits the village. Off: a tale begins only when it is started by hand." },
         MAX_OPEN = { type = "number", default = 1, min = 1, max = 3, step = 1, order = 5, group = "When tales begin", label = "Tales in hand at once",

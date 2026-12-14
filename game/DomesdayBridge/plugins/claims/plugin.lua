@@ -88,6 +88,24 @@
 -- IsPressed / IsHovered on its inner button (swordPoll), and the reads of the region view (swordOverlay, viewUp,
 -- swordRegion, confirmUp). Steps: claims_step { step = "sword_look" } (reads only), { step = "sword_button" } (make
 -- and attach, nothing else), { step = "lay_claim" } (the game call alone).
+-- SEEN ON THE SCREEN 2026-12-13 (3840x2160, the paper map, another lord's region picked), two flaws:
+--   (1) The game's row reads "Claim with Influence | Claim with King's Favor"; with "By the sword" and the fair_fight
+--       plugin's "Buy off his hired men" hung in the same row (claimOptions_HB) the row ran past the right end of its
+--       pale band: the fourth button stood over the dark table. Since then the mod's buttons stand on A SECOND LINE
+--       of their own under the game's row (SWORD.SECOND_LINE, swordLine below): one HorizontalBox, made by whichever
+--       of the two plugins needs it first and found again by the other through Bridge.G.regionViewRow. Made of calls
+--       proven in play on other panels (the traders plugin's StaticConstructObject of a HorizontalBox into a panel's
+--       WidgetTree, AddChildToVerticalBox, AddChildToHorizontalBox, GetParent), NEW ON THE REGION VIEW and not seen
+--       yet. Where no VerticalBox is found above the game's row the button hangs in the game's row as before.
+--   (2) NO TOOLTIP came up on a mod button of that row in two seconds of hovering, as the owner had said of the claim
+--       card's two buttons the same day. What is known: the words ARE on the buttons (ToolTipText was read back
+--       live, ours on Button_KingFavour and Button_Negotiate); every tooltip of this mod that has not shown was
+--       plain text (SetToolTipText); two other mods' notes say the same of this game (knowledge\techniques\
+--       reusing-native-widgets.md, check-boxes-and-icons-in-a-message.md); and the one tooltip of ours that WAS seen
+--       (the hunting camp's breeding pens, the same day) is not plain text: it is the game's own tooltip CARD
+--       (BigTooltipUpgrade_C, which the game's upgrade button brings itself), whose words the mod only rewrites.
+--       WHY the game draws no plain-text tooltip cannot be told from the desk (it is not in the header listing).
+--       The fix is the way that works there: a tooltip that is a game card. PROVEN.tip_card below.
 -- NEVER used here: LoadAsset, hooks, the cheat manager, popups, letters, the player's log, FStrings inside list
 -- entries, the card's own functions (getClaimForTheRegion, UpdateContent), the region view's own functions
 -- (updateOptionVisibility, ShowConfirmWindow ...), its claim buttons' handlers.
@@ -104,6 +122,7 @@ S.broken = S.broken or {}     -- "refute_favour" / "buy_off" / "lay_claim" -> wh
 -- when the game left a claim unlaid there), made, attached, enabled, failures, error
 S.sword = S.sword or {}
 S.sword.failed = S.sword.failed or {}
+S.tipCards = S.tipCards or {} -- tooltip key -> { card (the path of the game card made for it), on (the path of the widget that wears it) }
 
 local API = nil
 local DOMAIN = "claims"
@@ -135,6 +154,22 @@ local REFUTE_PATHS = {
     player = "player:refuteClaim(entry, true) (the call as it was until 2026-12-13)",
     lord_favour = "lord:refuteClaim(entry, true) (the test variant on = \"lord\": the favour is the lord's)",
 }
+-- NEW KINDS OF GAME CALL, each false until its step of claims_step has been watched in play.
+local PROVEN = {
+    -- A tooltip that is one of the game's own cards: WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc) and
+    -- the card's two texts (the villager card's proven calls), then THE NEW CALL widget:SetToolTip(card) on the
+    -- button (the engine's own; another mod, Shelter Seekers, hangs the game's ChoiceTooltip_C on its answer buttons
+    -- with it). While false every button keeps its plain-text tooltip (SetToolTipText), which has never been seen
+    -- to show. The step: claims_step { step = "tip_once", go = true } with the region view open on another lord's
+    -- region (By the sword showing); it is undone by { step = "tip_undo", go = true }.
+    -- BEFORE IT MAY BE SET, SEEN: the mouse rests on By the sword and within a second the game's tooltip card
+    -- comes up beside the cursor, headed "By the sword", with the three lines of swordTip under it, in the game's
+    -- own lettering; it goes when the mouse leaves; the button still takes its click; nothing else on the region
+    -- view changed. After tip_undo no card comes any more.
+    tip_card = false,
+}
+local TIP = { CLASS = "/Game/UI/Tooltips/BigTooltipGeneric.BigTooltipGeneric_C", CLASS_NAME = "BigTooltipGeneric_C",
+    LIB = "/Script/UMG.Default__WidgetBlueprintLibrary" }
 local CLICK_GAP_S = 0.6       -- two releases closer than this are one click
 local TIP_REFRESH_S = 30      -- a tooltip is set again after this long (the game may have rebuilt the card's own)
 local MAX_CARDS = 12
@@ -428,6 +463,59 @@ local function doBuyOff(c)
     return true, what
 end
 
+-- ---------------------------------------------------------------- a tooltip that shows: the game's own card
+-- the card kept for a tooltip (found again by its path, its class checked by name), else a new one
+local function tipCard(rec)
+    local c = lookup(rec.card)
+    if c and select(2, pathOf(c)) == TIP.CLASS_NAME then return c, false end
+    local lib, cls = lookup(TIP.LIB), lookup(TIP.CLASS)
+    local okp, pc = pcall(FindFirstOf, "PlayerController")
+    if not (lib and cls and okp and valid(pc)) then return nil, "no widget library, tooltip card class or player controller" end
+    local ok, w = pcall(function() return lib:Create(pc, cls, pc) end)
+    if not (ok and valid(w)) then return nil, "Create gave no tooltip card" .. (ok and "" or (": " .. tostring(w))) end
+    return w, true
+end
+local function tipFill(card, header, body)
+    pcall(function() if card.HeaderTextBlock:GetText():ToString() ~= header then card.HeaderTextBlock:SetText(FText(header)) end end)
+    pcall(function() if card.descr_RichTxt:GetText():ToString() ~= body then card.descr_RichTxt:SetText(FText(body)) end end)
+end
+-- The tooltip of the widget x says body (under header, on a card; header nil: the body's first line). key names the tooltip in S.tipCards.
+-- Plain text (SetToolTipText, as ever) unless PROVEN.tip_card is true or force (the step tip_once): then the game's
+-- card, made once per key, hung on x with SetToolTip once per widget, its words set before and after (a card builds
+-- itself when it is first hung, and may empty its texts then). Returns "text" or "card", or nil and why.
+local function tipOn(x, key, header, body, force)
+    if not (PROVEN.tip_card == true or force == true) then
+        x:SetToolTipText(FText(body))
+        return "text"
+    end
+    local rec = S.tipCards[key] or {}
+    local card, fresh = tipCard(rec)
+    if not card then return nil, fresh end
+    -- (no header given: the words' own first line heads the card, the rest stands under it)
+    if header == nil then
+        local first, rest = tostring(body):match("^([^\n]*)\n(.*)$")
+        if first then header, body = first, rest else header, body = tostring(body), "" end
+    end
+    local xp = pathOf(x)
+    tipFill(card, header, body)
+    if fresh or rec.on ~= xp then
+        if fresh then note("tooltip: SetToolTip(BigTooltipGeneric_C) on " .. tostring(xp)) end
+        x:SetToolTip(card)
+        tipFill(card, header, body)
+    end
+    rec.card, rec.on, rec.header, rec.body = pathOf(card), xp, header, body
+    S.tipCards[key] = rec
+    return "card"
+end
+-- while the mouse rests on a widget that wears a card: its words are put right should the game have rebuilt it
+-- (the breeding pens' way: the texts are looked at only while hovered)
+local function tipHover(key)
+    local rec = S.tipCards[key]
+    if not (rec and rec.card and rec.body) then return end
+    local card = lookup(rec.card)
+    if card then tipFill(card, rec.header or "", rec.body) end
+end
+
 -- ---------------------------------------------------------------- the words on the two buttons (their tooltips)
 local function tipFor(kind, pl, rec)
     if S.broken[kind] then return T("The mod could not do this in the game. Nothing was taken from you.") end
@@ -470,7 +558,8 @@ local function dress(w, rec, pl)
             local key, text = rec.path .. "|" .. b.field, tipFor(b.kind, pl, rec)
             local t = S.tips[key]
             if not t or t.text ~= text or (now - t.at > TIP_REFRESH_S and x:IsHovered() ~= true) then
-                x:SetToolTipText(FText(text))
+                -- (plain text, or the game's card once PROVEN.tip_card is set: tipOn)
+                tipOn(x, key, nil, text)
                 S.tips[key] = { text = text, at = now }
             end
         end
@@ -481,6 +570,7 @@ local function undress()
         local path, field = key:match("^(.*)|([^|]+)$")
         local w = lookup(path)
         if w then pcall(function() local x = w[field]; if valid(x) then x:SetToolTipText(FText("")); x:SetRenderOpacity(1) end end) end
+        S.tipCards[key] = nil
     end
 end
 
@@ -684,6 +774,16 @@ local SWORD = {
     BUTTON = "/Game/UI/Common/menuButton.menuButton_C", BUTTON_CLASS = "menuButton_C",
     PLACE = "claimOptions_HB",          -- the box the button hangs in, as its last child. The alternative: "RegionDetails_VB"
     PLACES = { claimOptions_HB = "HorizontalBox", RegionDetails_VB = "VerticalBox" },   -- the two places and their classes
+    -- (2026-12-13) With PLACE = "claimOptions_HB": the button does not hang in the game's row itself but on a second
+    -- line under it (swordLine). BUILT AT THE DESK, NOT SEEN YET. To look at: on a lord's region the game's two
+    -- claim buttons stand as in the unmodded game, and By the sword (and Buy off his hired men, if fair_fight is on)
+    -- stand on one line under them, starting where the game's row starts, all inside the pale band, nothing over
+    -- the dark table; on your own region and with the region view closed nothing of ours shows and no gap is left.
+    -- claims_step { step = "sword_look" } says where the line hangs (secondLine). false: the game's row, as before.
+    SECOND_LINE = true,
+    LINE_KEY = "regionViewRow",         -- Bridge.G[LINE_KEY] = { path, host, by }: the line, shared with the fair_fight plugin
+    LINE_UP = 4,                        -- boxes looked at above the game's row for a VerticalBox to hang the line in
+    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 0.0 },   -- round each button on the line
     CONFIRM = "confirm_canvas",         -- the game's "are you sure" window on the view: ours is collapsed while it is up
                                         -- (should it prove wrong: "confirm_border", or false for "never collapse for it")
     FONT = 15,                          -- the label's size (the game's default, 26, is the main menu's; 15 is the Trade tab's)
@@ -798,6 +898,69 @@ local function swordAdopt(box)
     end)
     return found
 end
+-- The VerticalBox the game's row stands in: the row's own parents on the live view (an instance's GetParent, LINE_UP
+-- at most; the header names no such box). Returns it, how many boxes up it is, and its child that leads to the row.
+local function swordHost(box)
+    local w = box
+    for level = 1, SWORD.LINE_UP do
+        local p = nil
+        pcall(function() local x = w:GetParent(); if valid(x) then p = x end end)
+        if not p then return nil end
+        if select(2, pathOf(p)) == "VerticalBox" then return p, level, w end
+        w = p
+    end
+    return nil
+end
+-- THE SECOND LINE: one HorizontalBox of the mod's own under the game's claim row, for the mod's buttons of both
+-- plugins. Found again by its path in Bridge.G[LINE_KEY] (the fair_fight plugin reads and writes the same record:
+-- whichever needs the line first makes it); made as the traders plugin makes its line on the Trade tab
+-- (StaticConstructObject of the engine's HorizontalBox into the panel's own WidgetTree), hung as the LAST child of
+-- the VerticalBox the game's row stands in, with the side padding and alignment of the game's row's own slot.
+-- Empty, or with every button collapsed, it takes no room. Returns it, or nil and why (then: the game's row).
+local function swordLine(ov, box)
+    Bridge.G[SWORD.LINE_KEY] = Bridge.G[SWORD.LINE_KEY] or {}
+    local R = Bridge.G[SWORD.LINE_KEY]
+    local row = lookup(R.path)
+    if row and select(2, pathOf(row)) == "HorizontalBox" then
+        local hangs = false
+        pcall(function() hangs = valid(row:GetParent()) end)
+        if hangs then return row end
+    end
+    R.path = nil
+    if R.broken then return nil, R.broken end
+    local host, level, under = swordHost(box)
+    if not host then return nil, "no VerticalBox was found above the game's claim row (" .. SWORD.LINE_UP .. " boxes looked at)" end
+    local tree, cls = part(ov, "WidgetTree"), lookup("/Script/UMG.HorizontalBox")
+    if not (tree and cls) then return nil, "the region view's WidgetTree or the engine's HorizontalBox class was not found" end
+    note("by the sword: a second line for the mod's buttons: StaticConstructObject(HorizontalBox, the region view's WidgetTree), then " ..
+        tostring(select(1, pathOf(host)) or "?"):match("[^.:]+$") .. ":AddChildToVerticalBox(line)")
+    local ok, made = pcall(StaticConstructObject, cls, tree)
+    if not (ok and valid(made)) then return nil, "the line could not be made" .. (ok and "" or (": " .. tostring(made))) end
+    local slot = nil
+    local oka, e = pcall(function() slot = host:AddChildToVerticalBox(made) end)
+    local hangs = false
+    pcall(function() hangs = valid(made:GetParent()) end)
+    if not (oka and hangs) then return nil, "AddChildToVerticalBox " .. (oka and "left the line hanging nowhere" or ("failed: " .. tostring(e))) end
+    -- it stands as the game's row stands: that row's slot gives its side padding and its alignment (numbers copied at once)
+    pcall(function()
+        local gs = under.Slot
+        local l, r, h = num(gs.Padding.Left), num(gs.Padding.Right), int(gs.HorizontalAlignment)
+        slot:SetHorizontalAlignment(h)
+        slot:SetPadding({ Left = l, Top = 0.0, Right = r, Bottom = 0.0 })
+    end)
+    -- It must be found again by its path (a widget made by Create is; one made by StaticConstructObject has not been
+    -- asked here before). If it is not, a new line would be made at every look: so it is taken out again, and the
+    -- mod's buttons hang in the game's row for this run.
+    local path = pathOf(made)
+    if not (path and lookup(path)) then
+        pcall(function() made:RemoveFromParent() end)
+        R.broken = "the second line was made but is not found again by its path: it was taken out, and is not tried again in this run"
+        note("by the sword: " .. R.broken)
+        return nil, R.broken
+    end
+    R.path, R.host, R.level, R.by, R.at = path, pathOf(host), level, "claims", os.date("%H:%M:%S")
+    return made
+end
 -- Our button, hanging in its place: the remembered one (put back when it hangs nowhere, moved when it hangs in
 -- another box), else one found in the box, else, with make, a new one. Returns it, or nil and why.
 local function swordButton(ov, make)
@@ -809,11 +972,19 @@ local function swordButton(ov, make)
     if not (boxPath and kind and boxClass == kind) then
         return nil, "the region view's " .. tostring(SWORD.PLACE) .. " is not there as a " .. tostring(kind) .. " (found: " .. tostring(boxClass) .. ")"
     end
+    -- the second line under the game's row, when there is one to be had; else the game's row itself, as before
+    local gameRow, onLine = box, false
+    if SWORD.SECOND_LINE and SWORD.PLACE == "claimOptions_HB" then
+        local line, whyNot = swordLine(ov, box)
+        local lp = line and pathOf(line) or nil
+        if lp then box, boxPath, onLine, W.lineWhy = line, lp, true, nil else W.lineWhy = whyNot end
+    end
+    W.onLine = onLine
     local w = lookup(W.btn)
     if w and select(2, pathOf(w)) ~= SWORD.BUTTON_CLASS then w = nil end
     if not w then
         W.btn = nil
-        w = swordAdopt(box)
+        w = swordAdopt(box) or (onLine and swordAdopt(gameRow)) or nil
         local path = w and pathOf(w) or nil
         if path then W.btn, W.tip = path, nil else w = nil end
     end
@@ -838,12 +1009,13 @@ local function swordButton(ov, make)
     end
     if not parent then
         local fn = kind == "HorizontalBox" and "AddChildToHorizontalBox" or "AddChild"
-        if (W.attached or 0) < 5 then note("by the sword: " .. SWORD.PLACE .. ":" .. fn .. "(button)") end
+        if (W.attached or 0) < 5 then note("by the sword: " .. (onLine and "the second line" or SWORD.PLACE) .. ":" .. fn .. "(button)") end
         local ok, e = pcall(function()
             if kind == "HorizontalBox" then
                 local slot = box:AddChildToHorizontalBox(w)   -- the workshop_expertise plugin's call (setTimeLabel)
                 if valid(slot) then
-                    pcall(function() slot:SetPadding({ Left = 8.0, Top = 0.0, Right = 0.0, Bottom = 0.0 }); slot:SetVerticalAlignment(2) end)
+                    local pad = onLine and SWORD.LINE_PAD or { Left = 8.0, Top = 0.0, Right = 0.0, Bottom = 0.0 }
+                    pcall(function() slot:SetPadding(pad); slot:SetVerticalAlignment(2) end)
                 end
             else
                 local slot = box:AddChild(w)                  -- the traders plugin's call on a VerticalBox (tabMakeLine)
@@ -858,7 +1030,7 @@ local function swordButton(ov, make)
             W.failures = (W.failures or 0) + 1
             return nil, fn .. (ok and " left the button hanging nowhere" or (" failed: " .. tostring(e)))
         end
-        W.attached, W.place = (W.attached or 0) + 1, SWORD.PLACE
+        W.attached, W.place = (W.attached or 0) + 1, onLine and "a second line under claimOptions_HB" or SWORD.PLACE
     end
     return w
 end
@@ -890,9 +1062,11 @@ local function swordDress(w, st)
         end)
         try("tooltip", function()
             local text = swordTip(st)
-            if W.tip ~= text or W.tipOn ~= W.btn then
-                b:SetToolTipText(FText(text))
-                W.tip, W.tipOn = text, W.btn
+            if W.tip ~= text or W.tipOn ~= W.btn or W.tipCard ~= PROVEN.tip_card then
+                -- (plain text, or the game's card once PROVEN.tip_card is set: tipOn)
+                local how, whyNot = tipOn(b, "sword", T("By the sword"), text, W.tipTrial == true)   -- (tipTrial: the step tip_once put a card there)
+                if not how then error(whyNot) end
+                W.tip, W.tipOn, W.tipCard, W.tipHow = text, W.btn, PROVEN.tip_card, how
             end
         end)
     end
@@ -934,6 +1108,15 @@ function swordLook(main)
     local broken = S.broken.lay_claim ~= nil or (failedAt ~= nil and os.clock() - failedAt < SWORD.REFUSED_S)
     local men = 0
     if not broken then men = swordSquads(pl, ra) end     -- the look's one call of standing
+    -- On a line of its own the button no longer goes out of sight with the game's row: it shows only while that row
+    -- itself is on show, as it did when it hung in it.
+    if SWORD.SECOND_LINE and SWORD.PLACE == "claimOptions_HB" then
+        local row = part(ov, SWORD.PLACE)
+        local okv, up = false, nil
+        if row then okv, up = pcall(function() return row:IsVisible() end) end
+        if okv and up == false then swordHide(); W.rowDown = true; return end
+    end
+    W.rowDown = nil
     local w, why = swordButton(ov, true)
     if not w then
         swordFail("button", why)
@@ -993,6 +1176,7 @@ local function swordPoll(W)
     local down, over = b:IsPressed() == true, b:IsHovered() == true
     local was = W.pressed
     W.pressed = down or nil
+    if over and W.tipHow == "card" then tipHover("sword") end
     if was and not down and over then swordClick() end
 end
 -- every WATCH_S: the reads the look's gate makes; when they differ from what the last look saw, the look runs now
@@ -1110,7 +1294,38 @@ local function swordRead()
     else
         out.button = "not made"
     end
-    out.lookState = { off = W.off, open = W.open, shown = W.shown, ready = W.ready, looks = W.looks }
+    out.lookState = { off = W.off, open = W.open, shown = W.shown, ready = W.ready, looks = W.looks, gameRowDown = W.rowDown }
+    -- the second line: whether it is used, where it hangs, and the boxes above the game's row (class, name, how many
+    -- children, which of them leads to the row): what swordLine would choose, or why it finds no place
+    local sl = { wanted = SWORD.SECOND_LINE and SWORD.PLACE == "claimOptions_HB", buttonOnIt = W.onLine == true, whyNot = W.lineWhy, above = {} }
+    local R = Bridge.G[SWORD.LINE_KEY]
+    if type(R) == "table" then
+        local line = lookup(R.path)
+        sl.line = { path = R.path or "none", madeBy = R.by, at = R.at, hangsIn = R.host, state = line and seen(line) or "not there" }
+        if line then pcall(function() sl.line.children = int(line:GetChildrenCount()) end) end
+    end
+    local gbox = part(ov, "claimOptions_HB")
+    if gbox then
+        local wdg = gbox
+        for level = 1, SWORD.LINE_UP do
+            local p = nil
+            pcall(function() local x = wdg:GetParent(); if valid(x) then p = x end end)
+            if not p then break end
+            local e = { level = level, class = select(2, pathOf(p)), name = tostring(pathOf(p) or "?"):match("[^.:]+$") }
+            pcall(function()
+                e.children = int(p:GetChildrenCount())
+                for k = 0, math.min(e.children, 30) - 1 do
+                    local c = p:GetChildAt(k)
+                    if valid(c) and addr(c) == addr(wdg) then e.theRowIsChild = k + 1 end
+                end
+            end)
+            sl.above[#sl.above + 1] = e
+            if e.class == "VerticalBox" then sl.wouldHangIn = e.name .. " (as its last child; the game's row is child " .. tostring(e.theRowIsChild) .. " of " .. tostring(e.children) .. ")"; break end
+            wdg = p
+        end
+    end
+    out.secondLine = sl
+    out.tooltip = { card = PROVEN.tip_card, how = W.tipHow or "not set yet", note = "plain text has never been seen to show in this game; the card is tried by the step tip_once" }
     return out
 end
 
@@ -1214,7 +1429,9 @@ local function cmdStatus()
     out.sword = { on = W.off == false, buttonMade = lookup(W.btn) ~= nil, where = W.place or "nowhere yet", viewOpen = W.open == true,
         region = hex(W.region), shown = W.shown == true, ready = W.ready == true, mostMenThere = W.men, menNeeded = W.need,
         clicks = W.clicks or 0, last = W.last or "none", made = W.made or 0, attached = W.attached or 0,
-        enabledByMod = W.enabled or 0, rested = W.rested == true or nil, error = W.error or "none" }
+        enabledByMod = W.enabled or 0, rested = W.rested == true or nil, error = W.error or "none",
+        onTheSecondLine = W.onLine == true, secondLineWhyNot = W.lineWhy, tooltip = W.tipHow or "not set yet" }
+    out.proven = { tip_card = PROVEN.tip_card }
     return out
 end
 
@@ -1225,6 +1442,8 @@ local STEPS = {
     { "lay_claim", "GAME CALL (go): player:layClaim(region, false, false) on the region where your strongest rallied squad stands (not yours, not claimed by you). The setting MARCH_CLAIM is not needed" },
     { "sword_look", "reads only (no go needed): the region view (found, visible), the region picked on it (address, whose it is, your claim on it), the game's own boxes and claim buttons, your rallied squads there, and whether the By the sword button would show and be ready" },
     { "sword_button", "(go) make the By the sword button and hang it in its box on the region view, nothing else: WidgetBlueprintLibrary:Create(pc, menuButton_C, pc), then claimOptions_HB:AddChildToHorizontalBox(button). No label, no tooltip; the next look dresses it when it is due (not while MARCH_CLAIM is off)" },
+    { "tip_once", "NEW KIND OF GAME CALL (go): the By the sword button gets a tooltip that is one of the game's own cards: WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc), the card's header and text set, then Button_35:SetToolTip(card), once. Needs the button on show (the region view open on another lord's region). Proves: tip_card. To see: rest the mouse on By the sword: the card comes up beside the cursor with the button's words" },
+    { "tip_undo", "(go) puts the plain-text tooltip back on the By the sword button (SetToolTipText, as before): no card comes up any more. The card itself stays in memory, unused, until the game is closed" },
     { "retry", "(go) let the card's buttons and the By the sword button try a failed game call, and a failed making of the button, again in this run (no game call)" },
 }
 local function cmdStep(args)
@@ -1243,6 +1462,36 @@ local function cmdStep(args)
         return { ok = true, broken = S.broken }
     end
     if step == "sword_look" then return swordRead() end
+    if step == "tip_once" or step == "tip_undo" then
+        local W = S.sword
+        local w = lookup(W.btn)
+        local b = w and part(w, "Button_35") or nil
+        local words = W.tip
+        if step == "tip_once" then
+            if args.go ~= true then
+                return { ok = true, proven = PROVEN.tip_card, buttonMade = b ~= nil, shown = W.shown == true, words = words,
+                    would = "WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc); HeaderTextBlock:SetText(\"By the sword\") and descr_RichTxt:SetText(the button's words); Button_35:SetToolTip(card) on the By the sword button",
+                    note = "add go = true to do it; the region view must be open on another lord's region, with By the sword on show" }
+            end
+            if not (b and W.shown and words) then return { ok = false, error = "By the sword is not on show: open the map, click a region of another lord, and try again" } end
+            note("step tip_once: about to hang a tooltip card on the By the sword button")
+            local ok, how, whyNot = pcall(tipOn, b, "sword", T("By the sword"), words, true)
+            if not (ok and how == "card") then return { ok = false, error = ok and tostring(whyNot) or tostring(how) } end
+            W.tipHow, W.tipCard, W.tipTrial = "card", PROVEN.tip_card, true
+            local out = { ok = true, did = "SetToolTip(card)", card = S.tipCards.sword and S.tipCards.sword.card, on = W.btn, words = words }
+            pcall(function() out.readBack = valid(b.ToolTipWidget) end)
+            out.note = "rest the mouse on By the sword: does the game's tooltip card come up beside the cursor within a second, headed \"By the sword\", with the words under it? Does it go when the mouse leaves, and does the button still take its click? tip_undo puts the plain text back. Only after a yes: PROVEN.tip_card = true in the plugin's file"
+            return out
+        end
+        if args.go ~= true then
+            return { ok = true, cardOnTheButton = W.tipHow == "card", would = "Button_35:SetToolTipText(the button's words): the plain-text tooltip in the card's place", note = "add go = true to do it" }
+        end
+        if not (b and words) then S.tipCards.sword, W.tipHow, W.tipTrial = nil, nil, nil; return { ok = true, note = "the button is not there: nothing to put back" } end
+        local ok, e = pcall(function() b:SetToolTipText(FText(words)) end)
+        S.tipCards.sword, W.tipTrial = nil, nil
+        W.tipHow = "text"
+        return { ok = ok, error = (not ok) and tostring(e) or nil, did = "SetToolTipText(the button's words)", note = "rest the mouse on By the sword: no card may come up now" }
+    end
     if step == "who_holds" then
         if args.go ~= true then
             return { ok = true, would = "read every lord's claims list and your own (each entry's Region, DaysLeft, blocked, Score), each such region's owner and the lords' names, and list for each open claim on your land which pawn's list holds it. Reads this plugin already makes at every look; no game function is called",
@@ -1357,6 +1606,8 @@ return {
         local W = S.sword
         W.off, W.open, W.region, W.confirm, W.shown, W.ready, W.pressed, W.again = nil, false, nil, false, false, false, nil, nil
         W.failed, W.fails, W.failures, W.rested, W.tip, W.error = {}, {}, 0, nil, nil, nil
+        W.tipHow, W.tipCard, W.tipTrial, W.onLine, W.lineWhy, W.rowDown = nil, nil, nil, nil, nil, nil
+        if type(Bridge.G[SWORD.LINE_KEY]) == "table" then Bridge.G[SWORD.LINE_KEY].broken = nil end   -- (the second line may be tried again)
         api.every(3, tick, "tick")
         api.command("status", cmdStatus)
         api.command("step", cmdStep)

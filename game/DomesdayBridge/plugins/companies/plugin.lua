@@ -30,7 +30,14 @@
 --     the player. A company left unpaid: the game's own path breaks its squads (log mercenary_company_unpaid).
 --   * engine:refillMercenaries() is an EMPTY routine in this game build (it can never do anything): the manual
 --     step "refill" that called it was removed on 2026-12-13. engine:rerollMercenaries() is the roll above; each
---     call costs the player one "New Mercenary Companies available" notice (step reroll, by hand only).
+--     call costs the player one "New Mercenary Companies available" notice (step reroll_once, by hand only).
+--   THE OFFER OVER THE MONTHS, DECIDED 2026-12-13 (the table Pool, below the camp schedule, tells it in full):
+--   another mod rolls the offer again each month because, its author says, a hired company never comes back on
+--   offer. By what we read live and in the game's program the game rolls by itself on the first day of every month,
+--   and its roll leaves out only the companies somebody has in pay at that moment. Rolling again is that same roll
+--   and can bring back nothing the game's own roll leaves out. So NO RULE OF THIS FILE ROLLS THE OFFER. The records
+--   count what the months show, and the steps look_offers (read only) and reroll_once (by hand, go = true) are
+--   there for a look in play.
 --
 -- What this adds:
 --   * Each company in the offer is a band that has made camp in its arrival region until the offer turns over
@@ -1357,6 +1364,97 @@ function Visit.starts(w, L, name, n)
     return stay
 end
 
+-- ---------------------------------------------------------------- the offer over the months (2026-12-13)
+-- THE QUESTION. Another mod (Mercenary Refresh) rolls the offer again each month because, its author says, in game
+-- 0.8.117 a company that was hired and let go never comes back on offer. Should this plugin roll the offer by a rule?
+-- WHAT IS KNOWN:
+--   * The game rolls the offer itself on the first day of every month. Read live on 2026-11-30 (its notice stood in
+--     the log for eleven month starts, and one turn was watched: two bands picked again, one gone, one new), and the
+--     monthly step in the game's program calls the roll (read 2026-12-13).
+--   * The roll remembers nothing but who is in pay now (read from the program 2026-12-13, untested in play): every
+--     row of the company table that is not wip, not questOnly and not in the game's list of hired companies at that
+--     moment may be drawn; up to three are, no row twice in one roll. There is no list of "hired once". A company
+--     dismissed the game's own way (the army panel's dismissal, an unpaid company that fled, a lord's own "no use
+--     for them") leaves the hired list at once, so it may be drawn at the very next turn of the month.
+--   * What does stay out, for as long as it lasts: a company a lord keeps in his pay (the other lords draw on the
+--     same nine ordinary companies as the player, so a lord with a large army thins the offer for everybody), and
+--     a record left in the hired list when a mod sent a company's squads home one by one, which the game itself
+--     never does. Either would look like "they never come back".
+--   * engine:rerollMercenaries() IS that same roll. Called again it draws another three from the same pool by the
+--     same rules: it cannot bring back a company the game's own roll leaves out. And each call puts one more "New
+--     Mercenary Companies available" notice in the player's log.
+-- SO NO RULE HERE ROLLS THE OFFER: the game does it already, every month, for the player and the other lords alike,
+-- and a second roll would add a notice and nothing else. What this part does:
+--   * It counts, in the records only (plain Lua on what the look reads anyway: no new game call, no message, nothing
+--     the player sees): the turns of the month seen and whether the offer was another one after each; and for each
+--     company that left somebody's pay, the day it left and the day it was first seen on offer, or hired, again.
+--   * companies_step { step = "look_offers" }: read only, safe at any time. The game's two lists as plain numbers
+--     (no name is read from an entry) beside those counts. One look in a long game says whether the reported fault
+--     exists there, and whether a hired record with no squad left is the cause.
+--   * companies_step { step = "reroll_once", go = true }: the roll by hand, once, for a watched test.
+-- PROVEN.REROLL: true once reroll_once has passed with the player watching. Nothing reads it but the status: no rule
+-- waits behind it. It is kept so that the status says the call is unwatched.
+-- (one table, not a local each: the chunk is near Lua's 200 locals)
+local Pool = {
+    PROVEN = { REROLL = false },
+    ORDINARY = 9,       -- the rows of the company table a roll may draw from: 11 rows, two of them questOnly (read live
+                        -- 2026-11-30; a number from our notes, not read again here)
+}
+-- the counts of one map, in its records. peek: for a read-only look, nothing is made in the records
+function Pool.rec(L, peek)
+    local p = L.pool
+    if type(p) ~= "table" then
+        p = {}
+        if not peek then L.pool = p end
+    end
+    p.turns, p.changed, p.same, p.empty = tonumber(p.turns) or 0, tonumber(p.changed) or 0, tonumber(p.same) or 0, tonumber(p.empty) or 0
+    p.away = type(p.away) == "table" and p.away or {}
+    return p
+end
+-- One look's counting, from observe before it changes anything. now: name -> the offer; hired: id -> { name, cost };
+-- before: the names on offer at the last look (nil at the first look of a map); turned: the month turned since then.
+function Pool.watch(L, day, now, hired, before, turned)
+    local p = Pool.rec(L)
+    if turned and type(before) == "table" then
+        local was, same, n = {}, true, 0
+        for _, name in ipairs(before) do if type(name) == "string" then was[name] = true end end
+        for name in pairs(now) do n = n + 1; if not was[name] then same = false end end
+        for name in pairs(was) do if not now[name] then same = false end end
+        p.turns = p.turns + 1
+        if n == 0 then p.empty = p.empty + 1 elseif same then p.same = p.same + 1 else p.changed = p.changed + 1 end
+        p.lastTurn, p.lastCount = day, n
+        for _, a in pairs(p.away) do
+            if type(a) == "table" and not a.back then a.turns = (tonumber(a.turns) or 0) + 1 end
+        end
+        S.dirty = true
+    end
+    -- a company that left somebody's pay and is on offer again, or in pay again (it was on offer in between). Not
+    -- on the day it left: a company can only come back through a roll.
+    for name, a in pairs(p.away) do
+        if type(a) == "table" and not a.back and day > (tonumber(a.left) or day) then
+            local how = now[name] and "on offer" or nil
+            if not how then
+                for _, c in pairs(hired) do if c.name == name then how = "hired again" end end
+            end
+            if how then
+                a.back, a.how = day, how
+                p.returned = (tonumber(p.returned) or 0) + 1
+                logLine(L, day, bandTitle(name) .. " are " .. how .. ", " .. (day - a.left) .. " days after they left " ..
+                    (a.by == "you" and "your service" or "a lord's service"))
+            end
+        end
+    end
+end
+-- a company's service has ended (observe): from now on it is watched for on the offer
+function Pool.left(L, name, day, owner)
+    if type(name) ~= "string" or name == "" then return end
+    local p = Pool.rec(L)
+    local old = p.away[name]
+    p.away[name] = { left = day, by = owner == "you" and "you" or "a lord", times = (type(old) == "table" and tonumber(old.times) or 0) + 1 }
+    p.let = (tonumber(p.let) or 0) + 1
+    S.dirty = true
+end
+
 -- ---------------------------------------------------------------- answers and their effects
 local function render(spec, s)
     local o = {}
@@ -1835,6 +1933,15 @@ local function observe(w, L)
     local now = {}
     for _, c in ipairs(offer) do now[c.name] = c end
     local first = type(L.lastOffer) ~= "table"                -- the first look at this map: what is already hired is not a new hire
+    -- the offer over the months (Pool, above): counted in the records only, on what was read just now
+    do
+        local okp, ep = pcall(Pool.watch, L, day, now, hired, L.lastOffer, monthTurn)
+        S.poolError = (not okp) and tostring(ep) or nil
+    end
+    -- (the step reroll_once rolled the offer by hand since the last look: the names that are gone from the list now
+    -- were not hired away, so this one look does not ask who took them. Never set in ordinary play.)
+    local ownRoll = S.ownRoll == true
+    S.ownRoll = nil
     -- An offer that is gone BEFORE the month turned (2026-12-13; records only, no message). The game takes an offer
     -- off its list when somebody hires it, and by what was read in the game's code that day (untested) the other
     -- lords hire from this same list. So: which names were on the list at the last look and are not now. A new entry
@@ -1842,7 +1949,7 @@ local function observe(w, L)
     -- hired it shows as soon as its squads stand (the scan further down: the entry itself is read for its name and
     -- cost only), and the log line then says that it came off your offer list. gone: name -> true, later "taken".
     local gone = nil
-    if not first and not monthTurn then
+    if not first and not monthTurn and not ownRoll then
         for _, name in ipairs(L.lastOffer) do
             if type(name) == "string" and not now[name] then gone = gone or {}; gone[name] = true end
         end
@@ -1992,6 +2099,7 @@ local function observe(w, L)
             end
             L.ended = L.ended or {}
             L.ended[id] = sv.name
+            pcall(Pool.left, L, sv.name, day, sv.owner)       -- (records only: watched for on the offer from now on)
             L.service[id] = nil
             S.dirty = true
         end
@@ -2897,6 +3005,9 @@ local function onWorldClick()
         if hit then dialogAct(hit); return true end
     end
     local name = Camp.plainView(true) and Camp.underMouse(mx, my) or nil
+    -- (the camp put up to be looked at, the step camp_show, is nobody's visit: there is nothing to open, and the
+    -- click is left to the game)
+    if name and Camp.isTest and Camp.isTest(name) then name = nil end
     if name then
         S.clicks = (S.clicks or 0) + 1
         local ok, why = dialogOpen(name)
@@ -2921,11 +3032,21 @@ end
 -- the hover card's words: how the band feels and how long it stays, then the plain line. From the records and the day
 -- of the last look (S.day, S.level: nothing of the game is read here); when they cannot be read, the plain line alone.
 function Visit.hoverBody(name)
+    -- (the camp of the step camp_show: a developer's look, in plain English, never a visit)
+    -- (camp_show { card = "visit" }: the show camp wears the card a real camp has on its first day, for a picture
+    -- of the card. Same words, same regard read from the band's own history; the days are a real visit's middle.)
+    local asVisit = false
+    if Camp and Camp.isTest and Camp.isTest(name) then
+        local _, rec = Camp.shown()
+        if not (rec and rec.card == "visit") then return "A camp put up to look at. Nobody is here: companies_step camp_hide takes it down." end
+        asVisit = true
+    end
     local body = tr("Their camp. Click it to visit them.")
     pcall(function()
         if not (S.day and S.level) then return end
         local L = levelData(S.level)
         local cp = L.camp[name]
+        if asVisit then cp = { leave = S.day + 7 } end
         if not cp then return end
         local a = { regard = regardWords(regardOf(history(L, name), S.day)), n = math.max(0, (tonumber(cp.leave) or S.day) - S.day) }
         body = (a.n == 1 and tr("<h>They {regard}.</>  Leaving in about 1 day.", a) or tr("<h>They {regard}.</>  Leaving in about {n} days.", a)) .. "\n" .. body
@@ -2989,6 +3110,75 @@ local function campLook()
     else
         Camp.lightOnly(nil)
     end
+end
+-- THE STEPS camp_show AND camp_hide (2026-12-13): ONE camp to look at without waiting for a band, and its way down.
+-- Proven calls only: the spot is chosen as for a welcomed band (Camp.pick: the reads of the survey), the camp is
+-- pitched by the proven builder (Camp.pitch through Camp.show), under a band's name so that the hover card reads as
+-- that band's. It is nobody's visit: no entry in L.camp, so no arrival message, no deal, no leaving day and nothing
+-- in the save can follow from it; the camp's own record is marked test = true and the module's look leaves it alone
+-- until a real camp is wanted (then it gives way). A click on it opens nothing: the dialog's trade, followers and
+-- hire all act on a visit's record, and there is none. Without go each step only says what it would do and where.
+function Visit.campShow(step, args)     -- (on the Visit table: the file's main part is near the limit of 200 local names)
+    local w = world()
+    if not w then return { ok = false, error = "no settlement (no game, or no region of yours)" } end
+    local L = levelData(Bridge.levelName())
+    local shown, rec = Camp.shown()
+    local function whereOf(site) return Camp.words(site) .. " (x " .. tostring(site.x) .. ", y " .. tostring(site.y) .. ")" end
+    if step == "camp_hide" then
+        if not shown then return { ok = true, standing = "none", note = "no camp of camp_show stands: nothing to take down" } end
+        local out = { ok = true, company = shown, band = bandTitle(shown), where = whereOf(rec.site), piecesPut = #(rec.pieces or {}), piecesStanding = Camp.standing(shown) }
+        if args.go ~= true then
+            out.would = "K2_DestroyActor on the pieces of exactly that camp (each only if it is certainly ours: its mesh and its place), nothing else"
+            out.note = "add go = true to do it"
+            return out
+        end
+        if S.hoverName == shown then hoverHide() end
+        out.struck = Camp.hide()
+        out.note = "the tents, fire, logs, barrels, rack and flag at that spot must be gone, and the ground as before"
+        return out
+    end
+    -- camp_show
+    if not CONFIG.CAMP_VISIBLE then return { ok = false, error = "the setting for visible camps is off: every camp the mod puts up is taken down at once" } end
+    if shown and args.card ~= nil then        -- which card the standing show camp wears (a session value, nothing saved)
+        rec.card = (args.card == "visit") and "visit" or nil
+        if S.hoverName == shown then hoverHide() end
+        return { ok = true, company = shown, card = rec.card and "a real camp's card (for a picture)" or "the developer's line", where = whereOf(rec.site) }
+    end
+    if shown then return { ok = false, error = "a camp of camp_show stands already: camp_hide first", company = shown, where = whereOf(rec.site) } end
+    local real = Camp.realStanding()
+    if not real then for name, cp in pairs(L.camp) do if Camp.wanted(cp, w.day) then real = name; break end end end
+    if real then return { ok = false, error = "refused: a real camp stands or is being put up (" .. tostring(bandTitle(real)) .. "). The test camp never stands beside a visit" } end
+    -- the band whose name it wears: the one asked for, else the first of the game's offer, else the first band known
+    local offer = readOffer() or {}
+    table.sort(offer, function(a, b) return a.name < b.name end)
+    local name = args.company and tostring(args.company) or nil
+    local from = nil
+    for _, c in ipairs(offer) do if (name == nil or c.name == name) and not from then from = c end end
+    if not name then name = from and from.name or nil end
+    if not name then local known = {}; for n in pairs(BANDS) do known[#known + 1] = n end; table.sort(known); name = known[1] end
+    if L.camp[name] then return { ok = false, error = "refused: " .. tostring(bandTitle(name)) .. " are on a visit now (their record stands): give another { company = '...' }" } end
+    local tents = (from and #from.units or 2) + 1                       -- (a real visit: one tent more than the band has squads)
+    local others = {}
+    for _, ocp in pairs(L.camp) do if type(ocp.site) == "table" and ocp.site.x then others[#others + 1] = { x = ocp.site.x, y = ocp.site.y } end end
+    local site, why = Camp.pick(w, from and from.region or nil, others)   -- (reads only: the survey's line traces)
+    if not site then return { ok = false, error = "no spot for a camp was found: " .. tostring(why) } end
+    local out = { ok = true, company = name, band = bandTitle(name), tents = math.max(2, math.min(5, tents)), where = whereOf(site),
+        towards = from and from.region or "no arrival region known (the band is not in the game's offer): any side of the village",
+        tentScale = Camp.SCALE }
+    if args.go ~= true then
+        out.would = "pitch ONE camp there with the proven builder (SpawnActor, SetMobility, SetStaticMesh, SetActorScale3D on the tents, SetActorEnableCollision(false) for each of about " ..
+            (out.tents + 9) .. " pieces), marked as a test camp: no visit, no message, no deals, no leaving day, nothing in the save"
+        out.note = "add go = true to do it; camp_hide takes it down"
+        return out
+    end
+    note("step camp_show: a camp to look at, " .. out.tents .. " tents, " .. out.where)
+    local n, whyNot = Camp.show(name, site, tents, hash(name), bandTitle(name))
+    if n == 0 then return { ok = false, error = "the camp was not put up: " .. tostring(whyNot), company = name, where = out.where } end
+    out.pieces, out.skipped = n, whyNot
+    out.look = "Go to that spot. To see: " .. out.tents .. " tents on an arc on the far side from the village, each about 1.6 times the hunting camp's tent, their doors to the fire, with a gap between neighbours; " ..
+        "the three logs free round the fire; two barrels beside the first two tents, not inside them; the rack, the firewood and the flag (on the village side) where they were. " ..
+        "The mouse resting on the camp brings the hover card with the band's name; a click opens nothing. No message came, and no visit is in companies_status. camp_hide takes it down"
+    return out
 end
 -- the module's look: the camps (one piece of heavy work at most), what happened in words, then campLook
 local function campTick(w, L)
@@ -3083,6 +3273,259 @@ local function tick()
     if S.dirty then save() end
 end
 
+-- ---------------------------------------------------------------- the offer over the months: the look and the roll by hand
+-- (the counting is further up, with the reason why no rule rolls the offer)
+function Pool.engine()
+    local eng = FindFirstOf("RTSMultiEngineCPP")
+    if not valid(eng) then return nil, "no engine" end
+    -- (FindFirstOf gives an object of that class or of one made from it; where the class itself can be found it is asked too)
+    local ok, is = pcall(function()
+        local cls = StaticFindObject("/Script/ManorLords.RTSMultiEngineCPP")
+        if cls == nil or not valid(cls) then return true end
+        return eng:IsA(cls) == true
+    end)
+    if ok and is == false then return nil, "the engine found is not the game's engine" end
+    return eng
+end
+-- the calendar alone, for a look where the player has no settlement
+function Pool.calendar()
+    local tc = FindFirstOf("TemporalComponent")
+    if not valid(tc) then return nil end
+    return { day = tonumber(tc.daysTotal) or 0, month = tonumber(tc.month) or 1, dom = tonumber(tc.dayOfTheMonth) or 1 }
+end
+-- The game's two lists as plain numbers. NO TEXT IS READ FROM AN ENTRY (a company's Name is a string inside a list
+-- entry): cost and days are whole numbers, `mark` is the entry's two colours and two emblems (four whole numbers,
+-- which tell one company from another without its name), `squads` is the length of its list of units. Each list's
+-- length is taken first and never passed. Nothing is kept of the game's past this call.
+function Pool.numbers(eng)
+    local offers, paid = {}, {}
+    local function plain(c, e)
+        e.cost = math.floor(tonumber(c.cost) or 0)
+        e.mark = math.floor(tonumber(c.colorA) or 0) .. "." .. math.floor(tonumber(c.colorB) or 0) .. "." ..
+            math.floor(tonumber(c.emblemA) or 0) .. "." .. math.floor(tonumber(c.emblemB) or 0)
+        e.squads = #c.units
+    end
+    local okA = pcall(function()
+        local arr = eng.availableMercs
+        local n = #arr
+        for i = 1, n do
+            local e = { slot = i }
+            pcall(function()
+                local c = arr[i]
+                plain(c, e)
+                e.arrivesInDays = math.floor(tonumber(c.arrivesIn) or 0)
+            end)
+            offers[#offers + 1] = e
+        end
+    end)
+    local okH = pcall(function()
+        eng.hiredMercs:ForEach(function(k, v)
+            pcall(function()
+                local id = tonumber(k:get())
+                if not id then return end
+                local e = { id = math.floor(id) }
+                plain(v:get(), e)
+                paid[#paid + 1] = e
+            end)
+        end)
+    end)
+    table.sort(paid, function(a, b) return a.id < b.id end)
+    return offers, paid, okA and okH
+end
+-- how many of a company's squads, as the records know them by number, still stand (IsValidSquad first, then the one
+-- number companyID, as everywhere in this file)
+function Pool.standing(id, squads)
+    local sc = FindFirstOf("SquadComponent")
+    if not valid(sc) then return nil end
+    local n = 0
+    for _, sq in ipairs(squads) do
+        pcall(function()
+            if sc:IsValidSquad({ Value = sq }) ~= true then return end
+            local q = sc:GetSquad({ Value = sq })
+            if math.floor(tonumber(q.companyID) or -1) == id then n = n + 1 end
+        end)
+    end
+    return n
+end
+-- companies_step { step = "look_offers" }: read only. w needs day, month and dom only.
+function Pool.look(w, L)
+    local eng, why = Pool.engine()
+    if not eng then return { ok = false, step = "look_offers", error = why } end
+    local offers, paid, okRead = Pool.numbers(eng)
+    local p = Pool.rec(L, true)
+    local out = { ok = okRead, step = "look_offers", day = w.day, month = w.month, dayOfMonth = w.dom, daysToMonthEnd = daysToMonthEnd(w),
+        onOffer = #offers, inPay = #paid, offers = offers, paid = paid, says = {} }
+    if not okRead then out.error = "one of the game's two lists could not be read" end
+    -- each company in pay beside what the records know of it (its name is the records' own, from the look that
+    -- found it; nothing more is read of the entry here)
+    local ordinary, other, noSquad, unknown = 0, 0, 0, 0
+    for _, e in ipairs(paid) do
+        local sv = L.service[tostring(e.id)]
+        if type(sv) == "table" then
+            e.company, e.sinceDay = sv.name, sv.day
+            e.hiredBy = sv.owner == "you" and "you" or (sv.owner == "?" and "not seen yet" or "a lord")
+            if BANDS[sv.name] then ordinary = ordinary + 1 else other = other + 1 end
+            if type(sv.squads) == "table" and #sv.squads > 0 then
+                e.squadsKnown = #sv.squads
+                e.squadsStanding = Pool.standing(e.id, sv.squads)
+                if e.squadsStanding == 0 then noSquad = noSquad + 1 end
+            else
+                e.squadsKnown = 0
+                unknown = unknown + 1
+            end
+        else
+            e.company = "not in the records yet"
+            other, unknown = other + 1, unknown + 1
+        end
+    end
+    out.inPayWithNoSquadLeft, out.inPaySquadsNotKnown = noSquad, unknown
+    -- the pool by our notes: nine ordinary companies, less those in pay, are what a roll can draw from
+    out.pool = { ordinaryCompanies = Pool.ORDINARY, ordinaryInPay = ordinary, otherInPay = other, leftForARoll = math.max(0, Pool.ORDINARY - ordinary),
+        note = "nine ordinary companies is a number from our notes of 2026-11-30, not read now; otherInPay are companies that are never on offer (a lord's own army) or not in the records yet" }
+    -- what the records counted (plain Lua; nothing of the game is read for it)
+    local rec = { offerAtLastLook = type(L.lastOffer) == "table" and L.lastOffer or {}, monthTurnsSeen = p.turns, turnsWithAnotherOffer = p.changed,
+        turnsWithTheSameOffer = p.same, turnsWithNoOffer = p.empty, lastTurnDay = p.lastTurn, offersAfterLastTurn = p.lastCount,
+        companiesLetGo = 0, backAgain = 0, notBackYet = 0, back = {}, away = {}, rolledByHand = tonumber(p.ownRolls) or 0 }
+    local longest = 0
+    for name, a in pairs(p.away) do
+        if type(a) == "table" then
+            rec.companiesLetGo = rec.companiesLetGo + 1
+            local left = tonumber(a.left) or w.day
+            if a.back then
+                rec.backAgain = rec.backAgain + 1
+                rec.back[#rec.back + 1] = { company = name, leftOnDay = left, leftServiceOf = a.by, backOnDay = a.back, daysAway = a.back - left, how = a.how }
+            else
+                rec.notBackYet = rec.notBackYet + 1
+                longest = math.max(longest, w.day - left)
+                rec.away[#rec.away + 1] = { company = name, leftOnDay = left, leftServiceOf = a.by, daysAway = w.day - left, monthTurnsSince = tonumber(a.turns) or 0 }
+            end
+        end
+    end
+    table.sort(rec.back, function(a, b) return a.company < b.company end)
+    table.sort(rec.away, function(a, b) return a.company < b.company end)
+    out.records = rec
+    -- in plain words
+    local says = out.says
+    says[#says + 1] = #offers .. " on offer, " .. #paid .. " in pay."
+    if p.turns == 0 then says[#says + 1] = "No turn of the month has been watched in this game yet."
+    else
+        says[#says + 1] = "Turns of the month watched: " .. p.turns .. ". The offer was another one after " .. p.changed .. ", the same after " .. p.same ..
+            ", empty after " .. p.empty .. "."
+    end
+    if rec.companiesLetGo == 0 then says[#says + 1] = "No company has left anybody's pay while the plugin watched."
+    else
+        says[#says + 1] = "Of " .. rec.companiesLetGo .. " companies that left somebody's pay, " .. rec.backAgain .. " were on offer or hired again" ..
+            (rec.notBackYet > 0 and ("; " .. rec.notBackYet .. " not yet, the longest for " .. longest .. " days.") or ".")
+    end
+    if noSquad > 0 then
+        says[#says + 1] = noSquad .. " in pay with no squad left standing: while such a record stays in the game's list, the game's roll leaves that company out."
+    end
+    if Pool.ORDINARY - ordinary < 3 then
+        says[#says + 1] = "Fewer than three ordinary companies are free: the game cannot fill the offer until one leaves somebody's pay."
+    end
+    return out
+end
+-- companies_step { step = "reroll_once", go = true }: the game's own roll, once, by hand. Without go = true it only
+-- says what it would do and what stands in the way. Refused: in a battle of the player's (or when that cannot be
+-- told), while the game's hire screen is open (when that can be told; screen = "ignore" for a watcher who has
+-- closed it), and while a band is camped by the player (camps = true to roll all the same: a camped band the roll
+-- drops strikes camp by the usual rule). There is no undo: an offer cannot be put back from here.
+function Pool.rerollOnce(args, w, L)
+    local out = { ok = true, step = "reroll_once", call = "engine:rerollMercenaries()", checks = {},
+        does = "The game's own roll, the one it makes by itself on the first day of each month: the offer is emptied and up to three companies are drawn from those nobody has in pay. Companies in pay are not touched, whoever pays them, and the other lords hire from the new offer as from any other. The game puts one 'New Mercenary Companies available' notice in your log.",
+        undo = "none: the old offer cannot be put back. The game's own roll on the first day of the next month replaces this one.",
+        rides = "What the bands remember of you (goodwill, regard, prices) is kept by name and stays. A camped band the roll drops strikes camp as it would at a turn of the month. The names gone from the list are not taken for offers somebody hired away." }
+    local eng, why = Pool.engine()
+    if not eng then out.ok, out.error = false, why; return out end
+    local no = nil
+    -- a battle of the player's: the battle watch's own word (plain Lua), and this file's records of the player's companies
+    local watch = Bridge.G and Bridge.G.watch
+    local b = type(watch) == "table" and watch.battle or nil
+    local fighting = false
+    for _, sv in pairs(L.service) do if type(sv) == "table" and sv.owner == "you" and sv.fight then fighting = true end end
+    if type(b) == "table" and b.on == true or fighting then
+        out.checks.battle = "a battle of yours is on"
+        no = no or "not during a battle of yours"
+    elseif type(b) ~= "table" then
+        out.checks.battle = "cannot be told: the battle watch is not running"
+        no = no or "whether a battle is on cannot be told (the battle watch is not running)"
+    else
+        out.checks.battle = "no battle of yours"
+    end
+    -- the game's hire screen (the camp file's own read of it; 0 visible, 1 collapsed, 2 hidden, 3 and 4 shown but not clickable)
+    out.checks.hireScreen = "could not be told"
+    pcall(function()
+        local C = campLib()
+        if not (C and C.hireRead) then return end
+        local r = C.hireRead()
+        local v = type(r) == "table" and r.ok == true and tonumber(r.screenVisibility) or nil
+        if v == nil then return end
+        out.checks.hireScreenVisibility = v
+        out.checks.hireScreen = (v == 1 or v == 2) and "closed" or "open"
+    end)
+    if out.checks.hireScreen == "open" and args.screen ~= "ignore" then
+        no = no or "the hire screen reads as open: close it first (or add screen = \"ignore\" when it is closed and still reads so)"
+    end
+    -- bands camped by the player
+    local camped = 0
+    for _ in pairs(L.camp) do camped = camped + 1 end
+    out.checks.campedByYou = camped
+    if camped > 0 and args.camps ~= true then
+        no = no or (camped .. " camped by you: a camped band the roll drops strikes camp at once, with its farewell note if it was announced. Wait until they have gone, or add camps = true")
+    end
+    local offers, paid, okRead = Pool.numbers(eng)
+    if not okRead then no = no or "the game's two lists could not be read" end
+    out.before = { onOffer = #offers, inPay = #paid, offers = offers }
+    if args.go ~= true then
+        out.would = out.call
+        out.standsInTheWay = no or "nothing"
+        out.note = "add go = true to do it"
+        return out
+    end
+    if no then out.ok, out.error = false, no; return out end
+    Bridge.log("companies step reroll_once: engine:rerollMercenaries() (on offer " .. #offers .. ", in pay " .. #paid .. ")")
+    local ok, e = pcall(function() eng:rerollMercenaries() end)
+    if not ok then out.ok, out.error = false, tostring(e); return out end
+    S.ownRoll = true
+    local p = Pool.rec(L)
+    p.ownRolls, p.lastOwnRoll = (tonumber(p.ownRolls) or 0) + 1, w.day
+    S.dirty = true
+    local offers2, paid2 = Pool.numbers(eng)
+    out.after = { onOffer = #offers2, inPay = #paid2, offers = offers2 }
+    -- by the numbers: which offers are the same companies as before, and that nobody's company was touched
+    local had, kept = {}, 0
+    for _, o in ipairs(offers) do if o.mark then had[o.mark .. "|" .. tostring(o.cost)] = true end end
+    for _, o in ipairs(offers2) do if o.mark and had[o.mark .. "|" .. tostring(o.cost)] then kept = kept + 1 end end
+    out.offersDrawnAgain, out.offersNew = kept, #offers2 - kept
+    local same = #paid == #paid2
+    for i, a in ipairs(paid) do
+        local c = paid2[i]
+        if not (c and c.id == a.id and c.cost == a.cost and c.mark == a.mark and c.squads == a.squads) then same = false end
+    end
+    out.inPayUntouched = same
+    out.result = "on offer " .. #offers .. " -> " .. #offers2 .. " (" .. kept .. " drawn again, " .. (#offers2 - kept) .. " new); in pay " .. #paid .. " -> " .. #paid2 ..
+        (same and ", untouched" or ", CHANGED")
+    out.note = "look at the hire screen: it shows the new offer. Your log has one more 'New Mercenary Companies available' line."
+    return out
+end
+-- for the status: what is proven, what the plugin does about the offer, the last error
+function Pool.status(L)
+    local out = { rule = "none. The game rolls the offer itself on the first day of each month, for you and the other lords alike, and a company nobody has in pay may be drawn again. This plugin never rolls the offer by itself.",
+        proven = { REROLL = Pool.PROVEN.REROLL },
+        provenWords = Pool.PROVEN.REROLL and "REROLL: the step reroll_once has passed in play." or "REROLL: the step reroll_once has not been watched in play yet. Nothing waits for it.",
+        does = "It counts, in its records only: the turns of the month and whether the offer changed, and for each company that left somebody's pay when it was on offer again. companies_step { step = \"look_offers\" } shows it.",
+        lastError = S.poolError or S.poolStepError or "none" }
+    if type(L) == "table" then
+        local p = Pool.rec(L, true)
+        local let, back = 0, 0
+        for _, a in pairs(p.away) do if type(a) == "table" then let = let + 1; if a.back then back = back + 1 end end end
+        out.monthTurnsSeen, out.turnsWithAnotherOffer, out.companiesLetGo, out.backAgain = p.turns, p.changed, let, back
+        out.rolledByHand = tonumber(p.ownRolls) or 0
+    end
+    return out
+end
+if Bridge.TESTKIT then S.test = { Pool = Pool } end   -- (for the desk tests of tools\testkit: seen only there)
+
 -- ---------------------------------------------------------------- reports
 local function cmdStatus()
     local out = { feature = "companies", enabled = CONFIG.ENABLED, rowsAdded = CONFIG.BUILD_ROWS and S.rowsOk == true, messagesShown = CONFIG.RAISE,
@@ -3090,10 +3533,12 @@ local function cmdStatus()
         messageError = S.messageError or "none", prepError = S.prepError or "none", hookError = S.hookError or "none",
         raisedThisRun = S.raised or 0, settledThisRun = S.settled or 0, offer = {}, camps = {}, inService = {}, bands = {},
         waitingForYourAnswer = "nothing", queued = {}, notesWaiting = 0, lately = {}, steps = S.steps, learnedHireCost = S.learnedHireCost or "not seen yet" }
+    out.offerRule = Pool.status(nil)       -- the offer over the months: what is proven, what is done, the last error
     pcall(function()
         local w = world()
         if not w then out.world = "no settlement"; return end
         local L = levelData(Bridge.levelName())
+        out.offerRule = Pool.status(L)
         out.day, out.daysToMonthEnd = w.day, daysToMonthEnd(w)
         for _, c in ipairs(readOffer() or {}) do
             local h = history(L, c.name)
@@ -3280,14 +3725,16 @@ local STEPS = {
     { "visits", "read only: the camp schedule: who is camped and until which day, when each band in the offer may camp by you (away, due, no room), and the odds of 0, 1 or 2 camps" },
     { "row_cost", "write one Int field on a DT_MercenaryCompanies row: { company = 'crazy_goose', cost = 80 } (the price of that company's future offers; read back at once)" },
     { "row_cost_back", "put back the cost row_cost changed" },
-    { "mark_log", "pawn:MarkLogIndexAsDisplayed(i) on the newest 'New Mercenary Companies available' log entry (does the notice go quiet?)" },
+    { "mark_log", "SHUT 2026-12-13 (it read the player's log entry by entry, which the crash rules forbid): was pawn:MarkLogIndexAsDisplayed(i) on the newest 'New Mercenary Companies available' log entry" },
     { "card_text", "SetText on traits_txt of the hire screen's first company card (the hire screen must be open): their regard and history" },
     { "offer_cost", "write availableMercs[i].cost in place: { company = 'brigands', cost = 25 } (does the hire screen and the hire itself use it?)" },
     { "offer_cost_back", "put back the cost offer_cost changed" },
     { "take_goods", "region:consumeGood(item, amt, store, false, true, false): { item = 216, amt = 1 } (taking goods, needed for BUY_FROM_YOU)" },
     { "add_log", "pawn:addLog(FName('dd_co'), text, '', 0, location, region): a line in the game's own log instead of a full message" },
-    { "spawn_merchant", "engine:spawnFreeMerchant(your region): by the reading of the game's code (2026-12-13, untested in play) not 'a merchant set off toward your lands' but one more trade ROUTE merchant for that region; the game calls it itself every day and keeps two travelling merchants a trade point, and on a map with no trade points the call divides by zero. It makes a unit: save first" },
-    { "reroll", "engine:rerollMercenaries() (a new offer now; it logs the game's notice)" },
+    { "spawn_merchant", "SHUT 2026-12-13 (the call is on the list of calls nobody makes): was engine:spawnFreeMerchant(your region): by the reading of the game's code (2026-12-13, untested in play) not 'a merchant set off toward your lands' but one more trade ROUTE merchant for that region; the game calls it itself every day and keeps two travelling merchants a trade point, and on a map with no trade points the call divides by zero. It makes a unit: save first" },
+    -- the offer over the months (Pool): the look first, then the one write
+    { "look_offers", "read only, safe at any time: how many companies are on offer and how many in pay, each as plain numbers (no name is read from the game's lists), and what the records counted over the months: the turns seen, whether the offer changed, which companies came back on offer after they left somebody's pay" },
+    { "reroll_once", "engine:rerollMercenaries(), the game's own roll, ONCE: { go = true }. Without go it says what it would do and what stands in the way (a battle of yours, the hire screen open, a band camped by you). The game logs its notice; there is no undo (the next month's own roll replaces it)" },
     -- deliveries (deliveries.lua; research\company_deliveries.md has the ladder with what to look at). Without go = true each says what it would do.
     { "cart_dry", "no game call: the delivery rules on stand-ins, every scenario (buy, sell, swap, deaths, re-tasking, stuck, a struck camp, a load ...)" },
     { "cart_who", "read only: the camp's meeting point, your storehouses and granaries, who could carry now (idle grown-ups, storehouse folk first), deliveries under way" },
@@ -3335,6 +3782,9 @@ local function cmdStep(args)
         elseif step == "camp_dialog_close" then
             dialogClose(); hoverHide()
             res = { ok = true }
+        elseif step == "camp_show" or step == "camp_hide" then
+            local oks, r = pcall(Visit.campShow, step, args)
+            res = oks and r or { ok = false, error = tostring(r) }
         else
             local okc, r = pcall(Camp.step, args)
             res = okc and r or { ok = false, error = tostring(r) }
@@ -3348,8 +3798,32 @@ local function cmdStep(args)
         local okd, r = pcall(Cart.dry, args)
         return okd and r or { ok = false, error = tostring(r) }
     end
+    -- the offer over the months: the look, read only (it needs the calendar, not a settlement of the player's)
+    if step == "look_offers" then
+        local lw = world() or Pool.calendar()
+        if not lw then return { ok = false, step = step, error = "no running game" } end
+        local okl, res = pcall(Pool.look, lw, levelData(Bridge.levelName()))
+        if not okl then S.poolStepError = tostring(res); res = { ok = false, step = step, error = tostring(res) } end
+        S.steps[step] = { day = lw.day, ok = res.ok, result = res.error or (tostring(res.onOffer) .. " on offer, " .. tostring(res.inPay) .. " in pay") }
+        return res
+    end
+    if step == "reroll" then return { ok = false, error = "this step is reroll_once now: it says what it would do, and rolls only with go = true" } end
+    if step == "mark_log" then return { ok = false, error = "shut on 2026-12-13: the step read the player's log entry by entry, which the crash rules forbid. The notice of a roll cannot be made quiet from here" } end
+    if step == "spawn_merchant" then return { ok = false, error = "shut on 2026-12-13: engine:spawnFreeMerchant is on the list of calls nobody makes" } end
     local w = world()
     if not w then return { ok = false, error = "no settlement" } end
+    -- the game's own roll by hand, once (Pool.rerollOnce: refused in a battle, with the hire screen open, with a camp standing)
+    if step == "reroll_once" then
+        local L = levelData(Bridge.levelName())
+        local okr, res = pcall(Pool.rerollOnce, args, w, L)
+        if not okr then S.poolStepError = tostring(res); res = { ok = false, step = step, error = tostring(res) } end
+        if args.go == true then
+            S.steps[step] = { day = w.day, ok = res.ok, result = res.result or res.error }
+            Bridge.log("companies step reroll_once done: " .. tostring(res.ok) .. " " .. tostring(res.result or res.error))
+        end
+        if S.dirty then save() end
+        return res
+    end
     if step:sub(1, 5) == "cart_" or step:sub(1, 6) == "carry_" then
         if not cartLib() then return { ok = false, error = "deliveries.lua could not be loaded: " .. tostring(S.cartLoadError) } end
         local L = levelData(Bridge.levelName())
@@ -3501,14 +3975,8 @@ local function cmdStep(args)
         local ok, e = pcall(function() row.cost = new end)
         if step == "row_cost" and ok then S.rowCostOld = { company = company, cost = old } elseif ok then S.rowCostOld = nil end
         return record(ok, ok and ("row " .. rowName .. " cost " .. tostring(old) .. " -> " .. tostring(dt:FindRow(rowName).cost)) or tostring(e))
-    elseif step == "mark_log" then
-        local lg = w.me.log
-        local idx = nil
-        for i = 1, #lg do pcall(function() if lg[i].Tag:ToString() == "mercenaries_available" then idx = i end end) end
-        if not idx then return { ok = false, error = "no such log entry" } end
-        Bridge.log("companies step mark_log: MarkLogIndexAsDisplayed(" .. (idx - 1) .. ")")
-        local ok, e = pcall(function() return w.me:MarkLogIndexAsDisplayed(idx - 1) end)
-        return record(ok, ok and ("entry " .. idx .. " displayed now " .. tostring(lg[idx].IsDisplayed)) or tostring(e))
+    -- (the step "mark_log" stood here until 2026-12-13: it went through the player's log entry by entry and read a
+    -- text in each, which the crash rules forbid. It is refused further up.)
     elseif step == "card_text" then
         local card = nil
         for _, c in ipairs(FindAllOf("mercenaryCompanyCard_C") or {}) do
@@ -3554,19 +4022,11 @@ local function cmdStep(args)
         Bridge.log("companies step add_log: pawn:addLog(dd_co, ...)")
         local ok, e = pcall(function() w.me:addLog(FName("dd_co"), "A company of sell-swords has made camp nearby", "", 0, pos, w.region) end)
         return record(ok, ok and "added; look at the log list" or tostring(e))
-    elseif step == "spawn_merchant" then
-        Bridge.log("companies step spawn_merchant: engine:spawnFreeMerchant(" .. regionName(w.region) .. ")")
-        local before = #eng.freeMerchants
-        local ok, e = pcall(function() eng:spawnFreeMerchant(w.region) end)
-        return record(ok, ok and ("free merchants " .. before .. " -> " .. #eng.freeMerchants) or tostring(e))
-    elseif step == "reroll" then
-        -- (the step "refill" stood here until 2026-12-13: engine:refillMercenaries() is an empty routine in this game build)
-        local function names() local t = {}; for _, c in ipairs(readOffer() or {}) do t[#t + 1] = c.name end; return table.concat(t, ",") end
-        local before = names()
-        Bridge.log("companies step reroll: engine:rerollMercenaries()")
-        local ok, e = pcall(function() eng:rerollMercenaries() end)
-        return record(ok, ok and (before .. " -> " .. names()) or tostring(e))
     end
+    -- (the step "spawn_merchant" stood here until 2026-12-13: engine:spawnFreeMerchant is on the list of calls nobody
+    -- makes. It is refused further up.)
+    -- (the step "refill" stood here until 2026-12-13: engine:refillMercenaries() is an empty routine in this game build.
+    -- The step "reroll" is reroll_once now, further up: Pool.rerollOnce.)
     return { ok = false, error = "unknown step; try { step = 'list' }" }
 end
 

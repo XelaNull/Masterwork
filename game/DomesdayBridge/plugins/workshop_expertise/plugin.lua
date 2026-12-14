@@ -2313,36 +2313,49 @@ local function isClass(c, name)
     return ok and yes == true
 end
 
--- The time label beside a person's name. words nil: take ours out. Returns "made", "set", "same", "removed" or nil.
+-- The label with a person's rank and time. words nil: take ours out. Returns "made", "set", "same", "removed" or nil.
+-- (2026-12-13 19:20: it stood in the HorizontalBox that holds the NAME, and there it took the name's room: the
+-- screen showed "A Apprentice · 1 yr 2 mo" with the name cut to its first letter, in pale letters on the pale
+-- ribbon. Now it is a line of its own UNDER the task line: a third child of the row's VerticalBox (NameOverlay,
+-- TaskOverlay, ours), pale on the row's dark ground, and the name keeps its whole ribbon. Ours is the only
+-- MLTextBlock that is a direct child of that box (the task text sits inside its Border).)
 local function setTimeLabel(row, words)
+    local task = row.TaskText
+    if not valid(task) then return nil end
+    local border = task:GetParent()
+    local vb = valid(border) and border:GetParent() or nil
+    if not valid(vb) or not isClass(vb, "VerticalBox") then return nil end
+    -- a label of the old kind, beside the name: taken out wherever it is still found
     local en = row.EditableName
-    if not valid(en) then return nil end
-    local ov = en:GetParent()
-    if not valid(ov) then return nil end
-    local hb = ov:GetParent()
-    if not valid(hb) or not isClass(hb, "HorizontalBox") then return nil end
+    local ov = valid(en) and en:GetParent() or nil
+    local hb = valid(ov) and ov:GetParent() or nil
+    if valid(hb) and isClass(hb, "HorizontalBox") then
+        for i = (tonumber(hb:GetChildrenCount()) or 0) - 1, 0, -1 do
+            local c = hb:GetChildAt(i)
+            if valid(c) and isClass(c, "MLTextBlock") then hb:RemoveChild(c) end
+        end
+    end
     local lab
-    for i = 0, (tonumber(hb:GetChildrenCount()) or 0) - 1 do
-        local c = hb:GetChildAt(i)
+    for i = 0, (tonumber(vb:GetChildrenCount()) or 0) - 1 do
+        local c = vb:GetChildAt(i)
         if valid(c) and isClass(c, "MLTextBlock") then lab = c end
     end
     if not words then
-        if lab then hb:RemoveChild(lab); return "removed" end
+        if lab then vb:RemoveChild(lab); return "removed" end
         return "same"
     end
     local did = "same"
     if not lab then
-        local task, wt = row.TaskText, row.WidgetTree
-        if not (valid(task) and valid(wt)) then return nil end
+        local wt = row.WidgetTree
+        if not valid(wt) then return nil end
         lab = StaticConstructObject(task:GetClass(), wt)
         if not valid(lab) then return nil end
         lab:SetFont(task.Font)
-        -- (full strength: at 0.6 the task text's own pale colour was unreadable on the parchment, 2026-12-13)
         lab:SetRenderOpacity(1.0)
-        local slot = hb:AddChildToHorizontalBox(lab)
+        local slot = vb:AddChildToVerticalBox(lab)
         if valid(slot) then
-            slot:SetPadding({ Left = 6.0, Top = 0.0, Right = 0.0, Bottom = 0.0 })
-            slot:SetVerticalAlignment(2)
+            slot:SetPadding({ Left = 8.0, Top = 0.0, Right = 0.0, Bottom = 2.0 })
+            slot:SetHorizontalAlignment(1)
         end
         did = "made"
     end

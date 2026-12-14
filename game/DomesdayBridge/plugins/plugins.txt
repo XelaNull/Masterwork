@@ -1,11 +1,11 @@
 # Domesday plugins: the folder name of each plugin to run, one per line.
 # A line starting with # is off, and stays listed on the Mods page so it can be switched on there.
 # The samples: popwatch (reads only), rainwatch (reads only) and windfall (puts firewood in the store after storms).
-# Unfinished parts, listed so they can be tried: breed_release (breeding pens at a hunting camp) and traders
-# (travelling traders at the trading post).
+# On from the start since 2026-12-13 (the user's choice): breed_release (breeding pens at a hunting camp) and traders
+# (travelling traders at the trading post). Put a # in front of a line to switch that part off.
 # _template is a starting point to copy, not a plugin to run. See PLUGINS.md.
 # popwatch
 # windfall
 # rainwatch
-# breed_release
-# traders
+breed_release
+traders

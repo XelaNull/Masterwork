@@ -253,8 +253,8 @@ enums = {
 | `day.jump` | `{ from, to }` | the calendar jumped (a save loaded, or a date change) |
 | `game.saved` | `{ slot, name, level, daysTotal, people }` | the game wrote a save (`people`: everyone on the map) |
 | `game.loaded` | `{ slot, level, daysTotal, how, people }` | a save was loaded |
-| `weather.calamity` | `{ kind, sev, title, what, dead, burned, lost, day }` | an extreme storm hit (the weather feature) |
-| `weather.over` | `{ kind, sev, dead, lost, day }` | it passed. `kind`: thunder, hail, gale, flood, drought, frost, late_frost; `sev` 1 to 3 |
+| `weather.calamity` | `{ kind, sev, title, what, dead, deadNames, burned, lost, day }` | an extreme storm is over and it cost something: a death, a building or field lost, goods taken, damp or drought (the weather feature). It comes at the END, not when the storm begins: see below. `deadNames`: the names as one text, `nil` when nobody died |
+| `weather.over` | `{ kind, sev, dead, lost, day }` | an extreme storm is over, whether it cost anything or not; it comes right after `weather.calamity`. `kind`: thunder, hail, gale, flood, drought, frost, late_frost; `sev` 1 to 3 |
 | `events.answered` | `{ id, key, choice, day }` | a card you asked for with the service `events.choice` (section 6) was answered or put away. `choice`: `"a"` or `"b"` (the buttons), `"silent"` (left unanswered for its days), `"unshown"` (the game would not show it) |
 | `person.arrived` | `{ fam, name, role, how, village }` | someone joined a household (`role`: 0 husband, 1 wife, 2 son, 3 daughter, 4 retainer) |
 | `person.died` | `{ fam, name, role, first, village }` | a household member died |
@@ -275,6 +275,25 @@ enums = {
 | `census.day` | `{ day, samples, tasks = { { task, name, samples, share } }, market }` | after a census (the `watch_census` command): what your people did for one game day |
 | `popwatch.month` | `{ people, change, year, month }` | the popwatch sample (when it runs) |
 | `windfall.gathered` | `{ amount, severity }` | the windfall sample (when it runs) |
+| `scenes.begun` | `{ id, scene, by, people }` | people were found for a scene asked for with `scenes.play` (section 6) and it has begun. `people`: how many were asked to come |
+| `scenes.ended` | `{ id, scene, by, why, came }` | that scene is over, however it ended (done, failed, stopped, the game saved or loaded). It always comes, also for a scene that never got its `scenes.begun`. `came`: how many reached the place |
+| `festivals.answered` | `{ feast, answer, how, day }` | the player answered a feast day's card, or let it lapse. `feast`: candlemas, may_day, lammas, martinmas; `answer`: `"keep"`, `"poor"`, `"pass"`; `how`: `"card"` or `"silence"` |
+| `festivals.kept` | `{ feast, outcome, day, promised }` | a feast day (or `feast = "vigil"`) was held. `outcome`: the best any village managed, `"full"`, `"poor"` or `"none"`; `promised`: the player had promised it on the card |
+| `fallen_gear.gathered` | `{ day, battleDay, bodies, gone, found, kept, stored, lost, goods = { { item, n } } }` | a battlefield the player holds was searched: bodies searched, bodies already gone, pieces found on them, pieces fit to use, pieces stored and lost for want of room, and what went into the stores |
+| `contracts.offered` | `{ id, from, lord, reward, days }` | a supply order was drawn up. `from`: the town; `lord`: its lord (`nil` for the merchant house); `reward` in regional wealth |
+| `contracts.accepted` | `{ id, from, lord, due, reward }` | the player accepted it; `due`: the game day it must be delivered by |
+| `contracts.delivered` | `{ id, from, lord, reward, how }` | it was delivered and paid. `how`: `"hand"` (the button or the command) or `"deadline"` (by itself on the last day) |
+| `contracts.broken` | `{ id, from, lord, forfeit }` | its day passed undelivered; `forfeit`: regional wealth taken |
+
+The events of `scenes`, `festivals`, `fallen_gear` and `contracts` are in the code since 2026-12-13, and none
+has been sent in play yet: each of those plugins is switched off until its watched tests have passed.
+
+**The weather says nothing when a calamity begins.** `weather.calamity` and `weather.over` are both sent from
+the weather's aftermath, when the calamity is finished: first `weather.calamity` (only if it cost something),
+then `weather.over` (always). Nothing is sent when a calamity is announced or starts to rage, and a year of
+wrath (a Long Winter and the like) sends nothing at all. A plugin that must act WHILE a storm rages cannot
+learn it from the bus. Until the weather sends an event at the start, read the weather's own record of the
+calamity under way, as `scenes`, `winter_feed` and `festivals` do, and treat `weather.over` as "it is over now".
 
 **How the calendar events come.** The mod looks at the game's day count about every 3 seconds of real time.
 - `day.begin` comes once each time the count has moved on by 1 or 2 days. At the game's fastest speed two
@@ -332,10 +351,21 @@ game, is the `platform_status` command's lever list.
 | `popwatch.months` | nothing | the popwatch sample's monthly figures (when it runs) |
 | `companies.goodwill` | `company, delta [, why]` | adds to what a travelling company thinks of the player; see below |
 | `events.choice` | one table; see below | shows a choice of yours on the village events' own card |
+| `events.isWaitBar` | `path`: a widget's full name, a text | `true` when that claim card is one of the village events' waiting bars and not a claim; see below |
+| `approval_rows.add`, `.change`, `.end`, `.list`, `.ready`, `.key` | see below | a named, timed row in a region's approval list |
+| `house_marks.mark`, `.unmark`, `.marks` | one table; see below | a word or two of yours on a building's TAB label |
+| `scenes.play`, `.ready`, `.stop` | see below | a few villagers act out a gathering, a feast or a vigil |
+| `winter_feed.warning`, `.line` | see below | one sentence about the feed in a hard winter, or `nil` |
+| `festivals.calendar` | nothing | the feast days the feasts plugin keeps; see below |
 | `expertise.workplaceRank`, `.personRank`, `.familyRank` | game objects | ranks in a trade (for the mod's own features) |
 | `quirks.info`, `serviceRecord.lines`, `stewardship.line`, `oxDriving.line` | game objects | lines for the villager card (the mod's own features) |
 
 Name your own services `<plugin>.<what>`.
+
+The services from `events.isWaitBar` down to `festivals.calendar` were added on 2026-12-13. They answer as
+written below, but nothing behind them has been watched in play yet: until a plugin's own tests have passed it
+writes nothing to the game, and its answer says so (`false` and a reason, `nil`, or `shown = false`). Ask with
+`api.has(name)` first, and go on as you did before when the answer is no.
 
 **`companies.goodwill(company, delta [, why])`** (the travelling companies, `plugins\companies`).
 `company` is the band's name as its offer carries it (`"crazy_goose"`); `delta` is whole points, up or down;
@@ -377,6 +407,108 @@ local ok, state = api.ask("events.choice", {
   waits for an answer.
 - Nothing is applied for you. The answer comes on the bus, a few seconds after the click:
   `api.on("events.answered", function(d) if d.id == "myplugin" then ... end end)`, with `d.choice` as in section 4.
+
+**`events.isWaitBar(path)`** (the village events, `plugins\events`). The waiting bar is a card of the game's
+own claim card class, hung into the main screen's `claimsAndChallenges_VB`. A plugin that reads the game's claim
+cards asks this with a card's full name to learn whether it is such a bar and not a claim. It answers `true` or
+`false`, and `false` for anything that is not a text. It reads the events' own notes only: no game call.
+
+**`approval_rows.add(request)`** and its five companions (`plugins\approval_rows`). A row is a small bonus or
+malus on a region's approval, with a name, for a number of days. It stands in the game's own approval list.
+
+```lua
+local ok, row = api.ask("approval_rows.add", {
+    owner = "myplugin",           -- who asks: letters, digits and _ only
+    region = region,              -- the region itself, or its key (what approval_rows.key answers)
+    amount = -3,                  -- whole points, not 0; more than 5 either way is cut to 5
+    name = "After the storm",     -- in English, at most 60 letters, no | < > or line break
+    days = 20,                    -- 1 or more; more than 120 is cut to 120
+    domain = "myplugin",          -- whose language files translate the name (optional: the owner's)
+})
+```
+
+- `add` answers `true` and the row: `{ id, owner, region, name, amount, from, to, type, ended, inList, applied }`.
+  `from` and `to` are game days, `inList` says whether the entry stands in the game's list today, and `applied`
+  is what all rows of that region together moved the number by. It answers `false, why` when not: not proven
+  yet, switched off, no game running, no such region, a bad owner, name, amount or days, or 8 rows already in
+  that region.
+- One row for each `owner`, region and `name`. Asking again for a row that still stands changes it: `amount`
+  and `days` may then be left out and stay as they were; `days` given counts from today.
+- `approval_rows.change(request)` is the same table and only changes a row that stands: otherwise
+  `false, "no such row"`.
+- `approval_rows.end({ owner = ..., region = ..., name = ... })` ends rows now: with `owner` alone every row
+  of that owner, with `region` and / or `name` only those. It answers `true` and how many ended. Ending is never
+  refused for want of proof.
+- `approval_rows.list(owner)` answers a list of rows as above (every owner's without an argument), ended ones
+  with `ended` set. `approval_rows.ready()` answers `true` only when the service may write now.
+  `approval_rows.key(region)` answers the key of a region object (the last part of its full name), or `nil`.
+- Bounded: a row is at most 5 either way, all rows of one region together at most 10, and the number is never
+  carried across 20 in either direction, nor below 0 or above 100.
+- The game builds its list anew once a game day; the row is put back within 3 seconds. The number counts for
+  what the player sees and for the arrival of new families. It never makes a family leave.
+
+**`house_marks.mark(request)`**, **`house_marks.unmark(request)`**, **`house_marks.marks()`**
+(`plugins\house_marks`). "Building B carries the mark M until day D", shown on the label the game draws over a
+building while the player holds TAB.
+
+```lua
+local ok, m = api.ask("house_marks.mark", {
+    plugin = "myplugin",          -- who asks
+    building = b,                 -- the building, its bus id ("18@12,-34"), "12,-34" or { x = 12, y = -34 } (metres)
+    mark = "Storm damage",        -- a word or two, already in the player's language; cut after 24 letters
+    untilDay = api.view.calendar().daysTotal + 10,   -- the last game day it shows; never more than 60 days ahead
+    key = "storm",                -- your own name for it (optional: the text). The same key again replaces it
+    priority = 5,                 -- 0 to 9, the higher is shown first (optional: 5)
+})
+```
+
+- `mark` answers `true` and `{ plugin, place, mark, untilDay, key, shown }`, or `false, why` (no plugin name, no
+  text, `untilDay` missing or past, not a building, 4 marks on that building already, 300 kept in all). It never
+  raises an error. `shown` says whether anything is drawn today: the record is kept either way.
+- `unmark({ plugin = ..., building = ..., key = ... })` takes marks of that plugin away; `building` and `key`
+  may be left out. It answers `true` and how many went.
+- `marks()` answers the list: `{ plugin, place, mark, untilDay, key, priority }` for each.
+- A mark is kept in memory by the building's place. It stays through an upgrade and goes when the building
+  goes, when its day has passed, and after a load or a date change: say it again then.
+
+**`scenes.play(request)`**, **`scenes.ready(scene)`**, **`scenes.stop(why)`** (`plugins\scenes`).
+
+```lua
+local ok, info = api.ask("scenes.play", {
+    scene = "feast",              -- "gathering", "feast" or "vigil"
+    region = nil,                 -- one of the player's regions by its path or full name; nil: the most populous
+    by = "myplugin",              -- who asks; it comes back in the events
+    why = "the harvest supper",   -- a few words for the log (optional)
+})
+```
+
+- `play` answers `true` and `{ id, scene, state = "begun" }`, or `false, why`: no such scene, the scenes are
+  switched off, not proven in play yet, a scene is being played (one at a time), too few people live there,
+  a scene was played too few days ago, or "not now" with the reason (a fire, a calamity, an attack, a storm,
+  the game running too fast). It never raises an error.
+- Only the asking is done in the call. The place and the people are looked for in the next few seconds, and how
+  it went comes on the bus: `scenes.begun` when people were found, `scenes.ended` always (section 4). Match on
+  `by` and `id`.
+- `scenes.ready(scene)` answers `true`, or `false, why`, without starting anything. `scenes.stop(why)` ends the
+  scene under way, whoever asked for it: `true` when one was ended, `false` when none ran.
+- Nothing of yours may wait for a scene: it can be refused or cut short at any time, and a save ends it.
+
+**`winter_feed.warning(kind, sev)`**, **`winter_feed.line(regionPath)`** (`plugins\winter_feed`). Texts only;
+neither touches the game.
+
+- `warning` answers one sentence for an omen, in the player's language, when that calamity will raise the
+  animals' feed: `kind` `"frost"` with `sev` 2 or 3, or `kind` `"long_winter"`. Otherwise `nil`, and always
+  `nil` while the plugin is unproven, switched off or set aside.
+- `line` answers one quiet line for a building's panel while the feed is raised, else `nil`. `regionPath` is
+  the full path of the building's region, a text: the line then carries that region's own numbers, and a
+  region without sheep or cattle gets `nil`. Without it, the plain sentence.
+
+**`festivals.calendar()`** (`plugins\festivals`). It answers
+`{ running, feasts = { { id, dayOfYear, month, dayOfMonth } }, eventsCards = { ... } }`. `running` is `true`
+only while the feasts are proven, switched on and not set to "Never keep". `feasts` are the four days
+(candlemas 33, may_day 121, lammas 213, martinmas 315, by the game's day of the year). `eventsCards` names the
+village events' own story cards about those days (`candlemas`, `may_feast`, `first_loaf`, `martinmas`), for
+a plugin that wants to leave them out while the feasts run. Reads only.
 
 ## 7. Rules
 

@@ -84,10 +84,22 @@ The mod keeps the record for this while you play, once a game day, and it follow
   number of men. (The button shows; a click that lays a claim has not been tried yet.)
 - **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one lord it
   lets off (he pays 1 silver a month for any hired company and is given silver every month). Here the baron has a
-  purse of coin he earned, 60 silver a month for every region he holds, and pays his hired companies what you would
-  pay; his silver in the game is kept down to that purse. A company he cannot pay holds back in battle against you
-  (75% off its attack, defence and block) and then leaves him. One thing this cannot stop: the army the game itself
-  hires for the baron when he stands in a challenge comes whatever is in his purse. Every other lord's army eats as
+  purse of coin he earned and pays his hired companies from it what you would pay; his silver in the game is kept
+  down to that purse. He earns 60 silver a month for every region of his that has a village, and nothing for a
+  region without one, as land without a village earns you nothing ("Silver the baron earns a month for each region
+  with a village", and the same "without a village", which is 0 unless you change it). A company he cannot pay
+  holds back in battle against you (75% off its attack, defence and block) and leaves him one squad after another;
+  it holds back until the last has gone. A company sent home this way may still stand in the game's list of hired
+  companies, though none of its men are left. One thing this cannot stop: the army the game itself hires for the
+  baron when he stands in a challenge comes whatever is in his purse, because the game does not check his silver
+  for it. You can at least have it priced as yours would be: with "The baron's own army: its hire costs what yours
+  would" on (off on a fresh install), that army costs for each of its squads what a squad of a hired company costs
+  you, 150 or 210 silver where the game's list says 90. The price counts for armies hired after you switch it on.
+  The game takes it from him once, at the hire; on the mod's books it is what the army costs him each month, like
+  any other company, so an army his purse cannot pay holds back and goes home. A purse filled before empty land
+  stopped earning can be counted again by today's rule; that is a developer step (`fair_fight_step`, step
+  `purse_recount`), not a setting, and it only ever lowers the purse: what he spent stays spent, and silver you
+  gave him stays his. Every other lord's army eats as
   yours does: every squad he has called to arms, and every squad of a company he hired, needs one food a day for
   every 20 men, at least one. The numbers are your own Provisions settings. The food
   comes from the stores of his villages; a region of his with no village gives 2 food a day, enough for 40 men, and

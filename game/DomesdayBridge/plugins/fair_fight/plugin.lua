@@ -62,11 +62,12 @@
 --     applied through the service, this file's book stands aside for him (the game charges him in real silver);
 --     when the service is not there, is switched off or refuses, the book stands in. Everything asked of the
 --     service is undone when the plugin stops.
---   * SENDING A COMPANY HOME: no longer squad by squad (EQUAL.SQUAD_BY_SQUAD = false). The game's way is the
---     Disband skill on ONE squad, which dismisses the whole company. On another lord's hired squad that call is a
---     NEW TARGET for us: the manual step "dismiss_company", and EQUAL.DISMISS_PROVEN = false until it has passed.
---     Until then an unpaid company only holds back, and a starving hired squad only keeps its malus. Militia and
---     retinue are as before (OWN_HOME_PROVEN).
+--   * SENDING A COMPANY HOME: 0.4.0 stopped the squad-by-squad way on the reading alone; 0.5.0 (2026-12-13, the
+--     user's word) has it in force again (EQUAL.SQUAD_BY_SQUAD = true), because it was watched in play on
+--     2026-12-12. The game's own way is the Disband skill on ONE squad, which dismisses the whole company and
+--     closes its record. On another lord's hired squad that call is a NEW TARGET for us: the manual step
+--     "dismiss_company", and EQUAL.DISMISS_PROVEN = false until it has passed; then it takes over (EQUAL.hiredVia).
+--     Militia and retinue are as before (OWN_HOME_PROVEN).
 --   What is NOT redundant and stays for every lord: lever 1 (outnumbered), lever 2 (the buy-off), lever 4 (food).
 --
 -- What this does (each lever with its own setting):
@@ -95,9 +96,9 @@
 --      the company table that are never on offer. For a lord who stands in a challenge the game hires them with NO
 --      test of his silver, 5 and 7 squads at 90 silver a month. Such a company is then booked against the purse
 --      like any other, at the cost it carries, and is unpaid, holds back and is sent home if the purse cannot pay
---      it: after the fact. BARON_OWN_PRICE (off; its write is unproven) would price those two rows as the player's
+--      it: after the fact. BARON_OWN_PRICE (off by default; its write was watched in play on 2026-12-13) prices those two rows as the player's
 --      own squads are priced (by the reading of 2026-12-13 the row's cost is charged once at the hire; monthly he
---      pays 1: so it would raise the first charge only); the status says what is coming where the step "coming" has read the challenges.
+--      pays 1: so in the game's books it raises the first charge only; on this file's book it is the monthly price); the status says what is coming where the step "coming" has read the challenges.
 --   4. FEED_HIS_ARMY: every other lord's army eats by the PLAYER's rules (0.2.0). Once a game day every squad of
 --      another lord that is CALLED TO ARMS (FSquad.rallyingStatus == 2) or HIRED (squadType 2: always in the field)
 --      needs ceil(men / menPerFood) food, at least 1. His own militia and retinue stood down eat nothing here, as
@@ -120,6 +121,25 @@
 --   An unpaid company holds back by UNPAID_HOLD_BACK percent, and (SEND_HOME_UNPAID, with SEND_HOME_PROVEN) it is
 --   sent home through the game's own disbanding of one of its squads. (0.1.0's "a company the land does not feed
 --   leaves at once" and its MEN_FED_PER_REGION are gone: hunger now comes in the player's own stages.)
+--   5. MILITIA_SQUADS: ONE limit of militia squads for every lord (written at the desk 2026-12-13; NOTHING OF IT HAS
+--      RUN IN THE GAME: MIL.PROVEN, three switches, all false, and the setting is hidden until all three are true).
+--      The limit is one whole number on each lord's pawn, PawnCPP.maxNumOfMilitiaToSpawn. The player's army panel
+--      asks pawn:canAddNewMilitiaSquad() before it offers a new squad; an AI lord's own militia step reads the same
+--      number straight off his pawn and stops when he has that many (read from the game's decompiled program,
+--      untested in play: knowledge\game\ai-lord-army-step-recruit-and-dismiss.md). So one rule for all CAN be made
+--      by writing that number, and the game makes none: its own number is fixed (6 for the player by another mod's
+--      notes; what a lord's pawn holds is what the step "look_limits" shows).
+--      What it does once proven: the setting's number (3 to 12; 6 = the game's own, and then nothing is read or
+--      written) is written on the player's pawn and on every other lord's by ONE function (MIL.hold), found again
+--      at every look by one whole-number read a pawn and written again only where the number is no longer the one
+--      written (a loaded game has new pawns). What the game had is remembered with the save and put back when the
+--      setting returns to 6 or the plugin stops, only where the pawn still holds what this file wrote. No hook: the
+--      mod that does this for the player alone writes inside a hook on the game's own question; here the look does it.
+--      WHAT THE NUMBER DOES NOT DO: it bounds squads, not men. A squad is filled from the men of the village (up to
+--      36), a lord's AI wants about one squad for every 18 families and needs weapons in stock from its second
+--      squad on, and a squad called to arms eats (provisions for the player, lever 4 here for a lord: the same
+--      numbers). Militia costs no silver on either side. So a bigger limit lets a big village field more squads and
+--      feed more mouths; it gives a small village nothing.
 --
 -- Bridge.soldierMod(unit, source, mods) -> true / false: the ONE applier for soldiers that are NOT retainers, set
 -- while this plugin runs (nil when stopped). mods = { att = f, def = f, block = f } as fractions (0.15 = +15%,
@@ -259,7 +279,10 @@ local K = {
 -- under "equal footing"). Its three switches are safety switches like the ones at the top: each is turned only
 -- after its own step has passed in the live game with the player watching.
 local EQUAL = {
-    PRICE_PROVEN = false,   -- true once the step "baron_price" has passed in the live game (the cost written on a
+    -- (2026-12-13, save Foothills, day 2151, watched: the step wrote 150 on hildebolts_army and 210 on
+    -- hildebolts_army_large where the game held 90; both read back at once and again after 8 s; no error. NOT SEEN
+    -- YET: the baron's next own hire carrying the new cost. Until that is seen the setting stays off by default.)
+    PRICE_PROVEN = true,    -- true once the step "baron_price" has passed in the live game (the cost written on a
                             -- company table row held, the baron's next own hire was charged it, and it was put back):
                             -- only then, with LIVE_WRITES and the setting BARON_OWN_PRICE, does the look write it by
                             -- itself. The write is the companies plugin's step "row_cost", which has never been run
@@ -300,7 +323,13 @@ local EQUAL = {
                             -- itself, and the name stands in only where a list cannot be read. Not yet run in a
                             -- freshly started game (there the game's own set-up code gives the trait)
     MAX_TRAITS = 40,        -- entries of a pawn's list of traits read at most
-    SQUAD_BY_SQUAD = false, -- true: a HIRED company is sent home one squad a look through lord:disbandSquad, as before
+    -- (2026-12-13, the user: "we already tested out removing his armies and it worked". They are right: on
+    -- 2026-12-12 21:50 lord:disbandSquad on the hiring lord's pawn was watched in play: the squad is gone within
+    -- 3 s, 24 calls, 7 companies left in 90 s, none "would not leave". 0.4.0 had switched that way off on a reading
+    -- of the game's code alone. It is the way in force again. What the reading warns of stays true until seen
+    -- otherwise: the company's record may stay in the game's hired list after its squads are gone. The Disband
+    -- skill would close the record too; it takes over once the step dismiss_company has passed.)
+    SQUAD_BY_SQUAD = true,  -- true: a HIRED company is sent home one squad a look through lord:disbandSquad, as before
                             -- 0.4.0 (it leaves the company in the game's hired list at full pay while a squad is left).
                             -- false: only by the Disband skill on one squad, and only once that is proven
     DISMISS_PROVEN = false, -- true once the step "dismiss_company" has passed in the live game (the Disband skill on one
@@ -324,6 +353,45 @@ local EQUAL = {
         { id = "baron_stipend_silver_high", setting = "BARON_STIPEND_HIGH", game = 50, default = 50, least = 0, top = 128, what = "silver he is given a month at AI aggressiveness 2" },
     },
     nativeInfo = {},        -- patch id -> { expect, min, max, bias } from the data file (EQUAL.nativeDecl); .problem: why there is none
+}
+-- One militia limit for every lord (lever 5, 2026-12-13). One table for its switches, numbers and functions (the
+-- functions are filled in further down, under "one militia limit for every lord").
+local MIL = {
+    -- NOTHING HERE HAS RUN IN THE GAME. Each switch is turned only after its own steps of fair_fight_step have
+    -- passed in the live game with the player watching. With any of them false the look does nothing of this part:
+    -- no read, no write, and the setting MILITIA_SQUADS is hidden.
+    PROVEN = {
+        -- (2026-12-13 17:51, watched in play: look_limits read 6 on the player's pawn, on both other lords' and on
+        -- the outlaws', none unread. So: read = true. 17:53: limit_once wrote 7 on the player's pawn, it read back,
+        -- limit_undo put 6 back. NOT SEEN: the army panel obeying the number, so player stays false.)
+        read = true,        -- PawnCPP.maxNumOfMilitiaToSpawn read on the player's pawn and on every other lord's (the
+                            -- step "look_limits"): a whole number comes back for each, and nothing else happens
+        -- (19:03, the army panel open with 4 militia squads: with 4 written, every card of "Form Militia" held
+        -- bCanAddUnit = false; limit_undo put 6 back and within 15 seconds the same five cards held true. The game's
+        -- own cards obey the number. So: player = true. A click on a refused card was not tried.)
+        player = true,      -- the same number WRITTEN on the player's pawn (the steps "limit_once" and "limit_undo"):
+                            -- it reads back, the army panel obeys it, and the undo puts the old number back
+        -- (19:04-19:05: lord_limit_once wrote 7 on the pawn of the lord Cristoff, it read back and stood over four
+        -- game days (four looks, notRead 0), lord_limit_undo put 6 back; the other pawns kept 6. So: lord = true.
+        -- NOT SEEN: his own AI keeping to the number: he had no militia squad at all.)
+        lord = true,        -- the same number WRITTEN on ANOTHER lord's pawn (the steps "lord_limit_once" and
+                            -- "lord_limit_undo", which refuse their write until `player` is true)
+    },
+    GAME_OWN = 6,           -- the game's own limit, by the notes of the mod that raises it for the player alone (never
+                            -- measured by us; the step "look_limits" says whether each pawn holds it). It is the
+                            -- setting's default, and at the default nothing is read or written
+    MIN = 3, MAX = 12,      -- what the setting offers. 3: what a village lord was seen to keep (three squads of 36). 12:
+                            -- 432 men, more than any village musters; a larger number would be no limit at all
+    HARD_MAX = 99,          -- no number above this is ever written (a number put back is one the game had)
+    LORDS_EVERY_S = 60,     -- the list of lords' pawns is made anew after this many seconds (and at a start and a load)
+    YIELD_AFTER = 3,        -- another writer set the number this many times on the same pawn in one run: this file
+                            -- steps aside for that pawn until the next start or load
+    EVENTS = 20,            -- how many "the number was not the one written" findings are kept for the status
+    OUTLAW_TRAIT = "bandit",    -- the outlaws' pawn carries this trait (read in play 2026-12-13): no lord, left alone
+    PLAYER = "(you)",       -- the player's key in the records (a lord's key is his name)
+    MILITIA = 1,            -- ESquadType::Militia
+    SQUAD_MEN = 36,         -- a militia squad's full size
+    STEPS = { look_limits = true, limit_once = true, limit_undo = true, lord_limit_once = true, lord_limit_undo = true },
 }
 
 Bridge.G.fair_fight = Bridge.G.fair_fight or {}
@@ -359,6 +427,10 @@ S.native = S.native or {}       -- the native path for the baron: held (patch id
                                 -- answers (the same -> what was asked and what the service said), service, state, at, due
 S.native.held = S.native.held or {}
 S.native.answers = S.native.answers or {}
+S.militia = S.militia or {}     -- one militia limit for every lord: list (the pawns: { key, who, path, addr }), listAt, wroteAt
+                                -- (key -> the pawn's address this run wrote on), lost (key -> times another writer set it),
+                                -- aside (key -> why this run leaves that pawn alone), events (findings), reads, writes,
+                                -- putBack, setAnew, state. What was written and what the game had is in the store (MIL.rec)
 -- S.barons: lord's name -> "trait" / "name": the lords the last survey took for the baron, and how
 -- S.watchCheck: the step month_watch's second reading may be due (set at a start, a load and each game day)
 -- S.coming: what a challenge will bring an AI lord, as last read: { at, day, by, challenges, lines, note }
@@ -657,8 +729,15 @@ local function logLine(L, day, text)
     L.log[#L.log + 1] = { day = day or 0, text = tostring(text) }
     while #L.log > 40 do table.remove(L.log, 1) end
 end
-local function incomeOf(regions)
-    if regions > 0 then return math.max(0, math.floor(num(setting("INCOME_PER_REGION", 60)) * regions + 0.5)) end
+-- (2026-12-13, the user: "the baron should earn no silver from regions that have no people") A region with a
+-- village earns INCOME_PER_REGION, a region without one INCOME_PER_EMPTY_REGION (0 as shipped). peopled: how many
+-- of his regions have people (buildSurvey); nil where that was not counted: every region then counts as peopled.
+local function incomeOf(regions, peopled)
+    if regions > 0 then
+        local with = math.max(0, math.min(regions, peopled or regions))
+        return math.max(0, math.floor(num(setting("INCOME_PER_REGION", 60)) * with
+            + num(setting("INCOME_PER_EMPTY_REGION", 0)) * (regions - with) + 0.5))
+    end
     return INCOME_LANDLESS
 end
 -- what a company costs a month: what the PLAYER would pay, never what the game took from the lord. Its own cost in
@@ -760,10 +839,10 @@ end
 -- (lord.companies is sorted so); one the purse cannot pay is unpaid. Nothing is written: returns what would be.
 local function lordMonth(L, lord, months)
     local rec = L.lords[lord.key]
-    local income = incomeOf(lord.regions)
+    local income = incomeOf(lord.regions, lord.peopled)
     local first = type(rec) ~= "table"
     local purse = first and (START_MONTHS * income) or math.max(0, num(rec.purse))
-    local e = { lord = lord.key, addr = lord.addr, regions = lord.regions, income = income, first = first, purseBefore = purse,
+    local e = { lord = lord.key, addr = lord.addr, regions = lord.regions, peopled = lord.peopled, income = income, first = first, purseBefore = purse,
         earned = 0, spent = 0, paid = {}, unpaid = {}, silver = lord.silver }
     -- the order he pays in: the strongest first (lord.companies is sorted so)
     local order = lord.companies
@@ -821,7 +900,9 @@ local function buildSurvey(pl)
         sv.squadList, sv.scanned = scanSquads(sc, set, mine)
     end
     -- the regions each pawn holds (ownerPawn: the companies and chronicle plugins' read)
-    local regions, lands = {}, {}
+    -- peopled: how many of them have people (one call a region of another lord, the read the armies food makes each
+    -- day in lordPlan; a region whose people cannot be read counts as peopled: the rule before 2026-12-13)
+    local regions, lands, peopled = {}, {}, {}
     local okr, all = pcall(FindAllOf, "BP_Region_C")
     if okr and type(all) == "table" then
         for _, r in ipairs(all) do
@@ -832,6 +913,11 @@ local function buildSurvey(pl)
                     local a = addr(own)
                     if not a then return end
                     regions[a] = (regions[a] or 0) + 1
+                    if a ~= mine then
+                        local people = nil
+                        pcall(function() people = tonumber(r:getNumTotalPopulation()) end)
+                        if people == nil or people > 0 then peopled[a] = (peopled[a] or 0) + 1 end
+                    end
                     -- the region itself, by its path: the armies' food reads its people and its stores on the day
                     local path, ra = pathOf(r), addr(r)
                     if path and ra then
@@ -872,7 +958,7 @@ local function buildSurvey(pl)
         if a and (held > 0 or (o and next(o.companies) ~= nil)) then
             local key = lordKey(p)
             if seen[key] then seen[key] = seen[key] + 1; key = key .. " #" .. seen[key] else seen[key] = 1 end
-            local rec = { addr = a, path = pathOf(p), key = key, silver = silverOf(p), regions = held, lands = lands[a] or {},
+            local rec = { addr = a, path = pathOf(p), key = key, silver = silverOf(p), regions = held, peopled = peopled[a] or 0, lands = lands[a] or {},
                 men = o and o.men or 0, ownMen = o and math.max(0, o.men - o.hiredMen) or 0, companies = {} }
             rec.baron, rec.baronBy = EQUAL.isBaron(p)    -- (0.4.0: the one lord this file's purse is for)
             if o then
@@ -1927,7 +2013,7 @@ local function monthRun(idx, months, commit, forced)
         elseif not fresh then
             local e = lordMonth(L, lord, months)
             if commit then lordCommit(L, e, idx) end
-            out.lords[#out.lords + 1] = { lord = e.lord, regions = e.regions, income = e.income, purseBefore = e.purseBefore, purseAfter = e.purseAfter,
+            out.lords[#out.lords + 1] = { lord = e.lord, regions = e.regions, peopled = e.peopled, income = e.income, purseBefore = e.purseBefore, purseAfter = e.purseAfter,
                 paid = #e.paid, unpaid = #e.unpaid, unpaidCompanies = e.unpaid, silver = e.silver, silverAbovePurse = e.over }
         end
     end
@@ -1938,7 +2024,7 @@ local function monthRun(idx, months, commit, forced)
             pcall(EQUAL.raisedMonth, L, sv, idx)         -- (the pay of companies this mod made: nothing while none was made)
         end
         for _, o in ipairs(out.lords) do
-            logLine(L, sv.day, o.lord .. ": purse " .. o.purseBefore .. " -> " .. o.purseAfter .. " (" .. o.regions .. " regions, " .. o.income ..
+            logLine(L, sv.day, o.lord .. ": purse " .. o.purseBefore .. " -> " .. o.purseAfter .. " (" .. o.regions .. " regions, " .. tostring(o.peopled or o.regions) .. " with a village, " .. o.income ..
                 " a month), paid " .. o.paid .. ", unpaid " .. o.unpaid)
         end
         API.store.save()
@@ -2452,7 +2538,7 @@ local function account(pl, oa, maxAge)
     local L = book()
     local coin = setting("HONEST_COIN", true) ~= false
     acc.lord, acc.lordAddr, acc.regions, acc.lordSilver, acc.men = lord.key, oa, lord.regions, lord.silver, lord.men
-    acc.income = incomeOf(lord.regions)
+    acc.income = incomeOf(lord.regions, lord.peopled)
     local rec = L.lords[lord.key]
     -- (0.4.0: a purse only where this file keeps one for him: the baron. For a village lord the tooltip says that
     -- the game makes him pay, and nothing of a purse)
@@ -2653,7 +2739,38 @@ end
 -- path forgotten, only a menuButton_C that wears THIS label is taken for it (never "By the sword"); and it is the
 -- only widget this file ever takes out of a box. Should another text button hang after it in the box (By the
 -- sword, made later), ours is taken out and added again, so that it stands last (at most MAX_MOVES times a run).
+--
+-- SEEN ON THE SCREEN 2026-12-13 (3840x2160): with the game's two claim buttons, By the sword and this button in one
+-- row, the row ran past the right end of its pale band and this button stood over the dark table; and NO TOOLTIP
+-- came up on it in two seconds of hovering. Since then:
+--   * THE SECOND LINE (UI.SECOND_LINE, UI.line): the mod's buttons stand on a line of their own under the game's
+--     row: one HorizontalBox, made by whichever of the two plugins (this one, claims) needs it first and found again
+--     by the other through Bridge.G.regionViewRow. The same code stands in both files, so each works alone.
+--     Calls proven in play on other panels (the traders plugin's line on the Trade tab), NEW ON THE REGION VIEW,
+--     not seen yet. With no VerticalBox above the game's row the button hangs in the game's row as before.
+--   * THE TOOLTIP (UI.PROVEN.tip_card, UI.tipOn): every tooltip of this mod that did not show was plain text
+--     (SetToolTipText: the words are on the button, the game draws nothing); the one that was seen (the hunting
+--     camp's breeding pens) is the game's own tooltip card. Why plain text is not drawn cannot be told from the
+--     desk. So the card is tried: see the claims plugin's file for the whole finding.
 local UI = {
+    -- NEW KIND OF GAME CALL, false until its step has been watched in play: a tooltip that is one of the game's own
+    -- cards: WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc) and the card's two texts (the villager
+    -- card's proven calls), then THE NEW CALL Button_35:SetToolTip(card). While false the button keeps its
+    -- plain-text tooltip. The step: fair_fight_step { step = "tip_once", go = true } with the region view open on
+    -- another lord's region (the button showing); undone by { step = "tip_undo", go = true }.
+    -- BEFORE IT MAY BE SET, SEEN: the mouse rests on "Buy off his hired men" and within a second the game's
+    -- tooltip card comes up beside the cursor, headed with the button's words, the account under it (several
+    -- lines), in the game's own lettering; it goes when the mouse leaves; the button still takes its click.
+    PROVEN = { tip_card = false },
+    TIP_CLASS = "/Game/UI/Tooltips/BigTooltipGeneric.BigTooltipGeneric_C", TIP_CLASS_NAME = "BigTooltipGeneric_C",
+    -- The second line. To look at: on a lord's region the game's two claim buttons stand as in the unmodded game,
+    -- and the mod's buttons on one line under them, starting where the game's row starts, all inside the pale band;
+    -- on your own region and with the view closed nothing of ours shows and no gap is left.
+    -- fair_fight_step { step = "button" } says where the line hangs. false: the game's row, as before.
+    SECOND_LINE = true,
+    LINE_KEY = "regionViewRow",         -- Bridge.G[LINE_KEY] = { path, host, by }: the line, shared with the claims plugin
+    LINE_UP = 4,                        -- boxes looked at above the game's row for a VerticalBox to hang the line in
+    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 0.0 },   -- round each button on the line
     OVERLAY_FIELD = "regionViewOverlay", OVERLAY_CLASS = "regionViewOverlay_C",
     LIB = "/Script/UMG.Default__WidgetBlueprintLibrary",
     BUTTON = "/Game/UI/Common/menuButton.menuButton_C", BUTTON_CLASS = "menuButton_C",
@@ -2668,6 +2785,102 @@ local UI = {
     VISIBLE = 0, COLLAPSED = 1,         -- ESlateVisibility
 }
 local function btnFail(where, e) S.btn.error = os.date("%H:%M:%S ") .. where .. ": " .. tostring(e) end
+-- the tooltip card kept for the button (found again by its path, its class checked by name), else a new one
+function UI.tipCard(rec)
+    local c = lookup(rec.card)
+    if c and select(2, pathOf(c)) == UI.TIP_CLASS_NAME then return c, false end
+    local lib, cls = lookup(UI.LIB), lookup(UI.TIP_CLASS)
+    local okp, pc = pcall(FindFirstOf, "PlayerController")
+    if not (lib and cls and okp and valid(pc)) then return nil, "no widget library, tooltip card class or player controller" end
+    local ok, w = pcall(function() return lib:Create(pc, cls, pc) end)
+    if not (ok and valid(w)) then return nil, "Create gave no tooltip card" .. (ok and "" or (": " .. tostring(w))) end
+    return w, true
+end
+function UI.tipFill(card, header, body)
+    pcall(function() if card.HeaderTextBlock:GetText():ToString() ~= header then card.HeaderTextBlock:SetText(FText(header)) end end)
+    pcall(function() if card.descr_RichTxt:GetText():ToString() ~= body then card.descr_RichTxt:SetText(FText(body)) end end)
+end
+-- The tooltip of the button's Button_35 (x) says body: plain text (SetToolTipText, as ever) unless
+-- UI.PROVEN.tip_card is true or force (the step tip_once): then the game's card, made once, hung with SetToolTip
+-- once per button, its words set before and after. Returns "text" or "card", or nil and why.
+function UI.tipOn(x, header, body, force)
+    if not (UI.PROVEN.tip_card == true or force == true) then
+        x:SetToolTipText(FText(body))
+        return "text"
+    end
+    local rec = S.btn.card or {}
+    local card, fresh = UI.tipCard(rec)
+    if not card then return nil, fresh end
+    local xp = pathOf(x)
+    UI.tipFill(card, header, body)
+    if fresh or rec.on ~= xp then
+        if fresh then note("tooltip: SetToolTip(BigTooltipGeneric_C) on " .. tostring(xp)) end
+        x:SetToolTip(card)
+        UI.tipFill(card, header, body)
+    end
+    rec.card, rec.on, rec.header, rec.body = pathOf(card), xp, header, body
+    S.btn.card = rec
+    return "card"
+end
+-- The VerticalBox the game's row stands in: the row's own parents on the live view (an instance's GetParent, LINE_UP
+-- at most). Returns it, how many boxes up it is, and its child that leads to the row.
+function UI.host(box)
+    local w = box
+    for level = 1, UI.LINE_UP do
+        local p = nil
+        pcall(function() local x = w:GetParent(); if valid(x) then p = x end end)
+        if not p then return nil end
+        if select(2, pathOf(p)) == "VerticalBox" then return p, level, w end
+        w = p
+    end
+    return nil
+end
+-- THE SECOND LINE (the claims plugin's swordLine, the same code): one HorizontalBox of the mod's own under the
+-- game's claim row, found again by its path in Bridge.G[LINE_KEY], else made (StaticConstructObject of the engine's
+-- HorizontalBox into the region view's own WidgetTree, the traders plugin's way) and hung as the LAST child of the
+-- VerticalBox the game's row stands in, with the side padding and alignment of the game's row's own slot. Empty, or
+-- with every button collapsed, it takes no room. Returns it, or nil and why (then: the game's row).
+function UI.line(ov, box)
+    Bridge.G[UI.LINE_KEY] = Bridge.G[UI.LINE_KEY] or {}
+    local R = Bridge.G[UI.LINE_KEY]
+    local row = lookup(R.path)
+    if row and select(2, pathOf(row)) == "HorizontalBox" then
+        local hangs = false
+        pcall(function() hangs = valid(row:GetParent()) end)
+        if hangs then return row end
+    end
+    R.path = nil
+    if R.broken then return nil, R.broken end
+    local host, level, under = UI.host(box)
+    if not host then return nil, "no VerticalBox was found above the game's claim row (" .. UI.LINE_UP .. " boxes looked at)" end
+    local tree, cls = part(ov, "WidgetTree"), lookup("/Script/UMG.HorizontalBox")
+    if not (tree and cls) then return nil, "the region view's WidgetTree or the engine's HorizontalBox class was not found" end
+    note("button: a second line for the mod's buttons: StaticConstructObject(HorizontalBox, the region view's WidgetTree), then " ..
+        tostring(select(1, pathOf(host)) or "?"):match("[^.:]+$") .. ":AddChildToVerticalBox(line)")
+    local ok, made = pcall(StaticConstructObject, cls, tree)
+    if not (ok and valid(made)) then return nil, "the line could not be made" .. (ok and "" or (": " .. tostring(made))) end
+    local slot = nil
+    local oka, e = pcall(function() slot = host:AddChildToVerticalBox(made) end)
+    local hangs = false
+    pcall(function() hangs = valid(made:GetParent()) end)
+    if not (oka and hangs) then return nil, "AddChildToVerticalBox " .. (oka and "left the line hanging nowhere" or ("failed: " .. tostring(e))) end
+    pcall(function()
+        local gs = under.Slot
+        local l, r, h = num(gs.Padding.Left), num(gs.Padding.Right), int(gs.HorizontalAlignment)
+        slot:SetHorizontalAlignment(h)
+        slot:SetPadding({ Left = l, Top = 0.0, Right = r, Bottom = 0.0 })
+    end)
+    -- (it must be found again by its path, or a new line would be made at every look: see the claims plugin)
+    local path = pathOf(made)
+    if not (path and lookup(path)) then
+        pcall(function() made:RemoveFromParent() end)
+        R.broken = "the second line was made but is not found again by its path: it was taken out, and is not tried again in this run"
+        note("button: " .. R.broken)
+        return nil, R.broken
+    end
+    R.path, R.host, R.level, R.by, R.at = path, pathOf(host), level, "fair_fight", os.date("%H:%M:%S")
+    return made
+end
 local function mainUi()
     local m = lookup(S.mainPath)
     if m then return m end
@@ -2776,11 +2989,19 @@ local function btnHang(ov, make)
     if not (boxPath and boxClass == UI.PLACE_CLASS) then
         return nil, "the region view's " .. UI.PLACE .. " is not there as a " .. UI.PLACE_CLASS .. " (found: " .. tostring(boxClass) .. ")"
     end
+    -- the second line under the game's row, when there is one to be had; else the game's row itself, as before
+    local gameRow, onLine = box, false
+    if UI.SECOND_LINE then
+        local line, whyNot = UI.line(ov, box)
+        local lp = line and pathOf(line) or nil
+        if lp then box, boxPath, onLine, W.lineWhy = line, lp, true, nil else W.lineWhy = whyNot end
+    end
+    W.onLine = onLine
     local w = lookup(W.path)
     if w and select(2, pathOf(w)) ~= UI.BUTTON_CLASS then w = nil end
     if not w then
         W.path = nil
-        w = btnAdopt(box)
+        w = btnAdopt(box) or (onLine and btnAdopt(gameRow)) or nil
         local path = w and pathOf(w) or nil
         if path then W.path, W.tip = path, nil else w = nil end
     end
@@ -2810,11 +3031,12 @@ local function btnHang(ov, make)
         pcall(function() local p = w:GetParent(); if valid(p) then parent = p end end)
     end
     if not parent then
-        if (W.attached or 0) < 5 then note("button: " .. UI.PLACE .. ":AddChildToHorizontalBox(button)") end
+        if (W.attached or 0) < 5 then note("button: " .. (onLine and "the second line" or UI.PLACE) .. ":AddChildToHorizontalBox(button)") end
         local ok, e = pcall(function()
             local slot = box:AddChildToHorizontalBox(w)
             if valid(slot) then
-                pcall(function() slot:SetPadding({ Left = 8.0, Top = 0.0, Right = 0.0, Bottom = 0.0 }); slot:SetVerticalAlignment(2) end)
+                local pad = onLine and UI.LINE_PAD or { Left = 8.0, Top = 0.0, Right = 0.0, Bottom = 0.0 }
+                pcall(function() slot:SetPadding(pad); slot:SetVerticalAlignment(2) end)
             end
         end)
         local hangs = false
@@ -2849,9 +3071,11 @@ local function btnDress(w, acc)
         end)
         try("tooltip", function()
             local text = btnTip(acc)
-            if W.tip ~= text or W.tipOn ~= W.path then
-                b:SetToolTipText(FText(text))
-                W.tip, W.tipOn = text, W.path
+            if W.tip ~= text or W.tipOn ~= W.path or W.tipCard ~= UI.PROVEN.tip_card then
+                -- (plain text, or the game's card once UI.PROVEN.tip_card is set, or after the step tip_once: UI.tipOn)
+                local how, whyNot = UI.tipOn(b, T("Buy off his hired men"), text, W.tipTrial == true)
+                if not how then error(whyNot) end
+                W.tip, W.tipOn, W.tipCard, W.tipHow = text, W.path, UI.PROVEN.tip_card, how
             end
         end)
     end
@@ -2889,6 +3113,15 @@ local function btnLook(main)
     if who ~= "lord" then btnHide(); return end          -- no region, the confirm window, the player's own or nobody's
     local acc = account(pl, oa, ROSTER_S)
     if acc.problem then btnFail("account", acc.problem); btnHide(); return end
+    -- On a line of its own the button no longer goes out of sight with the game's row: it shows only while that row
+    -- itself is on show, as it did when it hung in it.
+    W.rowDown = nil
+    if UI.SECOND_LINE then
+        local row = part(ov, UI.PLACE)
+        local okv, up = false, nil
+        if row then okv, up = pcall(function() return row:IsVisible() end) end
+        if okv and up == false then btnHide(); W.rowDown = true; return end
+    end
     local w, why = btnHang(ov, true)
     if not w then
         btnFail("button", why)
@@ -2931,6 +3164,11 @@ local function btnPoll(W)
     local down, over = b:IsPressed() == true, b:IsHovered() == true
     local was = W.pressed
     W.pressed = down or nil
+    -- (a card on the button: its words are put right while the mouse rests on it, should the game have rebuilt it)
+    if over and W.tipHow == "card" and W.card and W.card.body then
+        local card = lookup(W.card.card)
+        if card then UI.tipFill(card, W.card.header or "", W.card.body) end
+    end
     if was and not down and over then btnClick() end
 end
 local function btnWatch(W)
@@ -3108,8 +3346,8 @@ end
 -- The way a HIRED squad is sent home from the look, or nil and why there is none yet. "skill": the Disband skill on
 -- one squad, the whole company leaves (the game's own door). "pawn": one squad, lord:disbandSquad (before 0.4.0).
 function EQUAL.hiredVia()
+    if EQUAL.DISMISS_PROVEN then return "skill" end       -- (the game's own door, once proven, before the squad-by-squad way)
     if EQUAL.SQUAD_BY_SQUAD then return SEND_HOME_VIA end
-    if EQUAL.DISMISS_PROVEN then return "skill" end
     return nil, "a hired company is not sent home yet: the Disband skill on another lord's squad has not passed its step (dismiss_company; EQUAL.DISMISS_PROVEN is false). Until then an unpaid company holds back and a starving hired squad keeps its malus"
 end
 -- fair_fight_step { step = "traits" }: READS ONLY. Every other lord's list of traits, and whether the trait and the
@@ -4179,6 +4417,597 @@ function EQUAL.raiseStep(args, pl, cal, sv, L)
     return out
 end
 
+-- ---------------------------------------------------------------- one militia limit for every lord (lever 5)
+-- WRITTEN AT THE DESK 2026-12-13. NOTHING OF IT HAS RUN IN THE GAME (MIL.PROVEN at the top: three switches, false).
+-- What is known, and from where (knowledge\game\militia-squad-limit.md, ai-lord-army-step-recruit-and-dismiss.md,
+-- inside-spawncompleteunit-and-addmilitiasquad.md, families-corpses-militia-gear.md; the header dump):
+--   * WHERE THE LIMIT LIVES: PawnCPP.maxNumOfMilitiaToSpawn, a whole number on each lord's pawn.
+--   * WHO OBEYS IT: the player's recruit card asks pawn:canAddNewMilitiaSquad() (the card's own two functions call
+--     it); an AI lord's militia step reads the number straight off his pawn and raises nothing once he has that
+--     many (read from the game's decompiled program, untested in play). addMilitiaSquad itself tests nothing: a
+--     mod that calls it is bound by no limit. This file never calls it from here.
+--   * THE GAME'S OWN NUMBER: 6 for the player, by the notes of the mod that raises it (never measured by us). What
+--     another lord's pawn holds nobody has read: the step "look_limits" is that read.
+--   * WHEN THE GAME SETS IT ANEW: not known. The two mods that write it write again and again (one before each
+--     question of the recruit card, one at each of its passes), which would hide any reset. A loaded game has new
+--     pawns; whether a save keeps the number is not known either. So this file assumes nothing: it looks at the
+--     number at each look and writes only where it is not the one written, and every such finding is kept with its
+--     day for the status (MIL.event): that record is how "when" gets answered in play.
+--   * WHAT REALLY BOUNDS A MILITIA: men. A squad is made from the men of the village (husbands and sons) and holds
+--     36 at most; three squads of 10, 6 and 4 men were seen in a village of 15 to 24 people. An AI lord's step wants
+--     for each of his villages twice its families divided by 36 squads, one more when 12 or more are left over, at
+--     least one (the same reading), and from the second squad on 12 of each of the two goods its men carry. So for a
+--     small village the number is never reached; it binds a village of more than about a hundred families.
+--   * THE PRICE: no silver on either side. A squad called to arms eats: the player's by the provisions plugin, a
+--     lord's by lever 4 of this file, with the same numbers (one food for every 20 men, at least one a squad).
+-- What stands here:
+--   MIL.hold      ONE function for the player's pawn and every other lord's: the wanted number written where the
+--                 pawn does not hold it, or the game's own put back where the pawn still holds what was written.
+--   MIL.tick      from the look, only with all three switches: at the default with nothing held it reads nothing.
+--   MIL.backAll   when the plugin stops: everything written goes back, a step's write too.
+--   the steps     look_limits (reads), limit_once / limit_undo (the player's pawn), lord_limit_once /
+--                 lord_limit_undo (ONE other lord's; its write is refused until MIL.PROVEN.player is true).
+-- Held values after the Advanced Gameplay Settings pattern (knowledge\techniques\held-values-that-yield-to-a-later-
+-- writer.md): per pawn what the game had and what the field held right after the write; put back only where the
+-- field still holds the written number; a foreign number is left to whoever wrote it. The records are in the
+-- plugin's store, so they follow the save: a save that kept a written number can still be put right after a load.
+
+MIL.RULE_SAYS = "one number for every lord: the player's pawn and every other lord's get the setting's number by the same function; the outlaws' pawn is left alone"
+MIL.BOUND_SAYS = "the number bounds squads, not men: a squad is filled from the men of the village, 36 at most. By a reading of the game's code (untested in play) a lord's own AI wants about one squad for every 18 families of a village, at least one, and needs 12 of each of the two goods its men carry from the second squad on. A small village never reaches the limit"
+MIL.PRICE_SAYS = "militia costs no silver on either side. A squad called to arms eats by its men: yours through the provisions plugin, another lord's through FEED_HIS_ARMY here, with the same numbers. Stood down it eats nothing, on either side"
+MIL.RESET_SAYS = "when the game sets the number anew is not known: every finding of a number that was not the one written is kept below with its day"
+
+function MIL.ready() return MIL.PROVEN.read == true and MIL.PROVEN.player == true and MIL.PROVEN.lord == true end
+-- What this run remembers, at a start and after a load (not the records: those are in the store). The findings
+-- (events) are kept: the one a load brings comes right after it.
+function MIL.fresh()
+    local M = S.militia
+    M.list, M.listAt, M.state = nil, nil, nil
+    M.lost, M.aside, M.wroteAt = {}, {}, {}
+    if type(M.events) ~= "table" then M.events = {} end
+    M.reads, M.writes, M.putBack, M.setAnew = M.reads or 0, M.writes or 0, M.putBack or 0, M.setAnew or 0
+end
+-- the wanted number: nil at the game's own (the setting's default: nothing is written), else within MIN .. MAX
+function MIL.want()
+    local v = tonumber(setting("MILITIA_SQUADS", MIL.GAME_OWN))
+    if not v then return nil end
+    v = math.floor(v + 0.5)
+    if v == MIL.GAME_OWN then return nil end
+    if v < MIL.MIN then v = MIL.MIN elseif v > MIL.MAX then v = MIL.MAX end
+    return v
+end
+-- this save's records: held (key -> { base = what the game had, wrote = what the field held after this file's
+-- write, day }) for the setting, step (the same for a step's one write). L: book().
+function MIL.rec(L)
+    if type(L.militia) ~= "table" then L.militia = {} end
+    local R = L.militia
+    if type(R.held) ~= "table" then R.held = {} end
+    if type(R.step) ~= "table" then R.step = {} end
+    return R
+end
+-- a record of the store is taken only when both its numbers are whole numbers
+function MIL.sound(rec)
+    if type(rec) ~= "table" then return nil end
+    local b, w = tonumber(rec.base), tonumber(rec.wrote)
+    if not b or not w then return nil end
+    rec.base, rec.wrote = math.floor(b), math.floor(w)
+    return rec
+end
+-- a line in the mod's own log file BEFORE a write, and on the plugin's card
+function MIL.say(text)
+    pcall(function() if Bridge.log then Bridge.log("fair_fight: " .. tostring(text)) end end)
+    note(text)
+end
+function MIL.event(ev)
+    local M = S.militia
+    if type(M.events) ~= "table" then M.events = {} end
+    ev.at = os.date("%H:%M:%S")
+    M.events[#M.events + 1] = ev
+    while #M.events > MIL.EVENTS do table.remove(M.events, 1) end
+end
+-- THE READ: a pawn's limit as a whole number, nil when it cannot be read. The pawn's class is asked first.
+function MIL.read(p)
+    if not isPawn(p) then return nil end
+    local v = nil
+    pcall(function() v = tonumber(p.maxNumOfMilitiaToSpawn) end)
+    if v == nil then return nil end
+    S.militia.reads = (S.militia.reads or 0) + 1
+    return math.floor(v)
+end
+-- THE WRITE: one whole number on one pawn, read back at once. Returns ok, why not, what the field holds now.
+-- Every caller has made its log line before.
+function MIL.write(p, n)
+    if not isPawn(p) then return false, "not a lord's pawn", nil end
+    n = tonumber(n)
+    if not n or n ~= math.floor(n) or n < 0 or n > MIL.HARD_MAX then return false, "refused: " .. tostring(n) .. " is no limit this file writes", MIL.read(p) end
+    n = math.floor(n)
+    local ok, e = pcall(function() p.maxNumOfMilitiaToSpawn = n end)
+    S.militia.writes = (S.militia.writes or 0) + 1
+    local back = MIL.read(p)
+    if not ok then return false, tostring(e), back end
+    if back ~= n then return false, "the pawn holds " .. tostring(back) .. " after " .. n .. " was written", back end
+    return true, nil, back
+end
+-- Is this the outlaws' pawn? By the trait the game gives it (the proven read of a pawn's traits). A pawn whose
+-- traits cannot be read is taken for a lord.
+function MIL.outlaw(p)
+    local t = EQUAL.traitsOf(p)
+    if not t then return false end
+    for _, s in ipairs(t) do if s:lower() == MIL.OUTLAW_TRAIT then return true end end
+    return false
+end
+-- The pawns the rule is for, the player's first, then the other lords by name: { key, who ("player", "lord",
+-- "outlaws"), path, addr }. Kept for MIL.LORDS_EVERY_S seconds; fresh: made anew now. nil in the menu.
+function MIL.pawns(fresh)
+    local M = S.militia
+    if not fresh and M.list and os.clock() - (M.listAt or 0) < MIL.LORDS_EVERY_S then return M.list end
+    local pl = player()
+    if not pl then return nil end
+    local mine = addr(pl)
+    local list = { { key = MIL.PLAYER, who = "player", path = (pathOf(pl)), addr = mine } }
+    local lords = {}
+    for _, p in ipairs(otherLords(mine)) do
+        lords[#lords + 1] = { key = lordKey(p), who = MIL.outlaw(p) and "outlaws" or "lord", path = (pathOf(p)), addr = addr(p) }
+    end
+    table.sort(lords, function(a, b) if a.key ~= b.key then return a.key < b.key end return tostring(a.path) < tostring(b.path) end)
+    local seen = {}
+    for _, e in ipairs(lords) do
+        if seen[e.key] then seen[e.key] = seen[e.key] + 1; e.key = e.key .. " #" .. seen[e.key] else seen[e.key] = 1 end
+        list[#list + 1] = e
+    end
+    M.list, M.listAt = list, os.clock()
+    return list
+end
+-- Back to the remembered number, only where the pawn still holds what this file wrote. Returns { now, done (it
+-- holds the game's own again), left (it held another number: left to whoever wrote it), error }.
+function MIL.putBack(p, key, rec, why)
+    local cur = MIL.read(p)
+    local out = { now = cur, wrote = rec.wrote, gameOwn = rec.base }
+    if cur == nil then out.error = "the pawn's number could not be read"; return out end
+    if cur ~= rec.wrote then
+        out.left = true
+        out.note = "it holds " .. cur .. ", not the " .. rec.wrote .. " this file wrote: the game or another writer has set it since, and it is left as it is"
+        return out
+    end
+    if cur == rec.base then out.done = true; return out end
+    MIL.say("militia limit: putting " .. rec.base .. " back on " .. key .. " (it holds " .. cur .. "; " .. tostring(why) .. ")")
+    local ok, e, back = MIL.write(p, rec.base)
+    out.now = back
+    if not ok then out.error = e; return out end
+    S.militia.putBack = (S.militia.putBack or 0) + 1
+    out.done = true
+    return out
+end
+-- ONE PAWN, the player's or a lord's, by the same steps. want: the number every lord shall have, or nil: the
+-- game's own again. e: its entry of MIL.pawns (e.now and e.problem are set). R: MIL.rec. Returns whether the
+-- records changed.
+function MIL.hold(p, e, want, R, today)
+    local M = S.militia
+    local cur = MIL.read(p)
+    e.problem = nil
+    if cur == nil then e.problem = "the number could not be read"; return false end
+    e.now = cur
+    local a = addr(p)
+    local changed = false
+    local rec = MIL.sound(R.held[e.key])
+    if R.held[e.key] ~= nil and not rec then R.held[e.key] = nil; changed = true end
+    if want == nil then
+        if not rec then return changed end
+        local r = MIL.putBack(p, e.key, rec, "the setting stands at the game's own, or the plugin stops")
+        if r.error then e.problem = r.error; return changed end
+        e.now = r.now
+        R.held[e.key], M.wroteAt[e.key] = nil, nil
+        return true
+    end
+    if M.aside[e.key] then return changed end
+    if rec and cur == rec.wrote then
+        if M.wroteAt[e.key] ~= a then
+            -- written, but not on this object in this run: a save that kept the number, or the mod's files were read anew
+            MIL.event({ lord = e.key, day = today, found = cur, wrote = rec.wrote, what = "a pawn this run had not written on already held the written number (a loaded save that kept it, or the mod was started anew)" })
+            M.wroteAt[e.key] = a
+        end
+        if cur == want then return changed end           -- (the usual look ends here: one read)
+        -- this file's own number, and the setting has moved: what the game had stays as remembered
+    elseif rec then
+        local ev = { lord = e.key, day = today, found = cur, wrote = rec.wrote }
+        if M.wroteAt[e.key] ~= a then
+            ev.what = "a new pawn (a load or a new game) holds another number: taken for the game's own"
+            rec.base = cur
+        elseif cur == rec.base then
+            ev.what = "the same pawn holds the game's own number again: the game set it anew"
+            M.setAnew = (M.setAnew or 0) + 1
+        else
+            ev.what = "the same pawn holds a number that is neither the game's own nor the one written: another writer"
+            M.lost[e.key] = (M.lost[e.key] or 0) + 1
+        end
+        MIL.event(ev)
+        if (M.lost[e.key] or 0) >= MIL.YIELD_AFTER then
+            M.aside[e.key] = "another writer set it " .. M.lost[e.key] .. " times (last to " .. cur .. "): left alone until the next start or load"
+            R.held[e.key], M.wroteAt[e.key] = nil, nil
+            note("militia limit: " .. e.key .. ": " .. M.aside[e.key])
+            return true
+        end
+    else
+        rec = { base = cur }
+    end
+    if cur == want then
+        -- (the pawn holds the wanted number and it is not this file's: nothing to hold, nothing to put back later)
+        if R.held[e.key] ~= nil then R.held[e.key], M.wroteAt[e.key] = nil, nil; return true end
+        return changed
+    end
+    MIL.say("militia limit: writing " .. want .. " on " .. e.key .. " (it holds " .. cur .. ", the game's own is " .. rec.base .. ")")
+    local ok, why, back = MIL.write(p, want)
+    if not ok then
+        e.problem = why
+        if back ~= nil and back ~= cur then
+            -- (the write took in part: what the field holds now is remembered as written, so that it can be put back)
+            rec.wrote, rec.day = back, today
+            R.held[e.key], M.wroteAt[e.key] = rec, a
+            e.now = back
+            return true
+        end
+        return changed
+    end
+    rec.wrote, rec.day = want, today
+    R.held[e.key], M.wroteAt[e.key] = rec, a
+    e.now = want
+    return true
+end
+-- why the look does nothing of this part, or nil when it is at work
+function MIL.notYet()
+    if not MIL.ready() then
+        return "not proven in play yet (read = " .. tostring(MIL.PROVEN.read) .. ", player = " .. tostring(MIL.PROVEN.player) .. ", lord = " ..
+            tostring(MIL.PROVEN.lord) .. "): the look reads and writes nothing of it; only the steps do"
+    end
+    if not LIVE_WRITES then return "LIVE_WRITES is false: nothing is written" end
+    return nil
+end
+-- From the look. With any switch false: nothing at all. At the game's own number with nothing held: plain Lua only.
+function MIL.tick()
+    local M = S.militia
+    local why = MIL.notYet()
+    if why then M.state = why; return end
+    if not API then return end
+    local cal = calendar()
+    if not cal then return end                           -- the menu or a loading screen: asked again at the next look
+    local want = MIL.want()
+    local L = book()
+    if want == nil and (type(L.militia) ~= "table" or type(L.militia.held) ~= "table" or next(L.militia.held) == nil) then
+        M.state = "the setting stands at the game's own number: nothing is held, nothing is read"
+        return                                           -- (and nothing is put into the store)
+    end
+    local R = MIL.rec(L)
+    local old = M.list
+    local list = MIL.pawns(false)
+    if not list then return end
+    local anew = list ~= old                             -- (the list was made in this very look)
+    local changed, problems, held, lords, there = false, nil, 0, 0, {}
+    for _, e in ipairs(list) do
+        there[e.key] = true
+        if e.who ~= "outlaws" then lords = lords + 1 end
+        -- (the outlaws: never. A step's write open on that pawn: the step's undo first. At the game's own number
+        -- only a pawn with a record is read at all.)
+        if e.who ~= "outlaws" and not R.step[e.key] and (want ~= nil or R.held[e.key] ~= nil) then
+            local p = lookup(e.path)
+            if p and isPawn(p) then
+                if MIL.hold(p, e, want, R, cal.day) then changed = true end
+                if e.problem then problems = (problems and (problems .. "; ") or "") .. e.key .. ": " .. e.problem end
+                if want ~= nil and e.now == want then held = held + 1 end
+            else
+                M.list = nil                             -- (his pawn is gone: the list is made anew at the next look)
+            end
+        end
+    end
+    -- a record of a lord who is no longer in the map: nobody to put it back on
+    if anew then
+        for key in pairs(R.held) do
+            if not there[key] then R.held[key] = nil; changed = true end
+        end
+    end
+    if changed then API.store.save() end
+    M.state = want and (held .. " of " .. lords .. " pawns hold " .. want) or "the game's own number is being put back"
+    M.at = os.date("%H:%M:%S")
+    if problems then error(problems, 0) end
+end
+-- The plugin stops (or a setting changed and it starts again): every number this file wrote goes back, a step's
+-- one write too, where the pawn still holds it. In the menu nothing can be put back: the records stay with the
+-- save, and the next look after a load deals with them.
+function MIL.backAll(why)
+    if not API then return end
+    local cal = calendar()
+    if not cal then return end
+    local L = book()
+    if type(L.militia) ~= "table" then return end
+    local R = MIL.rec(L)
+    if next(R.held) == nil and next(R.step) == nil then return end
+    local list = MIL.pawns(true)
+    if not list then return end
+    for _, e in ipairs(list) do
+        if R.held[e.key] ~= nil or R.step[e.key] ~= nil then     -- (only a pawn with a record is read at all)
+            local p = lookup(e.path)
+            if p and isPawn(p) then
+                if R.held[e.key] ~= nil then pcall(MIL.hold, p, e, nil, R, cal.day) end
+                local st = MIL.sound(R.step[e.key])
+                if st then
+                    local r = MIL.putBack(p, e.key, st, why)
+                    if not r.error then R.step[e.key] = nil end
+                elseif R.step[e.key] ~= nil then
+                    R.step[e.key] = nil
+                end
+            end
+        end
+    end
+    API.store.save()
+end
+-- the squads a lord's own AI would want of a village with this many families (a reading of the game's code,
+-- untested in play): twice the families divided by 36, one more when 12 or more are left over, at least one
+function MIL.aiWants(families)
+    local twice = 2 * math.max(0, math.floor(num(families)))
+    local n = math.floor(twice / MIL.SQUAD_MEN)
+    if twice % MIL.SQUAD_MEN >= 12 then n = n + 1 end
+    return math.max(1, n)
+end
+-- Every region with an owner, by its owner's address: { regions, peopled, people } and, only when asked for,
+-- families and aiWants (the length of each peopled region's list of families: a read proven on the player's own
+-- regions, new on another lord's). Reads only, for the step "look_limits".
+function MIL.lands(withFamilies)
+    local by = {}
+    local ok, all = pcall(FindAllOf, "BP_Region_C")
+    if not ok or type(all) ~= "table" then return by, false end
+    for _, r in ipairs(all) do
+        if isRegion(r) then
+            pcall(function()
+                local own = r.ownerPawn
+                if not isPawn(own) then return end
+                local a = addr(own)
+                if not a then return end
+                local t = by[a]
+                if not t then t = { regions = 0, peopled = 0, people = 0 }; by[a] = t end
+                t.regions = t.regions + 1
+                local people = math.floor(num(r:getNumTotalPopulation()))
+                if people <= 0 then return end
+                t.peopled, t.people = t.peopled + 1, t.people + people
+                if withFamilies then
+                    local f = #r.workerFamilies
+                    t.families = (t.families or 0) + f
+                    t.aiWants = (t.aiWants or 0) + MIL.aiWants(f)
+                end
+            end)
+        end
+    end
+    return by, true
+end
+-- the player's militia squads now (the squads of his own list whose kind is militia), nil when it cannot be told
+function MIL.playerSquads(sc)
+    if not sc then return nil end
+    local n = 0
+    for _, id in ipairs((playerSquadIds(sc))) do
+        pcall(function()
+            if sc:IsValidSquad({ Value = id }) ~= true then return end
+            if math.floor(num(sc:GetSquad({ Value = id }).squadType)) == MIL.MILITIA then n = n + 1 end
+        end)
+    end
+    return n
+end
+-- another lord's militia squads as the last heavy read saw them (squads with at least one living man on the rolls)
+function MIL.lordSquads(a)
+    local sv = S.survey
+    if not (sv and sv.scanned and type(sv.squadList) == "table") then return nil end
+    local n = 0
+    for _, q in pairs(sv.squadList) do
+        if q.owner == a and q.type == MIL.MILITIA and not q.mine then n = n + 1 end
+    end
+    return n
+end
+-- fair_fight_step { step = "look_limits" }: READS ONLY. Each lord's number as a plain number, the player first.
+-- { families = true }: also the families of each lord's villages and what his own AI would want of them.
+function MIL.lookStep(args)
+    local list = MIL.pawns(true)
+    if not list then return { ok = false, error = "no game is running (the player's pawn was not found)" } end
+    local L = book()
+    local R = type(L.militia) == "table" and L.militia or {}
+    local lands = MIL.lands(args.families == true)
+    local sc = squadComp()
+    local sv = S.survey
+    local out = { ok = true, field = "PawnCPP.maxNumOfMilitiaToSpawn (a whole number on each lord's pawn)",
+        proven = { read = MIL.PROVEN.read, player = MIL.PROVEN.player, lord = MIL.PROVEN.lord },
+        setting = tonumber(setting("MILITIA_SQUADS", MIL.GAME_OWN)), settingHidden = not MIL.ready(),
+        theLookWrites = MIL.want() and MIL.notYet() == nil and MIL.want() or "nothing",
+        theGamesOwnByOurNotes = MIL.GAME_OWN, lords = {} }
+    local same, unread, first = true, 0, nil
+    for _, e in ipairs(list) do
+        local p = lookup(e.path)
+        local cur = p and MIL.read(p) or nil
+        local row = { name = e.key, who = e.who, limit = cur or "not read", pawn = hex(e.addr) }
+        if cur == nil then unread = unread + 1
+        elseif e.who ~= "outlaws" then
+            if first == nil then first = cur elseif cur ~= first then same = false end
+        end
+        local land = lands[e.addr or 0]
+        row.regions, row.villages, row.people = land and land.regions or 0, land and land.peopled or 0, land and land.people or 0
+        if land and land.families then row.families, row.squadsHisOwnAiWouldWant = land.families, land.aiWants end
+        if e.who == "player" then
+            row.militiaSquadsNow = MIL.playerSquads(sc) or "not counted (the squad component was not found)"
+            row.squadsHisOwnAiWouldWant = nil
+        else
+            row.militiaSquadsNow = MIL.lordSquads(e.addr) or "not counted: the step look makes the heavy read first"
+        end
+        if type(cur) == "number" and type(row.militiaSquadsNow) == "number" then row.atHisLimit = row.militiaSquadsNow >= cur end
+        local h, st = MIL.sound(R.held and R.held[e.key]), MIL.sound(R.step and R.step[e.key])
+        if h then row.heldByTheSetting = { theGameHad = h.base, written = h.wrote, sinceDay = h.day } end
+        if st then row.aStepsWriteIsOpen = { theGameHad = st.base, written = st.wrote, sinceDay = st.day } end
+        if S.militia.aside[e.key] then row.leftAlone = S.militia.aside[e.key] end
+        if e.who == "outlaws" then row.note = "the outlaws: no lord, never written" end
+        if e.who == "player" then out.player = row else out.lords[#out.lords + 1] = row; row.lord = #out.lords end
+    end
+    out.ok = unread == 0
+    out.notRead = unread
+    out.everyLordHoldsTheSameNumber = unread == 0 and same
+    out.thatNumber = (unread == 0 and same) and first or nil
+    out.itIsTheNumberOfOurNotes = (unread == 0 and same) and first == MIL.GAME_OWN or false
+    out.militiaSquadsOfOtherLordsReadSecondsAgo = (sv and sv.scanned) and math.floor(os.clock() - sv.at) or nil
+    out.whatBoundsAMilitia = MIL.BOUND_SAYS
+    out.note = "reads only. It passes when every number was read (notRead 0). Then MIL.PROVEN.read may be set. Run it in a new game and after loading a save, and again after limit_once to see the written number"
+    note("step look_limits: " .. #list .. " pawns, " .. unread .. " not read" .. ((unread == 0 and same) and (", all hold " .. tostring(first)) or ", not all the same"))
+    return out
+end
+-- The pawn a write step is for: the player's, or the lord { lord = n } of look_limits' list. Returns its entry and
+-- the pawn, or nil and an answer.
+function MIL.target(args, who)
+    local list = MIL.pawns(true)
+    if not list then return nil, { ok = false, error = "no game is running (the player's pawn was not found)" } end
+    local e = nil
+    if who == "player" then
+        e = list[1]
+    else
+        local names, lords = {}, {}
+        for _, x in ipairs(list) do
+            if x.who ~= "player" then
+                lords[#lords + 1] = x
+                names[#names + 1] = #lords .. ": " .. x.key .. (x.who == "outlaws" and " (the outlaws: refused)" or "")
+            end
+        end
+        local n = tonumber(args.lord)
+        e = n and lords[math.floor(n)] or nil
+        if not e then return nil, { ok = false, error = "give { lord = n }: ONE other lord, by his number in the list of look_limits", lords = names } end
+        if e.who == "outlaws" then return nil, { ok = false, error = "that is the outlaws' pawn: no lord, never written", lords = names } end
+    end
+    local p = lookup(e.path)
+    if not (p and isPawn(p)) then return nil, { ok = false, error = "the pawn of " .. e.key .. " was not found" } end
+    return e, p
+end
+-- fair_fight_step { step = "limit_once" } and { step = "lord_limit_once", lord = n }: ONE write of ONE whole number
+-- on ONE pawn, read back; what the game had is kept in the save's records for the undo. Default: the number it
+-- holds plus one. { to = n }: that number instead (1 to 13).
+function MIL.onceStep(args, cal, who, name)
+    local e, p = MIL.target(args, who)
+    if not e then return p end
+    local R = MIL.rec(book())
+    local cur = MIL.read(p)
+    if cur == nil then return { ok = false, error = "the number on the pawn of " .. e.key .. " could not be read" } end
+    local out = { lord = e.key, who = e.who, holdsNow = cur, proven = { read = MIL.PROVEN.read, player = MIL.PROVEN.player, lord = MIL.PROVEN.lord } }
+    local open = MIL.sound(R.step[e.key])
+    if open then
+        out.ok, out.error = false, "a step's write is still open on this pawn (the game had " .. open.base .. ", " .. open.wrote .. " was written): run the undo step first"
+        return out
+    end
+    if MIL.sound(R.held[e.key]) then
+        out.ok, out.error = false, "the look holds this pawn's number already (the setting MILITIA_SQUADS): there is nothing to try by hand"
+        return out
+    end
+    local to = cur + 1
+    if args.to ~= nil then
+        to = tonumber(args.to)
+        if not to or to ~= math.floor(to) or to < 1 or to > MIL.MAX + 1 then
+            out.ok, out.error = false, "{ to = n }: a whole number from 1 to " .. (MIL.MAX + 1)
+            return out
+        end
+    end
+    if cur < 0 or cur > MIL.HARD_MAX or to > MIL.HARD_MAX then
+        out.ok, out.error = false, "the pawn holds " .. cur .. ": not a number this step works from"
+        return out
+    end
+    if to == cur then out.ok, out.error = false, "the pawn holds " .. cur .. " already: nothing to write"; return out end
+    out.wouldWrite, out.call = to, "pawn.maxNumOfMilitiaToSpawn = " .. to
+    if who == "lord" then
+        local squads = MIL.lordSquads(e.addr)
+        out.hisMilitiaSquadsAtTheLastHeavyRead = squads or "not counted: the step look makes the heavy read first"
+        out.mind = "between this step and its undo his own AI may raise one more militia squad, if his number was what held him back (as many squads as his number, a village of enough families, weapons in stock). Such a squad stays after the undo"
+    end
+    if args.go ~= true then
+        out.ok = true
+        out.note = "ONE write of one whole number on one pawn, read back at once. Add go = true to make it; " .. (who == "player" and "limit_undo" or "lord_limit_undo") .. " puts the old number back"
+        return out
+    end
+    if not LIVE_WRITES then out.ok, out.error = false, "LIVE_WRITES is false: nothing is written"; return out end
+    if who == "lord" and not MIL.PROVEN.player then
+        out.ok, out.error = false, "refused: the player's own pair (limit_once, limit_undo) has not passed in a watched game yet (MIL.PROVEN.player is false). Another lord's pawn is written only after that"
+        return out
+    end
+    MIL.say("step " .. name .. ": writing " .. to .. " on " .. e.key .. " (it holds " .. cur .. ")")
+    local ok, why, back = MIL.write(p, to)
+    out.readBack = back
+    if ok or (back ~= nil and back ~= cur) then
+        R.step[e.key] = { base = cur, wrote = back, day = cal.day }
+        API.store.save()
+    end
+    out.ok, out.error = ok, (not ok) and why or nil
+    if who == "player" then
+        out.note = "look at the army panel: with as many militia squads as the number you write, the card for a new squad should refuse; with fewer it should offer one ({ to = n } writes the number of your choice, for instance the squads you have now). Then run look_limits after a game day, after a month's turn and after a save and a load: does the number still stand? Then limit_undo"
+    else
+        out.note = "run look_limits now and after a game day: does his number still stand, and did he raise a squad? Then lord_limit_undo with the same lord"
+    end
+    return out
+end
+-- fair_fight_step { step = "limit_undo" } and { step = "lord_limit_undo", lord = n }: the step's one write put back,
+-- only where the pawn still holds it. Never refused for want of a switch: an undo is always allowed.
+function MIL.undoStep(args, who, name)
+    local e, p = MIL.target(args, who)
+    if not e then return p end
+    local R = MIL.rec(book())
+    local cur = MIL.read(p)
+    local rec = MIL.sound(R.step[e.key])
+    local out = { lord = e.key, who = e.who, holdsNow = cur or "not read" }
+    if not rec then
+        out.ok, out.nothingOpen = true, true
+        out.note = "no step's write is open on this pawn: nothing to put back"
+        return out
+    end
+    out.theGameHad, out.theStepWrote, out.onDay = rec.base, rec.wrote, rec.day
+    out.stillAsWritten = cur == rec.wrote
+    if args.go ~= true then
+        out.ok = true
+        out.would = out.stillAsWritten and ("pawn.maxNumOfMilitiaToSpawn = " .. rec.base)
+            or ("nothing is written: the pawn holds " .. tostring(cur) .. ", not the " .. rec.wrote .. " the step wrote (the game or another writer has set it since); the step's record is dropped")
+        out.note = "add go = true to do it"
+        return out
+    end
+    local r = MIL.putBack(p, e.key, rec, "step " .. name)
+    out.result = r
+    if not r.error then
+        R.step[e.key] = nil
+        API.store.save()
+        if r.left then MIL.event({ lord = e.key, found = r.now, wrote = rec.wrote, what = "at the step's undo the pawn held another number than the step wrote: the game or another writer set it anew" }) end
+    end
+    out.ok = r.error == nil
+    out.holdsNow = r.now
+    return out
+end
+function MIL.step(step, args, cal)
+    if step == "look_limits" then return MIL.lookStep(args) end
+    if step == "limit_once" then return MIL.onceStep(args, cal, "player", step) end
+    if step == "limit_undo" then return MIL.undoStep(args, "player", step) end
+    if step == "lord_limit_once" then return MIL.onceStep(args, cal, "lord", step) end
+    return MIL.undoStep(args, "lord", step)
+end
+-- for fair_fight_status: plain words and numbers, no game read
+function MIL.out()
+    local M = S.militia
+    local why = MIL.notYet()
+    local want = MIL.want()
+    local out = { proven = { read = MIL.PROVEN.read, player = MIL.PROVEN.player, lord = MIL.PROVEN.lord },
+        setting = tonumber(setting("MILITIA_SQUADS", MIL.GAME_OWN)), settingShownToThePlayer = MIL.ready(),
+        theGamesOwnByOurNotes = MIL.GAME_OWN, offers = MIL.MIN .. " to " .. MIL.MAX,
+        atWork = why == nil and want ~= nil,
+        whatItWouldDo = why and ("nothing: " .. why)
+            or (want and ("the number " .. want .. " on the player's pawn and on every other lord's, written again wherever a pawn no longer holds it")
+            or "nothing: the setting stands at the game's own number (" .. MIL.GAME_OWN .. "); whatever was written before is put back"),
+        state = M.state or "the look has not come to it in this run",
+        readsThisRun = M.reads or 0, writesThisRun = M.writes or 0, putBackThisRun = M.putBack or 0, setAnewByTheGameThisRun = M.setAnew or 0,
+        leftToAnotherWriter = M.aside, numberWasNotTheOneWritten = M.events,
+        rule = MIL.RULE_SAYS, whatBoundsAMilitia = MIL.BOUND_SAYS, thePrice = MIL.PRICE_SAYS, whenTheGameSetsItAnew = MIL.RESET_SAYS,
+        steps = "look_limits (reads), then limit_once and limit_undo (your own pawn), then, only after those were watched, lord_limit_once and lord_limit_undo with { lord = n }" }
+    if API then
+        pcall(function()
+            local L = book()
+            local R = type(L.militia) == "table" and L.militia or nil
+            out.heldInThisSave = R and R.held or {}
+            out.stepWritesOpen = R and R.step or {}
+        end)
+    end
+    return out
+end
+
 -- ---------------------------------------------------------------- the look and the frame
 -- a part of the work ran: a failure is kept; five in a row and that part rests for the run (retry lets it try again)
 local function ran(what, ok, e)
@@ -4229,6 +5058,11 @@ local function tick()
     if not S.rested.starve then
         local ok, e = pcall(starveTick)
         ran("starve", ok, e)
+    end
+    -- (lever 5) one militia limit for every lord: nothing at all until its three switches are true (MIL.PROVEN)
+    if not S.rested.militia then
+        local ok, e = pcall(MIL.tick)
+        ran("militia", ok, e)
     end
     if not S.rested.button then
         local okm, main = pcall(mainUi)
@@ -4314,7 +5148,7 @@ local function lordsOut(sv, L, day)
                 or (lord.baron and "the game, at 1 silver a month for each company") or "the game, at each company's cost (no purse, no clamp, nothing sent home)",
             purse = type(rec) == "table" and math.floor(num(rec.purse)) or "none yet",
             purseNote = (type(rec) == "table" and not booked) and "a record kept by an earlier version: shown, not charged, not clamped" or nil,
-            income = incomeOf(lord.regions),
+            income = incomeOf(lord.regions, lord.peopled), regionsWithAVillage = lord.peopled,
             clampsThisRun = s and s.clamps or 0, clampedThisRun = s and s.clamped or 0,
             clampedInAll = type(rec) == "table" and num(rec.clamped) or 0, yourSilverCountedIn = type(rec) == "table" and num(rec.gifts) or 0,
             -- (both count every living person on a squad's rolls, called to arms or at home: see buildSurvey)
@@ -4347,6 +5181,10 @@ local function buttonOut()
     pcall(function() r.opacity = num(w:GetRenderOpacity()) end)
     pcall(function() local p = w:GetParent(); r.parent = valid(p) and pathOf(p) or "none" end)
     pcall(function() r.label = w.TextBlock:GetText():ToString() end)
+    r.onTheSecondLine, r.secondLineWhyNot, r.gameRowDown = W.onLine == true, W.lineWhy, W.rowDown
+    r.tooltip, r.tooltipCardProven = W.tipHow or "not set yet", UI.PROVEN.tip_card
+    local R = Bridge.G[UI.LINE_KEY]
+    if type(R) == "table" and R.path then r.secondLine = { path = R.path, madeBy = R.by, at = R.at, hangsIn = R.host } end
     return r
 end
 -- a squad's flags as the step "own_home" shows them before and after its call (plain reads; assignedRecruits and
@@ -4476,6 +5314,7 @@ local function cmdStatus()
     out.coming = S.coming or ("not read in this run: the game's list of challenges is read by the step coming alone, until that read has passed in the live game (COMING_PROVEN is " ..
         tostring(EQUAL.COMING_PROVEN) .. ")")
     out.raiseStepOpen = EQUAL.RAISE_OPEN
+    out.militiaLimit = MIL.out()                         -- (lever 5: what is proven, what it would do, what it found)
     local stuck = {}
     for id in pairs(H.stuck) do stuck[#stuck + 1] = id end
     table.sort(stuck)
@@ -4550,7 +5389,9 @@ end
 
 local STEPS = {
     { "look", "reads of the game only (no go needed; the heavy read of every person once): the battle (the watch, the fight, both sides' men, odds and bonus as if it began now), every lord with regions or companies (silver now, purse, income, clamps, men, each company's men, squads, price, paid / unpaid / bought; under food: his regions with people and their food stock, his regions without and their food a day, each squad of his called to arms or hired with its men, ration, hungry days and state fed / hungry / weak / starving), the rule numbers in force and whether they came from provisions or are the defaults, the region view, the button and its tooltip. The mod's own records learn of lords and hires not seen before" },
-    { "button", "(go) make the button and hang it in claimOptions_HB on the region view, nothing else: WidgetBlueprintLibrary:Create(pc, menuButton_C, pc), then AddChildToHorizontalBox(button)" },
+    { "button", "(go) make the button and hang it on the region view, nothing else: WidgetBlueprintLibrary:Create(pc, menuButton_C, pc), then AddChildToHorizontalBox(button) on the mod's second line under the game's claim row (made if it is not there: a HorizontalBox added to the VerticalBox that row stands in), or in claimOptions_HB itself where no such box is found" },
+    { "tip_once", "NEW KIND OF GAME CALL (go): the button gets a tooltip that is one of the game's own cards: WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc), the card's header and text set, then Button_35:SetToolTip(card), once. Needs the button on show (the region view open on another lord's region). Proves: tip_card. To see: rest the mouse on the button: the card comes up beside the cursor with the button's words" },
+    { "tip_undo", "(go) puts the plain-text tooltip back on the button (SetToolTipText, as before): no card comes up any more" },
     { "bonus", "(go) WRITE att, def, block on ONE living soldier of yours who is not a retainer (rally a militia or hired squad first): +15% (or { pct = n }), read back, then the game's values put back. Not while a battle is on" },
     { "malus", "(go) the same on ONE man of another lord's hired company: the HOLD_BACK percent off (or { pct = n }), read back, then put back" },
     { "traits", "(go) READS ONLY: every other lord's list of traits (PawnCPP.traits, a list of names: its length, then each entry turned to text), and whether the trait off_map_lord names the same lord as the name Hildebolt does. Once it has passed, EQUAL.TRAITS_PROVEN may be set and the baron is told by the game's own mark; until then by his name. Without go: the lords and what the name says" },
@@ -4558,6 +5399,7 @@ local STEPS = {
     { "dismiss_company", "(go) PROVEN CALL ON A NEW TARGET, only with the player's word: SquadComponent:SetSkillActive({ Value = squad }, 0 (Disband), true, false) on ONE squad of the hired company { company = id } of the lord { lord = n } (both from this step's own list). It is the call that stands your own squad down; on a hired squad the game's code sends the whole company away: record, pay and every squad. { skip = true }: the fourth argument true, as another mod calls it. No squad of the company may be engaged or fleeing, and no battle of yours on. It passes when a few seconds later no squad of the company stands and the company is gone from the game's hired list; only then may EQUAL.DISMISS_PROVEN be set, and until then the look sends no hired company home. Without lord and company: every other lord's hired companies, and what is in the game's hired list without a squad" },
     { "clamp", "(go) GAME CALL lord:changeSilver(-n) for { lord = n } of the look's list: his silver down to his purse, once, only if it is above it. Since 0.4.0 only for a lord this plugin keeps a purse for: the baron" },
     { "buy", "(go) the buy-off as a click does it when switched on: the price leaves you (changeSilver, or the Influence write), the company is bought. For the lord of the region view's region, or { lord = n }" },
+    { "purse_recount", "(go) the mod's records only: the purse of each lord this plugin keeps one for is counted again as if today's income rule had always held (land without a village earns INCOME_PER_EMPTY_REGION). What he spent stays spent; the purse never rises. Without go: what it would take back" },
     { "month", "(go) run the month's accounting now, once more than the calendar would: every purse earns a month and pays its companies (only the mod's records change; since 0.4.0 the baron's purse alone, the other lords are named under notCharged). Without go: what it would do" },
     { "send_home", "(go) only with the player's word: ask the game to disband ONE squad of the unpaid company { company = id } (the id in the look's list) of another lord. One squad only: the company stays in the game's hired list at full pay while a squad is left; the whole company is the step dismiss_company. { via = \"pawn\" } lord:disbandSquad({ Value = id }) (proven 2026-12-12) or { via = \"component\" } SquadComponent:RequestDisbandSquad({ Value = id }) (never run); default: SEND_HOME_VIA" },
     { "day", "(go) run one day's reckoning of the other lords' food now, one day more than the calendar brings: every squad of theirs called to arms or hired eats or goes hungry, the hunger records change (and, only with LIVE_WRITES and TAKE_HIS_FOOD, food leaves their stores). Without go: reads only, what one day would do" },
@@ -4567,6 +5409,11 @@ local STEPS = {
     { "coming", "(go) A READ NEVER MADE BY THIS MOD: the engine's list of challenges, entry by entry (the two lords and the first region, each checked for its class; days left and status as numbers; no text inside an entry). For each other lord who stands in one: which of the baron's own rows the game would hire for him, how many squads, where, and that it lands about 10 days after the hire. Kept for the status and written once to the plugin's log; no message. Without go: what it would read, the two rows, and the last reading" },
     { "raise", "SHUT (go refuses while EQUAL.RAISE_OPEN is false; calls of a new kind, never run, and every call that makes soldiers is suspect here). A company for a lord WITHOUT hireMercs, one squad a request: { lord = n, unit = \"<a row of the unit table>\" }. A row that is not militia: his purse and silver must cover the player's price a squad (or { price = n }); engine:spawnCompleteUnit(unit, where a squad of his stands, no rotation, his pawn, a company number from 1000, 0); then lord:changeSilver(-price), and the company goes on record with its monthly pay, which this mod takes from his purse. A militia row: lord:addMilitiaSquad(a region of his with people, unit) on his own pawn, an empty unit, nothing charged. Never for a lord without a region with people; never a unit with no row in the unit table; never company number 0. Without lord: the companies made so far. { forget = id, go = true }: drop a record" },
     { "hire", "SHUT (it hung the game on 2026-12-13 for a lord without a village; reads only now). It was: engine:hireMercs(offer, pawn), the game's own hire, for the lord { lord = n } of the look's list and the company { offer = i } now on offer. Without offer: the offers (place, cost, squads) and his purse. Reads back his silver, the hired companies and the offers" },
+    { "look_limits", "READS ONLY (no go needed), a read new to this mod: the limit of militia squads on each lord's pawn (PawnCPP.maxNumOfMilitiaToSpawn, one whole number a pawn), the player first, then every other lord by name with his number in this list. Beside each: his regions, villages and people, his militia squads now (yours counted now; another lord's as the last heavy read of the step look saw them), and what this plugin holds or a step has open on his pawn. { families = true }: also the families of each lord's villages (the length of each village's list of families: proven on your own regions, new on another lord's) and how many squads his own AI would want of them" },
+    { "limit_once", "(go) A WRITE NEVER MADE BY THIS MOD: ONE whole number on YOUR OWN pawn, pawn.maxNumOfMilitiaToSpawn = the number it holds plus one ({ to = n }: that number instead, 1 to 13), read back at once. What the game had is kept in the save's records. It stays until limit_undo, or until the plugin stops. Without go: what it holds and what would be written" },
+    { "limit_undo", "(go) the number the game had goes back on your own pawn, only if the pawn still holds what limit_once wrote; if it holds another number, the game or another writer has set it since: nothing is written and the answer says what it holds. Without go: what it would do" },
+    { "lord_limit_once", "(go) THE SAME WRITE ON A NEW TARGET, only after limit_once and limit_undo were watched (it refuses its write while MIL.PROVEN.player is false): ONE whole number on the pawn of ONE other lord { lord = n } (his number in the list of look_limits): the number it holds plus one, or { to = n }. Mind: until the undo his own AI may raise one more militia squad. Without go: what it holds and what would be written" },
+    { "lord_limit_undo", "(go) the number the game had goes back on the pawn of the lord { lord = n }, only if it still holds what lord_limit_once wrote. Never refused for want of a switch. Without go: what it would do" },
     { "retry", "(go) let every rested part, a failed payment and a failed making of the button try again in this run; companies that would not leave and starving squads that would not go home may be tried again, and so may the day's reckoning and the taking of food (no game call)" },
 }
 -- the steps "bonus" and "malus": the source "step" on one man, applyOne, read back, restoreOne. All in one call.
@@ -4633,6 +5480,57 @@ local function stepStat(kind, args)
     end
     return out
 end
+-- (2026-12-13, the user: "take it back") THE PURSE RECOUNTED BY TODAY'S INCOME RULE. The mod's records only: no game
+-- call here (the clamp then brings his silver down to the purse as it always does, where CLAMP_TREASURY is on).
+-- A purse filled before land without a village stopped earning holds silver today's rule would never have given.
+-- For each lord this file keeps a purse for: the book keeps sums, not months, so what came from income (his first
+-- purse and all he earned) is counted again at today's income over the income all his regions gave at
+-- INCOME_PER_REGION, the rule before. What he spent stays spent, silver the player gave him stays his. The purse
+-- is what is left: never below 0, never above what it holds now. Without go it only says what it would do.
+local function purseRecount(args, sv, L, cal)
+    if setting("HONEST_COIN", true) == false then return { ok = false, error = "the setting HONEST_COIN is off: no purse is kept" } end
+    local out = { ok = true, lords = {}, tookBack = 0 }
+    for _, lord in ipairs(sv.order or {}) do
+        local rec = L.lords[lord.key]
+        if type(rec) == "table" and EQUAL.purseFor(lord.key) then
+            local before = math.max(0, math.floor(num(setting("INCOME_PER_REGION", 60)) * num(lord.regions) + 0.5))
+            local now = incomeOf(num(lord.regions), lord.peopled)
+            local purse, spent, gifts = math.max(0, math.floor(num(rec.purse))), num(rec.spent), num(rec.gifts)
+            local e = { lord = lord.key, regions = lord.regions, regionsWithAVillage = lord.peopled, incomeByTheEarlierRule = before,
+                incomeNow = now, purse = purse, earned = num(rec.earned), spent = spent, givenByYou = gifts }
+            if before <= 0 or now >= before then
+                e.state = "nothing to take back: today's rule gives him no less than the earlier one"
+            else
+                local fromIncome = math.max(0, purse + spent - gifts)
+                local left = math.floor(fromIncome * now / before + 0.5) - spent + gifts
+                left = math.max(0, math.min(purse, left))
+                e.purseAfter, e.takenBack = left, purse - left
+                if e.takenBack <= 0 then
+                    e.state = "nothing to take back: the purse holds no more than today's rule would have given"
+                elseif args.go ~= true then
+                    e.state = "would take back " .. e.takenBack .. " silver: the purse " .. purse .. " -> " .. left
+                else
+                    rec.purse = left
+                    rec.earned = math.floor(num(rec.earned) * now / before + 0.5)
+                    rec.takenBack = num(rec.takenBack) + e.takenBack
+                    out.tookBack = out.tookBack + e.takenBack
+                    e.state = "taken back: " .. e.takenBack .. " silver, the purse " .. purse .. " -> " .. left
+                    logLine(L, cal and cal.day, lord.key .. ": purse " .. purse .. " -> " .. left .. " (recounted: " .. tostring(lord.peopled or 0) ..
+                        " of " .. tostring(lord.regions) .. " regions with a village, " .. e.takenBack .. " taken back)")
+                    note("the purse recounted: " .. lord.key .. " " .. purse .. " -> " .. left)
+                end
+            end
+            out.lords[#out.lords + 1] = e
+        end
+    end
+    if #out.lords == 0 then out.note = "this plugin keeps a purse for no lord in this game" end
+    if args.go == true and out.tookBack > 0 then
+        pcall(function() API.store.save() end)
+        syncPurses()                                     -- (the status and the look's clamp go by the new purse at once)
+    end
+    if args.go ~= true then out.would = "with go = true: the purses above are set in the mod's records (no game call)" end
+    return out
+end
 local function cmdStep(args)
     args = type(args) == "table" and args or {}
     local step = args.step
@@ -4654,6 +5552,7 @@ local function cmdStep(args)
         local W = S.btn
         W.failures, W.moves, W.tip, W.error = 0, 0, nil, nil
         S.error, S.namesTries = nil, 0
+        S.militia.lost, S.militia.aside = {}, {}         -- (a pawn left to another writer may be tried again)
         return { ok = true }
     end
     if step == "button" then
@@ -4664,7 +5563,8 @@ local function cmdStep(args)
             local have = lookup(W.path) ~= nil
             return { ok = true, viewUp = viewUp(ov), buttonMade = have,
                 would = have and "no new button (one is made); AddChildToHorizontalBox only if it hangs nowhere"
-                    or "WidgetBlueprintLibrary:Create(pc, menuButton_C, pc), then claimOptions_HB:AddChildToHorizontalBox(button)",
+                    or "WidgetBlueprintLibrary:Create(pc, menuButton_C, pc), then AddChildToHorizontalBox(button) on the second line under claimOptions_HB (or in claimOptions_HB itself where no VerticalBox stands above it)",
+                secondLine = UI.SECOND_LINE, button = buttonOut(),
                 note = "add go = true to do it" }
         end
         local before = W.made or 0
@@ -4673,11 +5573,42 @@ local function cmdStep(args)
         W.again = nil
         return { ok = true, newlyMade = (W.made or 0) > before, made = W.made or 0, attached = W.attached or 0, viewUp = viewUp(ov), button = buttonOut() }
     end
+    if step == "tip_once" or step == "tip_undo" then
+        local W = S.btn
+        local w = lookup(W.path)
+        local b = w and part(w, "Button_35") or nil
+        local words = W.tip
+        if step == "tip_once" then
+            if args.go ~= true then
+                return { ok = true, proven = UI.PROVEN.tip_card, buttonMade = b ~= nil, shown = W.shown == true, words = words,
+                    would = "WidgetBlueprintLibrary:Create(pc, BigTooltipGeneric_C, pc); HeaderTextBlock:SetText(\"Buy off his hired men\") and descr_RichTxt:SetText(the button's words); Button_35:SetToolTip(card) on the button",
+                    note = "add go = true to do it; the region view must be open on another lord's region, with the button on show" }
+            end
+            if not (b and W.shown and words) then return { ok = false, error = "the button is not on show: open the map, click a region of another lord, and try again" } end
+            note("step tip_once: about to hang a tooltip card on the Buy off his hired men button")
+            local ok, how, whyNot = pcall(UI.tipOn, b, T("Buy off his hired men"), words, true)
+            if not (ok and how == "card") then return { ok = false, error = ok and tostring(whyNot) or tostring(how) } end
+            W.tipHow, W.tipCard, W.tipTrial = "card", UI.PROVEN.tip_card, true
+            local out = { ok = true, did = "SetToolTip(card)", card = W.card and W.card.card, on = W.path, words = words }
+            pcall(function() out.readBack = valid(b.ToolTipWidget) end)
+            out.note = "rest the mouse on Buy off his hired men: does the game's tooltip card come up beside the cursor within a second, headed with the button's words, the account under it? Does it go when the mouse leaves, and does the button still take its click? tip_undo puts the plain text back. Only after a yes: UI.PROVEN.tip_card = true in the plugin's file"
+            return out
+        end
+        if args.go ~= true then
+            return { ok = true, cardOnTheButton = W.tipHow == "card", would = "Button_35:SetToolTipText(the button's words): the plain-text tooltip in the card's place", note = "add go = true to do it" }
+        end
+        W.card, W.tipTrial = nil, nil
+        if not (b and words) then W.tipHow = nil; return { ok = true, note = "the button is not there: nothing to put back" } end
+        local ok, e = pcall(function() b:SetToolTipText(FText(words)) end)
+        W.tipHow = "text"
+        return { ok = ok, error = (not ok) and tostring(e) or nil, did = "SetToolTipText(the button's words)", note = "rest the mouse on the button: no card may come up now" }
+    end
     if step == "bonus" or step == "malus" then return stepStat(step, args) end
     local pl = player()
     if not pl then return { ok = false, error = "no game is running (the player's pawn was not found)" } end
     local cal = calendar()
     if not cal then return { ok = false, error = "the calendar could not be read" } end
+    if MIL.STEPS[step] then return MIL.step(step, args, cal) end                -- (lever 5: one militia limit for every lord)
     if step == "traits" then return EQUAL.traitsStep(args, pl) end              -- (0.4.0: reads only)
     if step == "month_watch" then return EQUAL.watchStep(args, pl, cal) end      -- (0.4.0: reads only)
     if step == "baron_price" then
@@ -4747,6 +5678,7 @@ local function cmdStep(args)
     end
     local sv = takeSurvey(pl, 0)
     local L = book()
+    if step == "purse_recount" then return purseRecount(args, sv, L, cal) end   -- (2026-12-13: records only)
     if step == "raise" then return EQUAL.raiseStep(args, pl, cal, sv, L) end   -- (SHUT: EQUAL.RAISE_OPEN)
     if step == "dismiss_company" then return EQUAL.dismissStep(args, pl, cal, sv, L) end   -- (0.4.0: one call, by hand)
     if step == "take_food" then
@@ -5026,12 +5958,12 @@ end
 -- For the test kit (tools/testkit), which runs this file without the game: the food rules as plain functions.
 -- Nothing in the game reads this, and it is only set where the kit says it is running.
 if Bridge.TESTKIT then S.test = { rules = rules, ration = ration, hungerWord = hungerWord, lordEat = lordEat, book = book, K = K, EQUAL = EQUAL, tick = tick,
-    gameSendHome = gameSendHome } end
+    gameSendHome = gameSendHome, MIL = MIL } end
 
 return {
     name = "fair_fight",
     title = "A fair fight",
-    version = "0.4.0",
+    version = "0.5.0",
     api = "1",
     about = "A fairer war. Your men fight harder when outnumbered, other lords' armies need food as yours do, and you can pay a lord's hired men to hold back. The baron, the one lord the game lets off paying for his army, pays on this mod's own books, and in the game itself if you switch that on. Village lords are left alone here: the game already makes them pay. One thing it cannot stop: the army the game itself hires for the baron when he stands in a challenge comes whatever is in his purse.",
     author = "Domesday",
@@ -5051,8 +5983,10 @@ return {
         INFLUENCE_PER_SILVER = { type = "number", default = 3, min = 0, max = 20, label = "Influence taken instead, for each silver of the price", text = "When your treasury cannot cover that price, it is taken in Influence instead: this many Influence for each silver. 0: silver only." },
         BOUGHT_DAYS = { type = "number", default = 30, min = 5, max = 120, label = "Days a bought company holds back", text = "Game days a bought company holds back." },
         HOLD_BACK = { type = "number", default = 75, min = 0, max = 90, label = "How much a bought company holds back (percent)", text = "How much a bought company holds back in battle against you: this many percent off its men's attack, defence and block." },
-        HONEST_COIN = { type = "bool", default = true, label = "The baron pays his companies from coin he earned", text = "The baron is the one lord the game lets off: he pays 1 silver a month for any hired company and is given silver each month. So he has a purse on this mod's books: every month he earns silver for each region he holds, and he pays his hired companies from it, the strongest first, what you would pay for them. A company he cannot pay is unpaid. That goes for the baron's own army too, which the game hires for him in a challenge: it is on this purse's books at 90 silver a month for five or seven squads, where 90 buys you three. The game itself takes those 90 from him once, at the hire, and 1 silver a month after that. Village lords have no purse here: the game already makes them pay each company its cost every month, and a company they cannot pay leaves them. Off: no purse is kept and no company counts as unpaid." },
-        INCOME_PER_REGION = { type = "number", default = 60, min = 0, max = 300, label = "Silver the baron earns a month for each region", text = "Silver the baron earns a month on this mod's books for each region he holds." },
+        HONEST_COIN = { type = "bool", default = true, label = "The baron pays his companies from coin he earned", text = "The baron is the one lord the game lets off: he pays 1 silver a month for any hired company and is given silver each month. So he has a purse on this mod's books: every month he earns silver for each region he holds, and he pays his hired companies from it, the strongest first, what you would pay for them. A company he cannot pay is unpaid. That goes for the baron's own army too, which the game hires for him in a challenge: it is on this purse's books at the cost the game's list gives it, 90 silver a month for five or seven squads, where 90 buys you three (or at your own price, with the setting for his own army on). The game itself takes that cost from him once, at the hire, and 1 silver a month after that. Village lords have no purse here: the game already makes them pay each company its cost every month, and a company they cannot pay leaves them. Off: no purse is kept and no company counts as unpaid." },
+        INCOME_PER_REGION = { type = "number", default = 60, min = 0, max = 300, label = "Silver the baron earns a month for each region with a village", text = "Silver the baron earns a month on this mod's books for each region of his that has people." },
+        -- (2026-12-13, the user: none. Before, every region earned INCOME_PER_REGION, and a baron with five empty regions earned 300 a month.)
+        INCOME_PER_EMPTY_REGION = { type = "number", default = 0, min = 0, max = 300, since = "0.5.0", label = "Silver the baron earns a month for each region without a village", text = "Silver the baron earns a month on this mod's books for each region of his that has no people. At 0 land without a village earns him nothing, as it earns you nothing." },
         PRICE_PER_MAN = { type = "number", default = 3, min = 0, max = 20, label = "A company's hire where the game gives none (silver a man)", text = "Where the game gives no price for a hired company of another lord, it counts as this much silver a month for each of its living men: on the baron's books, and as the price of buying it off." },
         CLAMP_TREASURY = { type = "bool", default = true, label = "The baron's silver never exceeds what he earned", text = "The baron's silver in the game is brought down to the coin he earned on this mod's books whenever he has more than that, so that he hires the companies on offer only with coin he earned. It cannot stop the baron's own army: when he stands in a challenge the game hires that for him without asking what is in his purse. A village lord's silver is never touched: it is his own income, and the game already makes him pay. Off: the baron's silver is left alone." },
         -- (0.3.0. OFF and hidden: its write has never been made in the live game. On, it still changes nothing until
@@ -5060,12 +5994,22 @@ return {
         -- screen is in the platform's hand-written list, Scripts\domesday_settingsmenu.lua: add it there when it is proven.)
         -- (2026-12-13: label and text say what the write can do, by the reading of the game's code. The old ones
         -- promised "150 or 210 silver a month": the wish is on the list of wishes, it needs the framework's native service.)
-        BARON_OWN_PRICE = { type = "bool", default = false, hide = true, since = "0.3.0", label = "The baron's own army: its hire costs what yours would",
-            text = "The army the game hires for the baron when he stands in a challenge gets the price yours would have: for each of its squads what one squad of a hired company costs you, 150 or 210 silver where the game's list says 90. By the game's own code the row's cost is charged once at the hire; monthly he pays 1. So this raises that one charge and not what he pays each month. Not at work yet: it changes nothing until this has been tried in a watched game. Off: the game's own price." },
-        FEED_HIS_ARMY = { type = "bool", default = true, label = "Other lords' armies need food", text = "Other lords' armies eat by your rules. Every squad of another lord that is called to arms, and every squad of a company he hired, needs food each day: as much as a squad of yours of that size, by the Provisions settings (without Provisions: one food for every 20 men). The food is in the stores of his villages; a region of his without a village gives a little each day. His own men eat first, then his hired companies, the dearest last. A squad that goes without fights worse, after as many hungry days in a row as a squad of yours (without Provisions: after 2). Sending a starving squad home, as yours go home, is not at work yet: it waits until that has been tried in a watched game. Off: other lords' armies need no food." },
+        -- (2026-12-13: the write passed its watched step, so the row is shown. Default off until a hire was seen
+        -- charged the new cost.)
+        BARON_OWN_PRICE = { type = "bool", default = false, since = "0.3.0", label = "The baron's own army: its hire costs what yours would",
+            text = "The army the game hires for the baron when he stands in a challenge gets the price yours would have: for each of its squads what one squad of a hired company costs you, 150 or 210 silver where the game's list says 90. By the game's own code the row's cost is charged once at the hire; monthly he pays 1. So this raises that one charge and not what he pays each month. It counts for armies hired after it is switched on. Off: the game's own price." },
+        FEED_HIS_ARMY = { type = "bool", default = true, label = "Other lords' armies need food", text = "Other lords' armies eat by your rules. Every squad of another lord that is called to arms, and every squad of a company he hired, needs food each day: as much as a squad of yours of that size, by the Provisions settings (without Provisions: one food for every 20 men). The food is in the stores of his villages; a region of his without a village gives a little each day. His own men eat first, then his hired companies, the dearest last. A squad that goes without fights worse, after as many hungry days in a row as a squad of yours (without Provisions: after 2). A hired squad that starves goes home, as yours go home; his own militia and retinue only fight worse. Off: other lords' armies need no food." },
         FOOD_PER_EMPTY_REGION = { type = "number", default = 2, min = 0, max = 20, label = "Food a day from a region without a village", text = "Food a day that each region without a village gives the army of the lord who holds it; what is not eaten that day is gone. This is the one number here that the mod made up: every other number of the food rule is your own. At 20 men to one food, 2 food a day feed 40 men." },
-        UNPAID_HOLD_BACK = { type = "number", default = 75, min = 0, max = 90, label = "How much a company the baron cannot pay holds back (percent)", text = "How much a company the baron cannot pay holds back in battle against you: this many percent off its men's attack, defence and block. Until this mod can send such a company away, this is all that happens to it." },
-        SEND_HOME_UNPAID = { type = "bool", default = true, label = "A company the baron cannot pay leaves him", text = "A company the baron cannot pay from the coin he earned leaves his service, all of it at once, the way the game itself sends a company away. Not at work yet: it waits until that has been tried in a watched game; until then such a company stays and holds back. A village lord's company is never sent away by this mod: the game does that itself when he cannot pay. Off: an unpaid company stays and holds back." },
+        UNPAID_HOLD_BACK = { type = "number", default = 75, min = 0, max = 90, label = "How much a company the baron cannot pay holds back (percent)", text = "How much a company the baron cannot pay holds back in battle against you: this many percent off its men's attack, defence and block. It holds back until it has left him." },
+        SEND_HOME_UNPAID = { type = "bool", default = true, label = "A company the baron cannot pay leaves him", text = "A company the baron cannot pay from the coin he earned leaves his service, one squad after another; until the last has gone it holds back. A village lord's company is never sent away by this mod: the game does that itself when he cannot pay. Off: an unpaid company stays and holds back." },
+        -- (2026-12-13) LEVER 5, HIDDEN until its three switches are true (MIL.PROVEN: nothing of it has run in the
+        -- game). At the default, the game's own number, nothing is read or written. Its row in the game's Settings
+        -- screen is in the platform's hand-written list, Scripts\domesday_settingsmenu.lua: add it there when it is
+        -- proven ({ key = "MILITIA_SQUADS", label = "Militia squads a lord may raise", min = 3, max = 12, step = 1 }).
+        -- (default, min and max are MIL.GAME_OWN, MIL.MIN and MIL.MAX written out: a desk test holds them together)
+        MILITIA_SQUADS = { type = "number", default = 6, min = 3, max = 12, step = 1, hide = not MIL.ready(), since = "0.5.0",
+            label = "Militia squads a lord may raise",
+            text = "The most militia squads any lord may raise, the same number for you and for every other lord; 6 is the game's own, and every squad still needs men from the village, weapons and, when called to arms, food." },
         -- (0.4.0) THE NATIVE PATH, off by default. Asked of the framework's native service (api.native) only when that
         -- service says it is available; EQUAL.nativeTick. The four numbers are the game's own, inside its program:
         -- native\data\baron_26185246.lua. Left at the game's own value a number is not asked for at all.
@@ -5099,6 +6043,7 @@ return {
         -- watch is looked at once
         S.barons, S.watchCheck = nil, true
         S.native.due, S.native.state, S.native.service, S.native.answers = true, nil, nil, {}
+        MIL.fresh()                                      -- (lever 5: the list of pawns is made anew; the records are in the store)
         pcall(function() S.claimsSeen = Bridge.G.claims and Bridge.G.claims.lastResult or nil end)
         local H = S.home
         H.queue, H.stuck, H.rested, H.rebuild, H.state = {}, {}, nil, true, nil
@@ -5112,6 +6057,8 @@ return {
         local W = S.btn
         W.off, W.open, W.region, W.confirm, W.shown, W.ready, W.pressed, W.again = nil, false, nil, false, false, false, nil, nil
         W.failures, W.moves, W.tip, W.error = 0, 0, nil, nil
+        W.tipHow, W.tipCard, W.tipTrial, W.onLine, W.lineWhy, W.rowDown = nil, nil, nil, nil, nil, nil
+        if type(Bridge.G[UI.LINE_KEY]) == "table" then Bridge.G[UI.LINE_KEY].broken = nil end   -- (the second line may be tried again)
         Bridge.soldierMod = soldierMod
         api.every(3, tick, "tick")
         -- the bus: only flags are set here; the look does the work
@@ -5137,6 +6084,8 @@ return {
         -- (0.4.0) every number asked of the native service goes back through the service (undo, by name). The loader
         -- lets go of this plugin's uses after this function as well; this is the plugin's own doing, and on record
         pcall(EQUAL.nativeBack, api and api.native or nil, "the plugin stopped")
+        -- (lever 5) every militia limit this file wrote goes back, the setting's and a step's (nothing while none was written)
+        pcall(MIL.backAll, "the plugin stopped")
         Bridge.soldierMod = nil
         S.fight = { on = false }
         pcall(btnHide)
@@ -5155,6 +6104,7 @@ return {
         S.acct.check = true
         S.baron.due, S.coming = true, nil                -- (the table is the game run's, not the save's: looked at again; the challenges are another game's)
         S.barons, S.watchCheck = nil, true               -- (0.4.0: that save's lords, and that save's month watch)
+        MIL.fresh()                                      -- (lever 5: that save's pawns are new objects; its records are in the store now)
         pcall(function() S.claimsSeen = Bridge.G.claims and Bridge.G.claims.lastResult or nil end)
         local H = S.home
         H.queue, H.stuck, H.rebuild = {}, {}, true

@@ -35,7 +35,10 @@ local CONFIG = {
     RING_TO_M = 140,          -- ... up to this far
     RING_STEP_M = 15,
     ANGLE_STEP = 10,          -- degrees between candidate bearings
-    RADIUS_M = 11,            -- the camp's own radius (tents ring 5-6 m round the fire, flag at 9 m)
+    RADIUS_M = 11,            -- the camp's own radius for the choice of a spot and for the mouse (flag at 9 m). Since the tents
+                              -- grew (Camp.SCALE, 2026-12-13) they ring 8.3-9.6 m round the fire, their far side about 12 m out
+                              -- and the two barrels up to 14 m: still inside the 15 m kept clear of trees (RADIUS + CLEAR_TREE)
+                              -- and the 17 m kept clear of a road, so the radius, and with it every chosen spot, stays as it was
     CLEAR_BUILDING_M = 18,    -- open ground between the camp's edge and any building's footprint (any owner)
     CLEAR_ROAD_M = 6,         -- ... and a road's edge (a camp beside a road looks right; on it, wrong)
     CLEAR_RIVER_M = 20,
@@ -71,6 +74,20 @@ Camp.MESH = {
     flag = "/Game/NotStronghold/Buildings/Parts/Flag/flagBig.flagBig",
     wood = M .. "res_firewoodStack_mega.res_firewoodStack_mega",
 }
+-- HOW BIG A PIECE STANDS (2026-12-13). The owner, looking at a real camp: "These tents look like they need upsized."
+-- The same day, 19:31, watched in play: SetActorScale3D({ X = 1.6, Y = 1.6, Z = 1.6 }) on the three tent pieces of the
+-- standing camp; three scaled, no error, the game stayed up. So the CALL is made once in play; how 1.6 LOOKS is the
+-- owner's to judge, and this is the one number to change (a kind not named here stands at the game's own size, 1;
+-- all three at 1 makes no call at all). The layout pushes the tents and their barrels outward by the largest of
+-- these numbers, so that bigger tents swallow neither the sitting logs nor each other. A camp that stood before
+-- this number was written, or before it was changed, gets it at the module's next look (Camp.rescale).
+-- TO LOOK AT: the tents against a villager and a house door (a man should be able to walk in upright; a tent should
+-- not stand taller than a burgage house); five tents side by side with a gap between them; the logs free round the
+-- fire; the barrels beside their tents and not inside them; nothing floating above or sunk into sloping ground.
+Camp.SCALE = { tentA = 1.6, tentB = 1.6, tentC = 1.6 }
+function Camp.scaleOf(kind) return tonumber(Camp.SCALE[kind]) or 1 end
+-- how far the tents' ring is pushed outward: the largest tent scale (never inward)
+function Camp.spread() return math.max(1, Camp.scaleOf("tentA"), Camp.scaleOf("tentB"), Camp.scaleOf("tentC")) end
 local NAMES = { [3] = "houses", [8] = "houses", [60] = "houses", [484] = "houses", [4] = "logging camp", [6] = "trading post",
     [13] = "marketplace", [14] = "hunting camp", [18] = "sawpit", [21] = "well", [26] = "communal oven", [31] = "sheep farm",
     [32] = "charcoal kilns", [34] = "church", [36] = "forager's hut", [37] = "tavern", [42] = "stone gatherers' camp",
@@ -146,18 +163,23 @@ end
 -- The camp's pieces round (0,0), facing the fire. n tents (2..5). seed: a number (the band's name hashed).
 -- Offsets in cm, yaw in degrees (world yaw = base + yaw). Spacing copied from the game's hunting camp
 -- (tents 3 m out, logs 1-2 m from the fire, barrels by a tent), stretched for a company. (Approved by the user.)
+-- 2026-12-13: each piece carries its scale (Camp.SCALE), and the tents' ring with the two barrels is pushed outward
+-- by the largest tent scale f (Camp.spread): r = (520..599) * f. At f = 1.6: 832..958 cm, so that five tents on the
+-- 200 degree arc stand 5.7 m apart or more where they stood 3.6 m apart (the same gap for a tent 1.6 times as wide),
+-- and a tent's near side is about 5.9 m from the fire where the logs sit at 1.7 m. With f = 1 it is the old layout.
 function Camp.layout(n, seed, faceYaw)
     n = math.max(2, math.min(5, math.floor(n or 3)))
     seed = seed or 0
     faceYaw = faceYaw or 0                      -- the side that looks at the village (the flag stands there)
+    local f = Camp.spread()
     local p = { { kind = "fire", dx = 0, dy = 0, yaw = seed % 360 } }
     local tents = { "tentA", "tentB", "tentC", "tentA", "tentB" }
     for i = 1, n do
         local a = faceYaw + 180 + (i - (n + 1) / 2) * (200 / n)     -- an arc on the far side from the village
-        local r = 520 + (seed + i * 37) % 80
+        local r = (520 + (seed + i * 37) % 80) * f
         local x, y = r * math.cos(math.rad(a)), r * math.sin(math.rad(a))
-        p[#p + 1] = { kind = tents[i], dx = math.floor(x), dy = math.floor(y), yaw = math.floor(a + 180 + ((seed + i) % 20) - 10) }  -- door to the fire
-        if i <= 2 then p[#p + 1] = { kind = "barrel", dx = math.floor(x * 1.25 + 120), dy = math.floor(y * 1.25), yaw = (seed * 7 + i * 50) % 360 } end
+        p[#p + 1] = { kind = tents[i], dx = math.floor(x), dy = math.floor(y), yaw = math.floor(a + 180 + ((seed + i) % 20) - 10), scale = Camp.scaleOf(tents[i]) }  -- door to the fire
+        if i <= 2 then p[#p + 1] = { kind = "barrel", dx = math.floor(x * 1.25 + 120 * f), dy = math.floor(y * 1.25), yaw = (seed * 7 + i * 50) % 360 } end
     end
     for i = 1, 3 do
         local a = faceYaw + i * 120 + seed % 40
@@ -473,6 +495,7 @@ Camp.worldNow = worldNow
 local function forgetOldWorld(key)
     if key and S.worldKey ~= key then
         S.camps, S.test, S.pick, S.worldKey, S.looks = {}, nil, nil, key, 0
+        S.show = nil
         S.testSite, S.testActor, S.noTentUntil = nil, nil, nil
         return true
     end
@@ -481,7 +504,9 @@ end
 Camp.forgetOldWorld = forgetOldWorld
 
 -- one piece: a plain StaticMeshActor with one of the game's meshes. Returns { path, mesh, x, y } or nil and why.
-function Camp.spawnPiece(world, meshPath, x, y, z, yaw)
+-- scale (a number; nil or 1: the mesh's own size): SetActorScale3D right after the mesh is set (see Camp.SCALE);
+-- the piece's record then carries it ({ ..., scale = 1.6 }), which is how Camp.rescale knows it has been done.
+function Camp.spawnPiece(world, meshPath, x, y, z, yaw, scale)
     local SMA = classOf("/Script/Engine.StaticMeshActor")
     local mesh = classOf(meshPath)                         -- StaticFindObject: only if already loaded
     if not SMA then return nil, "no StaticMeshActor class" end
@@ -493,10 +518,11 @@ function Camp.spawnPiece(world, meshPath, x, y, z, yaw)
         local c = a.StaticMeshComponent
         c:SetMobility(2)                                   -- Movable: a registered Static component refuses a new mesh
         c:SetStaticMesh(mesh)
+        if scale and scale ~= 1 then a:SetActorScale3D({ X = scale, Y = scale, Z = scale }) end   -- (it grows from its own foot: the place stays)
         a:SetActorEnableCollision(false)                   -- cursor, camera and unit traces pass through
     end)
     if not ok then pcall(function() a:K2_DestroyActor() end); return nil, tostring(e) end
-    return { path = p, mesh = meshPath, x = math.floor(x), y = math.floor(y) }
+    return { path = p, mesh = meshPath, x = math.floor(x), y = math.floor(y), scale = (scale and scale ~= 1) and scale or nil }
 end
 
 -- The actor of a piece, only when it is certainly ours: in this world, a plain StaticMeshActor that is not a
@@ -516,6 +542,35 @@ local function pieceActor(rec, piece)
     end)
     return mine and a or nil
 end
+-- A camp of ours that stands from before Camp.SCALE was written or changed (the plugin's file was loaded again
+-- while it stood): each piece whose record does not carry the scale its mesh should have gets it now. Only on an
+-- actor pieceActor proves to be ours (its mesh and its place: a scale changes neither, so the proof holds before
+-- and after). The places stay as they were pitched. Decided from the records alone, with no read of the game: a
+-- piece once set says so in its record; setting the same number twice changes nothing. Returns how many were set.
+local function scaleByMesh()
+    local by = {}
+    for kind, path in pairs(Camp.MESH) do by[path] = Camp.scaleOf(kind) end
+    return by
+end
+function Camp.rescale(rec)
+    if type(rec) ~= "table" then return 0 end
+    local sig = Camp.scaleOf("tentA") .. "/" .. Camp.scaleOf("tentB") .. "/" .. Camp.scaleOf("tentC")
+    if rec.scaled == sig then return 0 end                  -- (looked at before with these numbers: nothing is looked up)
+    local by, n, left = scaleByMesh(), 0, 0
+    for _, p in ipairs(rec.pieces or {}) do
+        local want = by[p.mesh] or 1
+        if (tonumber(p.scale) or 1) ~= want then
+            local a = pieceActor(rec, p)
+            if a and pcall(function() a:SetActorScale3D({ X = want, Y = want, Z = want }) end) then
+                p.scale = want ~= 1 and want or nil
+                n = n + 1
+            elseif a then left = left + 1 end              -- (the call failed: tried again at the next look)
+        end
+    end
+    if left == 0 then rec.scaled = sig end
+    if n > 0 then log("tents of a standing camp set to the size of Camp.SCALE: " .. n .. " pieces") end
+    return n
+end
 local function standingCount(rec)
     local n = 0
     for _, p in ipairs(type(rec) == "table" and rec.pieces or {}) do if pieceActor(rec, p) then n = n + 1 end end
@@ -533,6 +588,7 @@ end
 function Camp.strike(name)
     local rec = S.camps[name]
     S.camps[name] = nil
+    if S.show == name then S.show = nil end
     return strikeRec(rec)
 end
 -- every camp the mod made this session (the bands' and the test camp); the widgets go too
@@ -564,9 +620,10 @@ local function pitchRec(site, nTents, seed, title)
     for _, piece in ipairs(Camp.layout(nTents, seed, site.faceYaw)) do
         local x, y = site.x + piece.dx, site.y + piece.dy
         local z = Camp.ground(world, x, y) or site.z
-        local p, why = Camp.spawnPiece(world, Camp.MESH[piece.kind], x, y, z, (piece.yaw or 0))
+        local p, why = Camp.spawnPiece(world, Camp.MESH[piece.kind], x, y, z, (piece.yaw or 0), piece.scale)
         if p then rec.pieces[#rec.pieces + 1] = p else rec.lastWhy = why end
     end
+    rec.scaled = Camp.scaleOf("tentA") .. "/" .. Camp.scaleOf("tentB") .. "/" .. Camp.scaleOf("tentC")   -- (see Camp.rescale)
     return rec
 end
 function Camp.pitch(name, site, nTents, seed, title)
@@ -575,6 +632,46 @@ function Camp.pitch(name, site, nTents, seed, title)
     local rec = pitchRec(site, nTents, seed, title)
     S.camps[name] = rec
     return #rec.pieces, rec.lastWhy
+end
+-- ---------------------------------------------------------------- a camp put up to be looked at (steps camp_show / camp_hide)
+-- ONE camp, pitched by Camp.pitch (the proven builder) at a spot chosen as for a real visit, under a band's name,
+-- its record marked test = true. It is nobody's visit: there is no entry for it in the companies' records (L.camp),
+-- so no arrival message, no trade, no followers, no hire, no day of leaving and nothing in the save follow from it.
+-- The module's look leaves it standing (it would strike any other camp without a visit) until a real camp is
+-- wanted: then it gives way. The mouse finds it like any camp (the hover card); a click opens nothing.
+function Camp.shown()
+    local name = S.show
+    local rec = name and S.camps[name] or nil
+    if type(rec) == "table" and rec.test == true and rec.world == S.worldKey then return name, rec end
+    return nil
+end
+function Camp.isTest(name) local rec = S.camps[name]; return type(rec) == "table" and rec.test == true end
+-- a camp of a real visit that stands now, or a spot being chosen for one: its band's name, else nil
+function Camp.realStanding()
+    for name, rec in pairs(S.camps) do
+        if not rec.test and rec.world == S.worldKey and #(rec.pieces or {}) > 0 then return name end
+    end
+    return S.pick and S.pick.name or nil
+end
+function Camp.show(name, site, nTents, seed, title)
+    forgetOldWorld(worldNow())
+    if Camp.realStanding() then return 0, "a real camp stands" end
+    if Camp.shown() then return 0, "a camp put up to be looked at stands already" end
+    if S.camps[name] then return 0, "a camp stands under that name" end
+    local n, why = Camp.pitch(name, site, nTents, seed, title)
+    local rec = S.camps[name]
+    if n == 0 then S.camps[name] = nil; return 0, why or "no piece could be put up" end
+    rec.test = true
+    rec.site.faceYaw = site.faceYaw
+    S.show = name
+    return n, why
+end
+-- strikes exactly that camp: returns how many pieces came down and its band's name, or nil when none stands
+function Camp.hide()
+    local name = Camp.shown()
+    if not name then S.show = nil; return nil end
+    S.show = nil
+    return Camp.strike(name), name
 end
 
 -- ---------------------------------------------------------------- the module's look (called from mod_companies' tick)
@@ -598,10 +695,16 @@ function Camp.update(w, L, hash, titleOf)
     S.looks = (S.looks or 0) + 1
     local regionKey = w.region:GetFullName()
     -- what is no longer wanted comes down (a band gone from the records, hired, barred, past its day, or moved)
+    local realWanted = false
+    for _, cp in pairs(L.camp) do if wanted(cp, w.day) then realWanted = true end end
     for name, rec in pairs(S.camps) do
         local cp = L.camp[name]
         local why = nil
-        if not cp then why = "gone"
+        if rec.test then
+            -- the camp put up to be looked at (the step camp_show) is no band's visit: it stays until a real camp is
+            -- wanted, then it goes without a word (no event: nothing is written or told about it)
+            if realWanted then Camp.strike(name); log("the camp put up to be looked at gave way to a real camp") end
+        elseif not cp then why = "gone"
         elseif not wanted(cp, w.day) then why = cp.hired and "hired" or (cp.barred and "barred" or "left")
         elseif type(cp.site) ~= "table" or cp.site.failed or not sameSite(rec, cp.site) then why = "moved" end
         if why then
@@ -609,6 +712,8 @@ function Camp.update(w, L, hash, titleOf)
             ev[#ev + 1] = { kind = "struck", name = name, why = why, pieces = n }
         end
     end
+    -- a camp that stands from before the tents' size was written or changed gets it now (records only: see Camp.rescale)
+    for _, rec in pairs(S.camps) do pcall(Camp.rescale, rec) end
     -- a choice in progress: its next piece
     local P = S.pick
     if P then
@@ -1018,6 +1123,8 @@ Camp.STEPS = {
     { "camp_strike_test", "PROVEN: K2_DestroyActor on the test actor" },
     { "camp_full", "PROVEN: the whole camp at the spot (about 12 pieces), as a test camp the module leaves alone" },
     { "camp_strike", "PROVEN: take the test camp down" },
+    { "camp_show", "proven calls only (go): ONE camp to look at, pitched by the proven builder at the spot a real visit would use (chosen now, as for a welcomed band), under a band's name: { company = '...' } (else the first of the game's offer). No visit: no message, no deals, no leaving day, nothing in the save. Refused while a real camp stands or is wanted. Without go: what it would pitch and where" },
+    { "camp_hide", "proven call (go): strikes exactly the camp of camp_show. Without go: which camp stands and where" },
     { "camp_hover", "read only: the camp under the mouse now, each camp's middle and radius on the screen, the cursor and UI mode" },
     { "camp_dialog", "proven calls only: open a camp's dialog as a click would: { company = '...' } (else the first camp standing)" },
     { "camp_dialog_close", "proven calls only: close the camp's dialog and the hover card" },
@@ -1126,7 +1233,7 @@ function Camp.step(args)
         if S.test then strikeRec(S.test); S.test = nil end
         slog("the whole camp at " .. site.x .. "," .. site.y)
         S.test = pitchRec(site, tonumber(args.tents) or 3, 7, "test camp")
-        return { ok = #S.test.pieces > 0, pieces = #S.test.pieces, lastWhy = S.test.lastWhy, words = Camp.words(site) }
+        return { ok = #S.test.pieces > 0, pieces = #S.test.pieces, lastWhy = S.test.lastWhy, words = Camp.words(site), tentScale = Camp.SCALE }
     elseif step == "camp_strike" then
         local n = strikeRec(S.test)
         S.test = nil
