@@ -1,133 +1,164 @@
 # Masterwork
 
-**Manor Lords, finished.** A large mod that fills in what early access left open: people who get better at their
-trade, a retinue worth keeping alive, lords who answer their letters and fight by your rules, village events, weather
-that can ruin a harvest, and dozens of repairs to things the game leaves half done.
+**Manor Lords, finished.** One mod pack that picks up what early access left lying: the padlocked skill buttons,
+the dead buttons on the claim card, the summary screen that says "Work in progress", the lords you can barely write
+to. Then it goes on: people who grow into their trade, village events that ask for your decision, weather worth
+preparing for, and wars the other side has to pay for too.
 
 ![The retinue screen with the mod's skill tree, a retainer's rank, experience and service record](../docs/images/retinue-screen.jpg)
 
-*The game's own retinue screen, with what the mod adds: a rank and experience bar, a four-tier skill tree, and each
-retainer's record (days served, battles survived, comrades lost, and what his quirk does).*
+*The game's own retinue screen. The sixteen skill buttons are padlocked in the game, with nothing behind them. Here
+they are a four-tier skill tree, and each retainer has a rank, an experience bar and a service record.*
 
 In a medieval guild a journeyman became a master by handing in one finished piece that proved the craft: the
 masterwork. That is the aim here.
 
-It comes as thirty parts, with five more you can switch on. Each does one thing, each has its own switch on a **Mods** page in the game's menu, and each
-can be used without the others. Take all of it, or only the part you came for.
+Everything shows up inside the game's own screens: its panels, its tooltips, its letter screen, its event messages.
+Nothing pops up in a window of the mod's own. It comes as 41 parts, each with its own switch on a **Mods** page in
+the game's menu: 27 are at work in your game today and 14 are still [in the workshop](#still-in-the-workshop).
 
-> **Status: work in progress, no release yet.** Parts are built and tested one at a time in a live game. Most are
-> switched on. A few only watch and reckon until they are proven, and they are marked below. Nothing here changes
-> the game's own files, and the mod's records travel with each save.
+> **Status: work in progress, no release yet.** Parts are built and tested one at a time in a live game, and a
+> part's new game call stays switched off until it has been watched working in play. Nothing here changes the game's
+> own files, and the mod's records travel with each save.
+
+## What the game left unfinished, finished here
+
+Manor Lords is in early access, and it shows in places: a button that does nothing, a heading with nothing under
+it, a number the game counts and never uses. These are the ones the mod completes today.
+
+| In the game | With Masterwork |
+|---|---|
+| The retinue screen has sixteen skill buttons, all padlocked, with nothing behind them. | A skill tree of four tiers. A tier opens as the retinue's shared experience grows; you pick one skill of three in each. |
+| Retainers earn experience in battle. The game neither saves it nor uses it. | It is kept with the save, becomes a bonus in the fight, and gives each man a rank: Recruit, Seasoned, Hardened, Champion. |
+| The retinue screen has a heading, "Defeated foes", with nothing under it. | A retainer's record stands there: experience, days served, battles survived, his training and what his quirk does. |
+| Retainers have quirks, 53 of them, shown as a name. None does anything. | Thirty change how the man fights. A berserker hits harder and guards worse; a keen eye shoots better. |
+| When another lord claims your land, the claim card shows two buttons that do nothing. | Both act: refute the claim with King's Favor, or pay silver to have it withdrawn. Each is dimmed when a click would do nothing. |
+| The summary screen at the end of a game says "Work in progress". | The story of your game: how it ended, the days it turned on, the numbers, and what would have helped. |
+| The "Royal Tax increased" message is a title over an empty box. | It says what the Crown now expects and when, and comes at most twice a year. |
+| The letter screen has a "Current relations" line that stays empty. | It shows where you stand with that lord, as a number and a word from "bitter" to "devoted". |
+| Under 20% approval families start to leave. The game writes one line in the log and plays no sound. | The game's own alarm for families leaving is played, at that mark and each time a family goes. |
+| Each workplace counts an expertise number as it works. Nothing reads it. | Five ranks, Novice to Master, kept for each person, with real effects on speed, waste and yield. |
+| The hunting and fishing reserve is set once, when you settle, and never looked at again. | It is kept in step with the size of the herd or pond, so neither is taken to nothing. |
+| Lose your last logging camp with no timber in store, and there is no way back. | The village event "Deadwood" offers one. |
+| Some lines of the log, three reasons in the approval list and a tick box in the tutorial show a bare code name or nothing. | They have their words. And after "Yield" a building's panel now names the goods, which on a smallholding is the only place that says what it grows. |
+| ALT is not on the Controls page and cannot be moved to another key. | A key of your choice stands in for ALT. |
+
+Still to come, and not claimed yet: the three buildings the game hides as unfinished (firewood cart, food cart,
+dyer's workshop), gingerbread that nobody bakes, the unnamed tabs of the castle planner, and an upgrade for the
+hunting camp. See [Still in the workshop](#still-in-the-workshop).
 
 ## What you get
 
-Everything shows up inside the game's own screens: its panels, its letter screen, its event messages.
-
 ### People who learn their trade
 
-<img src="../docs/images/farmhouse-panel.jpg" alt="A farmhouse panel whose title line reads Novice 14 of 100" width="415" align="right">
+<img src="../docs/images/people-tab.jpg" alt="A storehouse panel: the title line reads Apprentice 161 of 200, and the People tab shows each worker's rank and time in the trade" width="415" align="right">
 
 - **Worker experience.** Every villager earns experience in the trade they work at and rises through five ranks,
   from Novice to Master. Skilled hands craft and walk faster, waste less and grow more. The skill belongs to the
-  person: it moves with them, and a child who takes up a parent's trade starts with a share of it. A building's
-  title line shows its crew's rank and progress ("Novice 14 of 100"), and the People tab shows each family's rank.
+  person: it moves with them, and a child who takes up a parent's trade starts with a share of it.
+  *On screen:* a workplace's title line shows its crew ("Journeyman 245 of 300"). Its People tab shows each
+  person's rank and time in the trade, the crew's bonus ("Crafting Speed: +6%") and the next rank
+  ("Expert at 300 (55 to go)"). The game's Labor Speed and Efficiency tooltips get a "Rank" row.
 - **Ox driving.** Ploughing with an ox is its own skill. A beginner's ox balks and stops now and then; a master's
-  never does, and walks a little faster.
-- **A villager's card.** Pick the magnifying glass and click a person (or press Ctrl+K): a card with their family,
-  work and rank, home, needs and life story, and the camera follows them through their day.
+  never does, and walks a little faster. The People tab names the driver ("Apprentice ox driver").
+- **A villager's card.** Click a person with the magnifying glass, or press Ctrl+K: the camera follows them
+  through their day and a card tells who they are. Their family, their work and rank, their home, what they are
+  doing and carrying, whether the household has food, firewood and clothes, how long they have lived here, and a
+  line of their own ("The hearth is cold. We need firewood."). A button at the foot of the screen stops following.
 - **A life journal.** The mod writes down each villager's life as it happens: when they came, their work and home,
-  hunger and sickness, new ranks, who left. The card reads from it.
+  hunger and sickness, storms weathered, new ranks. The card reads from it.
 
 <br clear="right">
 
-<!-- PICTURE WANTED: the villager card. A villager in the village with the card open beside them, showing name,
-family, trade and rank, home, and the line they say at the foot; the "Stop following" button at the bottom centre
-of the screen should be in the shot. -->
+![A villager in the lane with her card open: family, home, what she is doing, and a line of her own](../docs/images/villager-card.jpg)
+
+*A villager's card, in a town in its seventh year. The storehouse panel above is from the same town: a journeyman
+and two apprentices, and what the next rank will bring.*
 
 ### Fields, woods and game
 
 - **Farmhouse fields.** Tell a farmhouse which fields are its own. Place its work area, made small, on a field to
-  add it; do the same again to take it off. The farmhouse then keeps to those fields.
-- **Sustainable hunting and fishing.** Keeps the game's own hunting and fishing reserve sensible for the size of
-  your town, so a herd or pond is never taken to nothing. Nobody is paused: hunters and fishers stop at the
-  reserve, as the game has them do.
-- **Busier foresters.** Foresters dig each planting hole faster, so a hut plants more saplings in a day.
-- **Hidden herds** *(experimental)*. While a village is young, rumours tell of hares in the woods nearby. Find
-  them, and your hunting camp hunts them for Small Game through the first year.
+  add it; do the same again to take it off. The panel counts them ("Own fields: 2 of 5") and the People tab lists
+  them with crop and size.
+- **Sustainable hunting and fishing.** Hunters and fishers stop at the game's own reserve; the mod keeps that
+  reserve sensible as the herd or pond changes. A hunting camp's People tab shows it: "11 of 18 animals. Hunting
+  stops at 11".
+- **Busier foresters.** Foresters dig each planting hole in three strokes, not five, so a hut plants more saplings
+  in a day.
+- **Hidden herds** *(experimental)*. While a village is young, rumours tell of hares in the woods nearby. Send
+  someone to find them, and your hunting camp hunts them for Small Game through the first year.
 
 ### A retinue worth keeping alive
 
-The game gives retainers experience in battle, then neither saves it nor uses it. The mod does both.
-
-- **Experience and rank.** Experience is kept and becomes a bonus in the fight, and a rank: Recruit, Seasoned,
-  Hardened, Champion.
-- **A skill tree.** Four tiers open as the retinue's shared experience grows. One skill a tier, your choice, picked
-  by clicking the slot on the retinue screen.
-- **Training.** Melee and archery training grow with time, faster while the retinue is rallied and after each
-  battle.
-- **Quirks that matter.** Thirty of the game's 53 quirks now do something. A berserker hits harder and guards
-  worse; a keen eye shoots better.
-- **Service records.** Every retainer has a record of days served, battles and fallen comrades, and long service
-  can change the man: a veteran after five battles, a coward after fleeing twice.
+- **Experience and rank.** A retainer's experience is kept and counts in the fight, up to +30% attack and defence
+  for a Champion.
+- **A skill tree.** Four tiers: Drill, Tactics, Arms, Household. They open at 25, 60, 150 and 300 points of the
+  retinue's shared experience. One skill a tier, your choice, picked by clicking its slot.
+- **Training.** Melee and archery training grow with time, faster while the retinue is rallied and after a battle.
+- **Quirks that matter.** Thirty of the game's 53 quirks now do something, and the screen says what.
+- **Service records.** Days served, battles survived, comrades lost. Long service can change the man: a veteran
+  after five battles, a coward after fleeing twice.
 
 ### War on equal terms
 
-- **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one it lets
-  off. Here the baron has a purse of coin he earned from the regions he holds and pays his hired companies what you
-  would pay; a company he cannot pay holds back in battle, then leaves him. When you are outnumbered your men fight
-  harder. On another lord's region the map panel has a "Buy off his hired men" button.
-- **Hungry armies.** Another lord's squads in the field need food every day, one for every twenty men: hungry,
-  they fight worse, and his starving hired squads go home.
-- **Provisions** *(experimental)*. The same ration rule for your own rallied squads. Today it only keeps the
-  reckoning: your men are not yet made to go hungry. The numbers you set here are the ones the other lords'
-  armies already live under.
-- **Claims.** When another lord claims your land, the card's two dead buttons now work: refute the claim with
-  King's Favor, or pay him silver to withdraw it. And a third way to claim a region yourself: **By the sword**, for
-  a region where your own rallied squad stands, without spending Influence.
+The aim: the other lords play by your rules. Same coin, same food, same limits.
 
-<!-- PICTURE WANTED: the map's region panel on another lord's region, showing the game's two claim buttons with
-"By the sword" and "Buy off his hired men" beside them, and the tooltip of one of the two open. -->
+- **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one it lets
+  off. Here the baron has a purse, filled by the regions he holds, and pays his hired companies what you would
+  pay. A company he cannot pay holds back in battle, then leaves him. When you are outnumbered your men fight
+  harder. On another lord's region the map panel gets a button, **Buy off his hired men**; its tooltip shows his
+  coin, his food and the men each side has under arms.
+- **Hungry armies.** Another lord's squads in the field need food every day, one for every twenty men. Hungry,
+  they fight worse, and his starving hired squads go home.
+- **One militia limit for everybody.** A setting, "Militia squads a lord may raise", from 3 to 12. It starts at 6,
+  the game's own number, and the same number holds for you and for every other lord.
+- **Claims.** Besides the two repaired buttons on the claim card, a third way to claim a region yourself:
+  **By the sword**, for a region where your own rallied squad stands, without spending Influence.
+
+<!-- PICTURE: the map's region panel on another lord's region, with "By the sword" and "Buy off his hired men"
+and one tooltip open. -->
 
 ### Lords and hired swords
 
-- **Lords and letters.** In the game the other lords never read their letters. Here they answer within days, by
-  their character and by what has passed between you, and now and then they write first. The letter screen gains
-  new paragraphs: gifts, feasts, loans, oaths of peace, apologies, insults, a marriage tie. Its empty "Current
-  relations" line shows where you stand, and your good name follows you from lord to lord.
-- **Travelling companies.** Now and then a mercenary company camps near your village for a week or so. Welcome it
-  and its quartermaster trades with you, its camp followers offer their services, and camp life spills into the
-  village. Click the tents to visit. The company remembers how you treated it, and some are not as honest as they
-  look.
+- **Lords and letters.** In the game a lord answers your greeting and then has little more to say. Here the
+  letter screen gains new paragraphs: gifts, feasts, loans, oaths of peace, apologies, insults, news, a marriage
+  tie, a word for or against a third lord. Each says what it costs and does. The lords answer within days, by
+  their character and by what has passed between you, and now and then they write first. Your good name follows
+  you from lord to lord.
+- **Travelling companies.** Now and then a mercenary company makes camp at the edge of your village for a week or
+  so: tents, a fire, a flag. Click the tents to visit. Welcome it and its quartermaster trades with you, its camp
+  followers offer their services (a surgeon for your retainers, a smith, a preacher), and camp life spills into
+  the village in some thirty small events. You can hire it through the game's own mercenary screen. It remembers
+  how you treated it, and some are not as honest as they look.
 
-<!-- PICTURE WANTED: the letter screen, with a lord's answer on the left, two or three of the mod's paragraphs in
-the list (a gift, an oath of peace), and the "Current relations" line filled in with the number and its word. -->
+![The letter screen: new paragraphs for a gift, a feast and a loan, and the Current relations line filled in](../docs/images/letter-screen.jpg)
 
-<!-- PICTURE WANTED: a company's camp at the edge of the village (tents, campfire, flag) with its hover card or its
-camp dialog open, showing the band's name, its price and the Trade / Camp followers / Hire buttons. -->
+*The game's letter screen. The first paragraph in the list is the game's own; the gift, the feast, the loan and the
+two about a voice at court are new. On the right, "Current relations", which the game leaves empty.*
+
+<!-- PICTURE: a company's camp at the village edge with its camp dialog open (Trade, Camp followers, Hire). -->
 
 ### A village with a life of its own
 
 - **Village events.** Every month or two something happens and asks for your decision: a pedlar at the gate,
-  pilgrims, a poacher, wolves, a pot of old coin. There are more than 150 in the deck. Each is a choice with a
-  cost, shown as one of the game's own event messages; some are gambles, and some only follow a storm.
-- **Help in a lean year.** When food runs short the reeve may offer a hunting party to the far woods, or ask
-  leave to hunt a resting herd a little deeper.
-- **A rescue for the town with no timber.** Lose your last logging camp with no timber left and the game has no
-  way out. The event "Deadwood" gives you one.
-- **An alarm when people leave.** The game has an alert for families leaving and never plays it. The mod plays it
-  when a region's approval falls under 20%, the mark where families begin to leave, and each time a family goes.
-- **The story of your game.** When a game ends, the summary screen says "Work in progress". The mod puts the story
-  there instead: how it came to that end, the days it turned on, and what would have helped.
+  pilgrims on the road, a poacher taken, wolves in the hills, a pot of old coin. There are 165 in the deck. Each
+  comes as one of the game's own messages with two answers, and each answer says what it costs and brings
+  ("Buy his tools (-25 Silver, +5 Tools)"). Some are gambles and say so. Some only follow a storm.
+- **Time to think.** An event you have not answered waits, and a small bar at the top left of the screen keeps
+  count: "Midsummer fires, 26 days left to answer".
+- **Help in a lean year.** When food runs short the reeve may offer a hunting party to the far woods, and you can
+  watch the hunters walk out.
+- **An alarm when people leave**, **a way out of the town with no timber** and **the story of your game**, all
+  three from the table above.
 
-<!-- PICTURE WANTED: one village event as the game's own event message, with its title, the text and the two
-answers, each answer showing what it costs and brings. "A pedlar at the gate" would do. -->
+<!-- PICTURE: a village event with its two priced answers. -->
 
-<!-- PICTURE WANTED: the end-of-game summary screen after a defeat, with the mod's story where the game says
-"Work in progress": how it ended, the days it turned on, the numbers. -->
+<!-- PICTURE: the end-of-game summary screen with the story. -->
 
 ### Weather that matters
 
-Seven calamities, each in its season, each with a warning a day or more ahead that says what to prepare:
+Seven calamities, each in its season, each with a warning a day or more ahead that says how ready you are ("A
+well is within reach of 31 of your 40 buildings that can burn"):
 
 | | |
 |---|---|
@@ -139,22 +170,31 @@ Seven calamities, each in its season, each with a warning a day or more ahead th
 | **The great frost** | Firewood burns fast |
 | **A late frost** | Kills young shoots on fields sown early |
 
-You choose the level: Off, Harsh, Brutal or Extreme. It starts at Harsh, where the weather kills nobody. On the
-harder settings a whole year can turn against you. Losses are capped, and every calamity and every kind of damage
-has its own switch.
+The sky is made to match: rain, snow, a darker day, fog, trees thrashing in the wind. Outdoor work stops, people
+run for home in the worst of it, and afterwards a second message counts the cost. Fallen trees leave firewood.
+
+You choose the level: Off, Harsh, Brutal or Extreme. It starts at Harsh, where the weather kills nobody and no
+roof falls. On the harder settings a whole year can turn against you. Losses are capped, and every calamity and
+every kind of damage has its own switch.
 
 - **Weather and pace.** People hurry through rain and storms and walk slowly through heavy snow and thick fog.
-- **Not every effect is open yet.** See [Known limits](#known-limits).
 
-<!-- PICTURE WANTED: a storm over the village with the weather's warning message on screen, the one that says what
-to prepare (for a thunderstorm: how many buildings stand within reach of a well). -->
+![Rain over a darkened village; the log says a great thunderstorm has broken, and a bar at the top left counts the days left to read the warning](../docs/images/storm.jpg)
+
+*A great thunderstorm over the village. Top left: the bars that keep count for a village matter still to answer and
+a warning still to read.*
+
+<img src="../docs/images/storm-warning.jpg" alt="The warning: a well is within reach of 77 of your 158 buildings that can burn" width="560">
+
+*The warning that came the day before, with how ready this town was.*
+
 
 ### Repairs and comfort
 
-- **Tidier messages.** The empty "Royal Tax increased" box gets its words and the new amount, and stops coming
-  back every time. A pile of message scrolls becomes one scroll with a count.
+- **Tidier messages.** The "Royal Tax increased" box gets its words. A pile of message scrolls becomes one scroll
+  with a count, and the empty black picture some messages carry is gone.
 - **A key for ALT.** Hold B, or a key you choose, wherever the game asks for ALT. For keyboards without one.
-- **Missing game texts.** Words where the game shows a bare code name, and after "Yield" on a building's panel the goods it yields (on a smallholding the only place that says what it grows).
+- **Missing game texts.** Words where the game shows a bare code name or nothing.
 - **Your language.** English and 18 more languages, in every part. Only the stories of Tales, which do not begin
   by themselves yet, are in English only.
 
@@ -162,64 +202,86 @@ What each part does in play, with its numbers: [`game/PLAYER_GUIDE.md`](../game/
 
 ## One menu, a switch for each part
 
-<!-- PICTURE WANTED: the Mods page opened from the Escape menu: the list with its tick boxes, three or four parts in
-view with their one-line descriptions, one of them switched off, and a saved template at the top marked "in use". -->
+<!-- PICTURE: the Mods page opened from the Escape menu. -->
 
-**The Mods page.** The game's menu, on the title screen and behind Escape, gets a **Mods** button. It opens a list
-of every part with its name, one line on what it does, its version, and a tick box. Click a line to switch that
-part on or off. It takes effect at once, without a restart, and a part you switch off puts back what it was
-holding: a rested hunting camp is woken, a farmhouse gets its work area back, work the weather had stopped goes
-on. The line also says so when a part has stopped by itself, with the reason. You can save your choice of parts as
-a named template and bring it back later with one click.
+**The Mods page.** The game's menu, on the title screen and behind Escape, gets a **Mods** button. It opens a
+list of every part with its name, one line on what it does, its version, and a tick box. Click a line to switch
+that part on or off. It takes effect at once, without a restart, and a part you switch off puts back what it was
+holding: a farmhouse gets its work area back, work the weather had stopped goes on. The line also says so when a
+part has stopped by itself, with the reason. You can save your choice of parts as a named template and bring it
+back later with one click.
 
 **The Mods tab in Settings.** The game's Settings screen gets a **Mods** tab after its own five. The parts are
-listed there in groups, each with a Show button that opens its settings: tick boxes, sliders and choices,
-drawn with the game's own controls, each with a line on what it does and its default. A change is saved and takes
-effect at once; the few settings that wait for the next start of the game say so. "Back to defaults", pressed
-twice, puts a part back as it came.
+listed there in groups (Village and weather, Work and land, Trade and lords, War, Retinue, Comfort), each with a
+Show button that opens its settings: tick boxes, sliders and choices, drawn with the game's own controls, each
+with a line on what it does. A change is saved and takes effect at once. "Back to defaults", pressed twice, puts
+a part back as it came.
 
-<!-- PICTURE WANTED: the Settings screen on its Mods tab with "Weather" opened: the level choice (Off, Harsh, Brutal,
-Extreme), a few of the calamity tick boxes and one slider, with the help lines under the labels. -->
+![The Settings screen on its Mods tab, with the Weather part opened: the level, the warnings, how often, and a tick box for each calamity](../docs/images/settings-mods-tab.jpg)
 
-Parts are built to stand alone. A few lean on another: the weather's warnings come as village events, so they need
-Village events; the herd or pond line on a hunting camp's People tab is drawn by Worker experience; the retinue
-screen shows skills, training, quirks and records only for the parts that are on.
+*The Mods tab of the game's Settings screen, with Weather opened.*
+
+
+Parts are built to stand alone. A few lean on another: the weather's warnings come as village events, so they
+need Village events; the herd or pond line on a hunting camp's People tab is drawn by Worker experience; the
+retinue screen shows skills, training, quirks and records only for the parts that are on.
 
 ## Still in the workshop
 
-On the Mods page already, with nothing to see in play yet:
+Fourteen parts are on the Mods page with little or nothing to see in play yet. Each waits for its last pieces to
+be watched working in a live game.
 
-- **Tales.** Stories that branch and remember you: a friar with a doubtful relic, a mercenary's goat. The stories
-  are written; nothing of them shows in the game yet.
-- **Unfinished buildings.** Watches the three buildings the game hides as unfinished (firewood cart, food cart,
-  dyer's workshop) and would add one to the build menu once nothing is missing from it. None is complete in this
-  version of the game, so nothing changes.
-- **Unfinished systems report.** A report, read in the editor, on parts of the game that are half built. It
-  changes nothing in play.
+| Part | What it will do | Where it stands |
+|---|---|---|
+| **Carrying between regions** | Send goods from one of your regions to another by cart, from a line on the storehouse's own panel. | Loads travel and arrive; the line on the panel is not drawn yet. |
+| **Supply orders** | Other lords and merchant houses order goods from you, shown on the trading post's panel. | Orders can be made and paid; the panel is not drawn yet. |
+| **Feast days** | The feasts of the year (Midsummer, Lammas and more) ask how the village should keep them. | The question shows; what the answer changes is not switched on. |
+| **Refugees** | Families on the road ask to be taken in. | The question and feeding them work; their arrival does not yet. |
+| **Village scenes** | Villagers gather at the church or the market for a feast, a vigil, a meeting. | A table and a fire can be set and people called. The game calls them back to work within seconds, so no whole scene plays yet. |
+| **Marks on building labels** | A short word under a building's name, such as "Storm damage". | The text shows, in the wrong place. |
+| **Approval rows** | A line of the mod's own in the game's approval list, with its percent. | Works; nothing uses it in play yet. |
+| **Winter feed**, **Orchard harvests** | Sheep that need more in winter; fruit picked in its own weeks. | The numbers can be changed; the effect has not been seen. |
+| **Arms of the fallen** | Weapons and armour of the dead brought home after a battle. | Not tried. |
+| **Rules on the New Game screen** | The pack's main rules as rows on the game's New Game screen. | Not tried. |
+| **Provisions** | The ration rule of the other lords' armies, for your own squads. | Keeps the reckoning; your men are not yet made to go hungry. |
+| **Unfinished buildings** | Opens the three buildings the game hides, and gingerbread at the home bakery. | Nothing is complete in this version of the game. |
+| **Tales** | Stories that branch and remember you: a friar with a doubtful relic, a mercenary's goat. | Twenty-three are written; none begins by itself. |
+| **Unfinished systems report** | A report on the game's half-built parts, read in the editor. | Changes nothing in play. |
 
-On the Mods page, but switched off until you switch them on there, because they are not finished or not proven:
+Two more are listed but switched off until you switch them on:
 
 - **Travelling traders.** A trader from a neighbouring town brings his cart to your trading post for a few days,
-  buys the goods you mark for export and sells goods you do not import. Held back until its last tests are done.
-- **Breeding pens.** An upgrade button on a hunting camp's own panel: the camp breeds hares and releases them
-  nearby, so the herds near it regrow faster. Off unless you switch it on.
+  buys the goods you mark for export and sells goods you do not import.
+- **Breeding pens.** An upgrade button on a hunting camp's own panel, which the game does not give it: the camp
+  breeds hares and releases them nearby.
+
+![A trader's flag beside the trading post, with his card: where he is from, how long he stays, what he has bought so far](../docs/images/travelling-trader.jpg)
+
+*A travelling trader has set up beside the trading post: his flag, and the card you get by pointing at it.*
+
+<img src="../docs/images/breeding-pens.jpg" alt="A hunting camp's panel with the Breeding pens upgrade and its tooltip: what it does and what it costs" width="560">
+
+*The hunting camp's upgrade, on the camp's own panel.*
 
 ## Known limits
 
 - **No release yet.** There is no packaged download. The mod is made for one version of the game, 0.8.117, and
   has been tried on that version only.
-- **Weather.** From the first calamity you get the warning, outdoor work stopping, the change of pace and firewood
-  from fallen trees. Every harsher effect (the sky made to match, fire, lost crops, fallen scaffolding, spoiled
-  stores, deaths) stays locked on an install until it has been tried there once, and today that is a step for the
+- **Weather.** On game version 0.8.117 from Steam the warning, the sky, the stopped work, the pace, the firewood
+  and the spoiled food are open from the start. House fires, lost crops, fallen scaffolding and losses from the
+  stores stay locked on an install until each has been tried there once, and today that is a step for the
   developer, not a menu switch. The falling hailstones themselves are off: they are suspected of crashing the game.
 - **A fair fight** is new and lightly tested. The army the game itself hires for the baron when he stands in a
   challenge comes whatever is in his purse. Another lord's food is counted in his stores but not taken out of
-  them, and his own starving militia only fight worse; only hired squads go home.
-- **Provisions** only keeps the reckoning for your own squads (see above).
+  them, and his own starving militia only fight worse; only hired squads go home. The militia limit is proven on
+  your own army panel; that another lord's own decisions keep to it has not been seen.
 - **Claims.** The "By the sword" button shows; a click that lays a claim has not been tried. The two claim-card
   buttons can only be tried when a lord presses a claim.
+- **The story of your game** has been read as text and not yet seen on a real end screen.
 - **The alarm when people leave** plays the game's own alert; how it looks and sounds in play has not been
   confirmed.
+- **Hidden herds.** A herd's mark can be taken off the paper map, but it still shows in the game's own view, so
+  herds are not hidden yet.
 - **Game updates.** If an update of the game takes away something a part needs, that part switches itself off
   and its line on the Mods page says so.
 - **The player guide** is older than some parts on this page. Where the two differ, this page and the menu's own
@@ -302,11 +364,14 @@ editor each time the game starts.
 | | What it is | Where |
 |---|---|---|
 | **Domesday** | The framework. A UE4SS Lua mod (`DomesdayBridge`) that gives every part the same plugin api: timers on the game thread, game events, records kept per save, settings, commands, translations, and the two menu pages above. Plus a save and scenario editor that runs in the browser ([its own readme](../editor/README.md)). | `game/DomesdayBridge/Scripts`, `editor/src`, `editor/web` |
-| **Masterwork** | The collection: 35 plugins, one part each, built on Domesday. Thirty are switched on from the start. The other five are two unfinished parts from the workshop above and three small samples for people who want to write their own. | `game/DomesdayBridge/plugins` |
+| **Masterwork** | The collection: 46 plugins, one part each, built on Domesday. Forty-one are switched on from the start. The other five are the two unfinished parts named above and three small samples for people who want to write their own. | `game/DomesdayBridge/plugins` |
 
 A plugin is one Lua file that returns a table: its name, its one-line description, its settings, and a `start(api)`
 function. That is all it takes to get a line on the Mods page and rows on the Settings tab. A changed plugin is
 reloaded in the running game within half a minute.
+
+Every new call into the game sits behind a switch in its plugin that stays off until the call has been watched
+working in a live game. That is why a part can be on the Mods page and still do nothing yet.
 
 - [`game/PLUGINS.md`](../game/PLUGINS.md): the plugin api, with a sample plugin.
 - [`game/BRIDGE_GUIDE.md`](../game/BRIDGE_GUIDE.md): how to work on the mod, and the rules that keep the game from
