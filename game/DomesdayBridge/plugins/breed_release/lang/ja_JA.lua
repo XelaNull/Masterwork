@@ -25,4 +25,12 @@ return {
     ["Not at work yet: the mod is still watching how the hares here breed."] = "まだ稼働していません：MODがここの野ウサギの殖え方をまだ見守っています。",
     ["Idle: no herd of hares lives within {m} m of this camp."] = "休止中：この野営地から{m} m以内に野ウサギの群れがいません。",
     ["No herd of hares lives within {m} m of this camp: pens here would stand empty."] = "この野営地から{m} m以内に野ウサギの群れがいません。ここに囲いを作っても空のままです。",
+    [" (breeding pens: the herds are full, the young go to your stores)"] = "（繁殖用の囲い：群れは満杯、子ウサギは貯蔵へ）",
+    ["The herds nearby are full: the young go to your stores."] = "近くの群れは満杯です。子ウサギは貯蔵に入ります。",
+    ["The herds nearby are full, but this region has no finished granary to take the young."] = "近くの群れは満杯ですが、この地域には子ウサギを受け入れる完成した食料庫がありません。",
+    ["Upkeep: {n} Regional Wealth a month while the pens are at work"] = "維持費：囲いが稼働している間、月に地域資産 {n}",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster. If you switch it on, pens whose herds are all full send their young to the granary of the camp's region as Small Game."] = "狩人の野営地は自分のパネルで繁殖用の囲いを購入できる。そこで育った野ウサギにより、その野営地の近くの群れは早く回復する。設定でONにすると、近くの群れがすべて満杯の囲いは、子ウサギを獣肉として野営地の地域の食料庫へ送る。",
+    ["Regional Wealth a month for the upkeep of each camp's pens, on top of their price (0: none), paid by the camp's region in a month when the pens are at work: a herd near the camp is below full, or full pens pay in goods (the switch below). A region that cannot pay leaves that camp's pens empty until it can."] = "各野営地の囲いの維持にかかる月ごとの地域資産。価格とは別です（0：なし）。囲いが稼働している月に、野営地の地域が支払います。稼働しているのは、野営地の近くの群れが満杯でないとき、または満杯の囲いが品物を納めているとき（下のスイッチ）です。支払えない地域では、支払えるようになるまでその野営地の囲いは空のままです。",
+    ["Full pens pay in goods"] = "満杯の囲いは品物を納める",
+    ["When every herd of hares near a camp with pens is full, the young that do not fit go to the granary of the camp's region as Small Game: 2 a month for each such herd, 10 a camp at most. A region with no finished granary gets none. The pens' upkeep is charged in such a month too. Off: full pens do nothing and cost nothing."] = "囲いのある野営地の近くの野ウサギの群れがすべて満杯のとき、収まりきらない子ウサギは獣肉として野営地の地域の食料庫に入ります。そうした群れ1つにつき月に2、野営地1つにつき最大10です。完成した食料庫のない地域には何も入りません。そうした月にも囲いの維持費はかかります。OFF：満杯の囲いは何もせず、費用もかかりません。",
 }

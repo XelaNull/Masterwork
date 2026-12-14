@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Da du gennemsøger fjendens ejendele, finder du et lager af varer. De kunne sendes til dit folk, som helt sikkert har brug for dem, men det er din ret at beholde det.",
     ["Send resources to the nearest town"] = "Send ressourcerne til den nærmeste by",
     ["This belongs to my Treasury now"] = "Dette tilhører nu mit skatkammer",
+    ["Let them settle"] = "Lad dem slå sig ned",
 }

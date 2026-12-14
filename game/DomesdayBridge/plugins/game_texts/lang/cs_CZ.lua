@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Doplňuje slova tam, kde hra ukazuje holý kódový název: řádky záznamu, názvy a popisy.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Dát zaškrtávacímu políčku výukové zprávy vlastní slova hry tam, kde hra ukazuje kódový název.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Pojmenovat tři záložky plánovače hradu tam, kde hra ukazuje kódové názvy.",
+    ["Another lord's settlement has grown: {name}"] = "Osada jiného pána vyrostla: {name}",
+    ["Brushwood"] = "Klestí",
+    ["Vegetables"] = "Zelenina",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Doplňuje slova tam, kde hra ukazuje holý kódový název nebo nic: řádky záznamu, názvy a popisy a také to, čeho se týká Výnos budovy.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Za slovem Výnos na panelu budovy uvádět, co budova dává. U malého hospodářství je to jediné místo, které říká, co se tam pěstuje.",
 }

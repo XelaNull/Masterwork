@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "Tous les signes le disent : ce sera rude.",
     ["The old folk say they have never seen the signs so plain."] = "Les anciens disent n'avoir jamais vu de signes aussi clairs.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Calamités de saison (grands orages, grêle, tempêtes, inondations, sécheresse, fortes gelées), chacune annoncée quelques jours avant ; légères au niveau Rude, mortelles aux niveaux Brutal et Extrême.",
+    ["Brutal"] = "Brutal",
+    ["Extreme"] = "Extrême",
+    ["Harsh"] = "Rude",
 }

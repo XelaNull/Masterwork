@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "Podle všech znamení to bude zlé.",
     ["The old folk say they have never seen the signs so plain."] = "Staří lidé říkají, že tak jasná znamení ještě neviděli.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Sezónní pohromy (velké bouře, krupobití, vichřice, povodně, sucho, tuhé mrazy), každá s varováním několik dní předem; mírné při tvrdém počasí, smrtící při krutém a extrémním.",
+    ["Brutal"] = "Kruté",
+    ["Extreme"] = "Extrémní",
+    ["Harsh"] = "Tvrdé",
 }

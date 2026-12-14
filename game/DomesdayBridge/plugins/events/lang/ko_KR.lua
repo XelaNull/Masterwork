@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "적의 소지품을 뒤지다가 숨겨 둔 물자를 발견했습니다. 물자가 절실히 필요할 백성들에게 보낼 수도 있지만, 그대로 차지하는 것도 영주의 권리입니다.",
     ["Send resources to the nearest town"] = "가장 가까운 마을로 자원을 보낸다",
     ["This belongs to my Treasury now"] = "이제 이것은 내 국고의 것이다",
+    ["Let them settle"] = "정착하게 한다",
 }

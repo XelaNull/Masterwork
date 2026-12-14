@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "种种迹象都说明，这一场来势不轻。",
     ["The old folk say they have never seen the signs so plain."] = "老人们说，他们从没见过这么明白的征兆。",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "应季的灾害（大风暴、冰雹、大风、洪水、干旱、严霜），每一场都提前数天有预警；严酷难度下较轻，残酷与极端难度下会致命。",
+    ["Brutal"] = "残酷",
+    ["Extreme"] = "极端",
+    ["Harsh"] = "严酷",
 }

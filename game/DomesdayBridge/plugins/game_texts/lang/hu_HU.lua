@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Szavakat ad oda, ahol a játék puszta kódnevet mutat: naplósorokat, neveket és leírásokat.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "A játék saját szavainak kiírása az oktatóüzenet jelölőnégyzetére, ahol a játék kódnevet mutat.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "A vártervező három fülének elnevezése, ahol a játék kódneveket mutat.",
+    ["Another lord's settlement has grown: {name}"] = "Egy másik nagyúr települése megnőtt: {name}",
+    ["Brushwood"] = "Rőzse",
+    ["Vegetables"] = "Zöldség",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Szavakat ad oda, ahol a játék puszta kódnevet mutat vagy semmit: naplósorokat, neveket és leírásokat, és azt, hogy egy épület Hozam sora minek a hozamát jelenti.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Egy épület paneljén a Hozam után megnevezi, mit terem. Kisbirtokon ez az egyetlen hely, amely megmondja, mi terem ott.",
 }

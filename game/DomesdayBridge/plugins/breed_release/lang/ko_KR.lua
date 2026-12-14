@@ -25,4 +25,12 @@ return {
     ["Not at work yet: the mod is still watching how the hares here breed."] = "아직 가동 전: 모드가 이곳 산토끼의 번식 양상을 아직 지켜보는 중입니다.",
     ["Idle: no herd of hares lives within {m} m of this camp."] = "쉬는 중: 이 야영지에서 {m} m 안에 사는 산토끼 무리가 없습니다.",
     ["No herd of hares lives within {m} m of this camp: pens here would stand empty."] = "이 야영지에서 {m} m 안에 사는 산토끼 무리가 없습니다. 이곳에 우리를 지어도 비어 있게 됩니다.",
+    [" (breeding pens: the herds are full, the young go to your stores)"] = " (번식 우리: 무리가 가득 참, 새끼는 저장고로)",
+    ["The herds nearby are full: the young go to your stores."] = "근처 무리가 가득 찼습니다. 새끼는 저장고로 갑니다.",
+    ["The herds nearby are full, but this region has no finished granary to take the young."] = "근처 무리가 가득 찼지만, 이 지역에는 새끼를 받을 완성된 식량 비축고가 없습니다.",
+    ["Upkeep: {n} Regional Wealth a month while the pens are at work"] = "유지비: 우리가 가동 중인 동안 매달 지역 자산 {n}",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster. If you switch it on, pens whose herds are all full send their young to the granary of the camp's region as Small Game."] = "사냥 야영지는 자기 패널에서 번식 우리를 살 수 있다. 그곳에서 기른 산토끼 덕분에 야영지 근처의 무리가 더 빨리 회복된다. 설정에서 켜면, 근처 무리가 모두 가득 찬 우리는 새끼를 소형 사냥감으로 야영지가 속한 지역의 식량 비축고에 보낸다.",
+    ["Regional Wealth a month for the upkeep of each camp's pens, on top of their price (0: none), paid by the camp's region in a month when the pens are at work: a herd near the camp is below full, or full pens pay in goods (the switch below). A region that cannot pay leaves that camp's pens empty until it can."] = "각 야영지 우리의 유지에 드는 월간 지역 자산. 가격과는 별도입니다(0: 없음). 우리가 가동 중인 달에 야영지가 속한 지역이 지불합니다. 가동 중이란 야영지 근처의 무리가 가득 차지 않았거나, 가득 찬 우리가 물품을 내는 경우(아래 스위치)입니다. 지불할 수 없는 지역은 지불할 수 있을 때까지 그 야영지의 우리를 비워 둡니다.",
+    ["Full pens pay in goods"] = "가득 찬 우리는 물품을 낸다",
+    ["When every herd of hares near a camp with pens is full, the young that do not fit go to the granary of the camp's region as Small Game: 2 a month for each such herd, 10 a camp at most. A region with no finished granary gets none. The pens' upkeep is charged in such a month too. Off: full pens do nothing and cost nothing."] = "우리가 있는 야영지 근처의 산토끼 무리가 모두 가득 차면, 들어갈 자리가 없는 새끼는 소형 사냥감으로 야영지가 속한 지역의 식량 비축고에 들어갑니다. 그런 무리 하나마다 매달 2, 야영지 하나당 최대 10입니다. 완성된 식량 비축고가 없는 지역은 아무것도 받지 못합니다. 그런 달에도 우리의 유지비는 청구됩니다. 끄기: 가득 찬 우리는 아무 일도 하지 않고 비용도 들지 않습니다.",
 }

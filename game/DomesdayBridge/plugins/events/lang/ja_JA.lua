@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "敵の持ち物を調べていると、隠された物資が見つかった。それを必要としているに違いない民のもとへ送ることもできるが、手元に置いておくのもあなたの権利だ。",
     ["Send resources to the nearest town"] = "最寄りの町に物資を送る",
     ["This belongs to my Treasury now"] = "これはもう我が国庫のものだ",
+    ["Let them settle"] = "住まわせる",
 }

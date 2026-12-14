@@ -24,4 +24,5 @@ return {
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "霧がこれ以上濃ければ濃霧とみなす（ゲームの霧の度合い、0から1）。ゲーム自体は0のままにしているので、主に天気MODの嵐の薄暗がりがこれにあたる。",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "天候による歩調は、仕事の用事（運搬、取りに行く、畑へ向かう）の最中の人にも適用される。OFF：仕事のない人だけ。",
     ["How many people are given their pace in each frame while the weather changes it. More: a change reaches everyone sooner, at a small cost in frame rate."] = "天候が歩調を変えている間、1フレームごとに歩調を割り当てる人数。多いほど変化が早く全員に届くが、フレームレートがわずかに下がる。",
+    ["Snow lying on the ground slows only people who are off a road; on a road they walk at their usual pace. Needs \"Snow lying this deep\" above 0."] = "地面に積もった雪で遅くなるのは道を外れている人だけで、道の上ではいつもの歩調で歩く。「積雪がこれ以上深ければ」を0より大きくする必要がある。",
 }

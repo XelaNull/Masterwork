@@ -4,4 +4,5 @@ return {
     ["A small example mod: on the first day of each month it notes how many people live in your lands and keeps two years of figures with your save. It changes nothing in play."] = "Un petit mod d'exemple : le premier jour de chaque mois, il note combien de personnes vivent sur vos terres et garde deux années de chiffres avec votre sauvegarde. Il ne change rien en jeu.",
     ["Note the population on the first day of each month. Off: nothing is noted; the figures already kept stay."] = "Noter la population le premier jour de chaque mois. Désactivé : rien n'est noté ; les chiffres déjà conservés restent.",
     ["A small example mod: each month it notes how many people live in your lands. It changes nothing in play."] = "Un petit mod d'exemple : chaque mois, il note combien de personnes vivent sur vos terres. Il ne change rien au jeu.",
+    ["Months of figures kept"] = "Mois de chiffres conservés",
 }

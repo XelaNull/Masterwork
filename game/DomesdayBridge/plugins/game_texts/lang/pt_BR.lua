@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Fornece textos onde o jogo mostra apenas um nome de código: linhas do registro, nomes e descrições.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Colocar as palavras do próprio jogo na caixa de seleção de uma mensagem de tutorial, onde o jogo mostra um nome de código.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Dar nome às três abas do planejador de castelo, onde o jogo mostra nomes de código.",
+    ["Another lord's settlement has grown: {name}"] = "O assentamento de outro senhor cresceu: {name}",
+    ["Brushwood"] = "Gravetos",
+    ["Vegetables"] = "Vegetais",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Fornece textos onde o jogo mostra apenas um nome de código ou nada: linhas do registro, nomes e descrições, e de que é o Rendimento de uma construção.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Depois de Rendimento no painel de uma construção, nomear o que ela rende. Num minifúndio, este é o único lugar que diz o que ele cultiva.",
 }

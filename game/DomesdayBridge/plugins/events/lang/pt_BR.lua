@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Ao revistar os pertences do inimigo, você encontra um estoque de bens. Eles poderiam ser enviados ao seu povo, que certamente precisa deles; mas é seu direito ficar com eles.",
     ["Send resources to the nearest town"] = "Enviar recursos à cidade mais próxima",
     ["This belongs to my Treasury now"] = "Isto agora pertence ao meu Tesouro",
+    ["Let them settle"] = "Deixá-los se fixar",
 }

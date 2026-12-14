@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "Minden jel szerint kemény lesz.",
     ["The old folk say they have never seen the signs so plain."] = "Az öregek azt mondják, ilyen világos jeleket még sosem láttak.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Évszakhoz kötött csapások (nagy viharok, jégeső, szélviharok, árvizek, aszály, kemény fagyok), mindegyik napokkal előtte figyelmeztetéssel; Zord fokozaton enyhék, Kegyetlen és Szélsőséges fokozaton halálosak.",
+    ["Brutal"] = "Kegyetlen",
+    ["Extreme"] = "Szélsőséges",
+    ["Harsh"] = "Zord",
 }

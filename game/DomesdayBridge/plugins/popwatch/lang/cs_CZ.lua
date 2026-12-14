@@ -4,4 +4,5 @@ return {
     ["A small example mod: on the first day of each month it notes how many people live in your lands and keeps two years of figures with your save. It changes nothing in play."] = "Malý ukázkový mod: první den každého měsíce si poznamená, kolik lidí žije na vašem panství, a uchovává čísla za dva roky s vaší uloženou hrou. Ve hře nic nemění.",
     ["Note the population on the first day of each month. Off: nothing is noted; the figures already kept stay."] = "Zaznamenat počet obyvatel první den každého měsíce. Vypnuto: nic se nezaznamenává; čísla už uložená zůstanou.",
     ["A small example mod: each month it notes how many people live in your lands. It changes nothing in play."] = "Malý ukázkový mod: každý měsíc si poznamená, kolik lidí žije na vašem panství. Ve hře nic nemění.",
+    ["Months of figures kept"] = "Počet uchovávaných měsíců",
 }

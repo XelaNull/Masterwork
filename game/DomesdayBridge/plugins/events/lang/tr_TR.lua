@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Düşmanın eşyalarını ararken bir mal zulası buluyorsunuz. Bunlar, hiç kuşkusuz ihtiyacı olan halkınıza gönderilebilir; yine de onları alıkoymak sizin hakkınız.",
     ["Send resources to the nearest town"] = "Kaynakları en yakın kasabaya gönder",
     ["This belongs to my Treasury now"] = "Bu artık benim Hazineme ait",
+    ["Let them settle"] = "Yerleşmelerine izin ver",
 }

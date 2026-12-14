@@ -24,4 +24,5 @@ return {
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "雾达到或超过此浓度即算作浓雾（游戏的雾级，0 到 1）。游戏本身始终将其保持为 0，所以这多半是天气模组的风暴阴霾。",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "天气带来的步速也适用于正在干活跑腿的人（搬运、取物、下地）。关闭：只适用于没有工作任务的人。",
     ["How many people are given their pace in each frame while the weather changes it. More: a change reaches everyone sooner, at a small cost in frame rate."] = "天气改变步速期间，每帧为多少人设定步速。越多：变化越快传到每个人，但帧率会略有下降。",
+    ["Snow lying on the ground slows only people who are off a road; on a road they walk at their usual pace. Needs \"Snow lying this deep\" above 0."] = "地上的积雪只会拖慢不在道路上的人；在道路上，他们照平常的步速行走。须将“积雪达到或超过此深度”设为大于 0。",
 }

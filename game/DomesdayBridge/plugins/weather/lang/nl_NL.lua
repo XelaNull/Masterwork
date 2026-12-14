@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "Alles wijst erop dat het een zware wordt.",
     ["The old folk say they have never seen the signs so plain."] = "De ouden zeggen dat ze de tekenen nog nooit zo duidelijk hebben gezien.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Rampen per seizoen (zware onweersbuien, hagel, stormen, overstromingen, droogte, strenge vorst), elk met dagen van tevoren een waarschuwing; mild bij Zwaar, dodelijk bij Meedogenloos en Extreem.",
+    ["Brutal"] = "Meedogenloos",
+    ["Extreme"] = "Extreem",
+    ["Harsh"] = "Zwaar",
 }

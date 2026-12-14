@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Při prohledávání nepřátelských věcí najdete skrýš se zbožím. Dalo by se poslat vašim lidem, kteří je jistě potřebují, ovšem je vaším právem si je ponechat.",
     ["Send resources to the nearest town"] = "Poslat zásoby do nejbližšího města",
     ["This belongs to my Treasury now"] = "Tohle teď patří do mé pokladnice",
+    ["Let them settle"] = "Nechat je usadit se",
 }

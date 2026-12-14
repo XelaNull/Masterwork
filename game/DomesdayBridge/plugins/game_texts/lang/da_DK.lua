@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Leverer tekster, hvor spillet viser et bart kodenavn: loglinjer, navne og beskrivelser.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Sæt spillets egne ord på afkrydsningsfeltet i en tutorialbesked, hvor spillet viser et kodenavn.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Navngiv de tre faner i borgplanlæggeren, hvor spillet viser kodenavne.",
+    ["Another lord's settlement has grown: {name}"] = "En anden herremands bosættelse er vokset: {name}",
+    ["Brushwood"] = "Kvas",
+    ["Vegetables"] = "Grøntsager",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Leverer tekster, hvor spillet viser et bart kodenavn eller ingenting: loglinjer, navne og beskrivelser, og hvad en bygnings Udbytte består af.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Nævn efter Udbytte på en bygnings panel, hvad den giver. På et husmandssted er dette det eneste sted, der siger, hvad der dyrkes.",
 }

@@ -155,8 +155,8 @@ to prepare (for a thunderstorm: how many buildings stand within reach of a well)
   back every time. A pile of message scrolls becomes one scroll with a count.
 - **A key for ALT.** Hold B, or a key you choose, wherever the game asks for ALT. For keyboards without one.
 - **Missing game texts.** Words where the game shows a bare code name, and after "Yield" on a building's panel the goods it yields (on a smallholding the only place that says what it grows).
-- **Your language.** English and 18 more languages. The newest parts (A fair fight, Provisions) are in English
-  only so far.
+- **Your language.** English and 18 more languages, in every part. Only the stories of Tales, which do not begin
+  by themselves yet, are in English only.
 
 What each part does in play, with its numbers: [`game/PLAYER_GUIDE.md`](../game/PLAYER_GUIDE.md).
 

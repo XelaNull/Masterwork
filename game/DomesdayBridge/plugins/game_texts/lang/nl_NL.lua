@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Levert tekst waar het spel een kale codenaam toont: logboekregels, namen en beschrijvingen.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "De eigen woorden van het spel op het aankruisvakje van een tutorialmelding zetten, waar het spel een codenaam toont.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "De drie tabbladen van de kasteelplanner een naam geven, waar het spel codenamen toont.",
+    ["Another lord's settlement has grown: {name}"] = "De nederzetting van een andere heer is gegroeid: {name}",
+    ["Brushwood"] = "Rijshout",
+    ["Vegetables"] = "Groenten",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Levert tekst waar het spel een kale codenaam of niets toont: logboekregels, namen en beschrijvingen, en waaruit de 'Opbrengst' van een gebouw bestaat.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Achter 'Opbrengst' op het paneel van een gebouw noemen wat het opbrengt. Bij een keuterij is dit de enige plek die zegt wat er groeit.",
 }

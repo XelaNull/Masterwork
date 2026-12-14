@@ -24,4 +24,5 @@ return {
     ["Fog this thick or thicker counts as thick fog (the game's fog level, 0 to 1). The game itself keeps it at 0, so this is mostly the storm gloom of the Weather mod."] = "이만큼 이상 짙은 안개는 짙은 안개로 친다(게임의 안개 수준, 0에서 1). 게임 자체는 0으로 두므로, 대개는 날씨 모드가 만드는 폭풍의 어스름이 여기에 해당한다.",
     ["The weather's pace also holds for people on work errands (carrying, fetching, going to the fields). Off: only for people with no work task."] = "날씨에 따른 걸음 속도가 일하러 오가는 사람(나르기, 가져오기, 밭에 가기)에게도 적용된다. 끄기: 할 일이 없는 사람에게만.",
     ["How many people are given their pace in each frame while the weather changes it. More: a change reaches everyone sooner, at a small cost in frame rate."] = "날씨가 걸음 속도를 바꾸는 동안 프레임마다 걸음 속도를 적용받는 사람 수. 많을수록 변화가 모두에게 더 빨리 닿지만, 프레임 속도가 조금 떨어진다.",
+    ["Snow lying on the ground slows only people who are off a road; on a road they walk at their usual pace. Needs \"Snow lying this deep\" above 0."] = "땅에 쌓인 눈은 길을 벗어난 사람만 느리게 한다. 길 위에서는 평소 속도로 걷는다. '이만큼 이상 쌓인 눈'이 0보다 커야 한다.",
 }

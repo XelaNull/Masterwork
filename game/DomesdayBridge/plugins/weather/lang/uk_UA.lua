@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "За всіма прикметами, буде тяжко.",
     ["The old folk say they have never seen the signs so plain."] = "Старі люди кажуть, що зроду не бачили таких виразних прикмет.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Сезонні лиха (великі бурі, град, урагани, повені, посуха, люті морози), кожне з попередженням за кілька днів; легкі за «Суворої», смертельні за «Жорстокої» та «Нещадної».",
+    ["Brutal"] = "Жорстока",
+    ["Extreme"] = "Нещадна",
+    ["Harsh"] = "Сувора",
 }

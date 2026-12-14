@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "在游戏只显示代码名称的地方补上文字：日志行、名称和说明。",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "在教程消息的勾选框上，把游戏显示的代码名称换成游戏自己的文字。",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "为城堡规划器的三个标签页命名，游戏在那里只显示代码名称。",
+    ["Another lord's settlement has grown: {name}"] = "另一位领主的定居点壮大了：{name}",
+    ["Brushwood"] = "柴枝",
+    ["Vegetables"] = "蔬菜",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "在游戏只显示代码名称或什么都不显示的地方补上文字：日志行、名称和说明，以及建筑的“产量”产的是什么。",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "在建筑面板的“产量”之后，标明它产出的是什么。对小农地而言，这是唯一说明它种什么的地方。",
 }

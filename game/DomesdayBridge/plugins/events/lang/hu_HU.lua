@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Az ellenség holmiját átkutatva egy rakás elrejtett árura bukkansz. El lehetne küldeni a népednek, amelynek bizonyára szüksége van rá, bár jogodban áll megtartani.",
     ["Send resources to the nearest town"] = "Erőforrások küldése a legközelebbi városba",
     ["This belongs to my Treasury now"] = "Ez mostantól az én Kincstáramat illeti",
+    ["Let them settle"] = "Hadd telepedjenek le",
 }

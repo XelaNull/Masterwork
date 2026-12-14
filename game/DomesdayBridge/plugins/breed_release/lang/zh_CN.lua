@@ -25,4 +25,12 @@ return {
     ["Not at work yet: the mod is still watching how the hares here breed."] = "尚未运作：模组仍在观察这里的野兔如何繁殖。",
     ["Idle: no herd of hares lives within {m} m of this camp."] = "闲置：此营地 {m} 米内没有野兔群栖息。",
     ["No herd of hares lives within {m} m of this camp: pens here would stand empty."] = "此营地 {m} 米内没有野兔群栖息：在这里建围栏只会空着。",
+    [" (breeding pens: the herds are full, the young go to your stores)"] = "（繁育围栏：野兔群已满，幼兔归入你的库存）",
+    ["The herds nearby are full: the young go to your stores."] = "附近的野兔群已满：幼兔归入你的库存。",
+    ["The herds nearby are full, but this region has no finished granary to take the young."] = "附近的野兔群已满，但该地区没有建成的粮仓可收纳幼兔。",
+    ["Upkeep: {n} Regional Wealth a month while the pens are at work"] = "维护：围栏运作期间每月 {n} 地区财富",
+    ["A hunting camp can buy breeding pens on its own panel; hares bred there make the herds near that camp regrow faster. If you switch it on, pens whose herds are all full send their young to the granary of the camp's region as Small Game."] = "狩猎营地可在自己的面板上购置繁育围栏；在那里繁育的野兔让营地附近的野兔群恢复得更快。若你开启相应开关，周围野兔群全满的围栏会把幼兔作为小型猎物送往营地所在地区的粮仓。",
+    ["Regional Wealth a month for the upkeep of each camp's pens, on top of their price (0: none), paid by the camp's region in a month when the pens are at work: a herd near the camp is below full, or full pens pay in goods (the switch below). A region that cannot pay leaves that camp's pens empty until it can."] = "每个营地的围栏每月的维护费（地区财富），在售价之外另计（0：无），在围栏运作的月份由营地所在地区支付：即营地附近有野兔群未满，或满员围栏产出货物（下方的开关）。付不起的地区会让该营地的围栏空置，直到付得起为止。",
+    ["Full pens pay in goods"] = "满员围栏产出货物",
+    ["When every herd of hares near a camp with pens is full, the young that do not fit go to the granary of the camp's region as Small Game: 2 a month for each such herd, 10 a camp at most. A region with no finished granary gets none. The pens' upkeep is charged in such a month too. Off: full pens do nothing and cost nothing."] = "有围栏的营地附近每个野兔群都已满员时，容纳不下的幼兔会作为小型猎物送往营地所在地区的粮仓：每个这样的野兔群每月 2 件，每个营地至多 10 件。没有建成粮仓的地区则一无所得。这样的月份同样收取围栏的维护费。关闭：满员的围栏什么也不做，也不收费。",
 }

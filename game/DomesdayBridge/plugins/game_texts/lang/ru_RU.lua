@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Добавляет слова там, где игра показывает голое кодовое имя: строки журнала, названия и описания.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Подписывать флажок в обучающем сообщении собственными словами игры — там, где игра показывает кодовое имя.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Давать названия трем вкладкам планировщика замка там, где игра показывает кодовые имена.",
+    ["Another lord's settlement has grown: {name}"] = "Поселение другого лорда выросло: {name}",
+    ["Brushwood"] = "Хворост",
+    ["Vegetables"] = "Овощи",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Добавляет слова там, где игра показывает голое кодовое имя или вовсе ничего: строки журнала, названия и описания, а также то, что именно дает постройка в строке «Урожайность».",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "После слова «Урожайность» на панели постройки называть то, что она дает. Для мелкого хозяйства это единственное место, где сказано, что в нем растет.",
 }

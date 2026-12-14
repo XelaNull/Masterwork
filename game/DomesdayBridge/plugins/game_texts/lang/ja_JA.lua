@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "ゲームがコード名のまま表示する箇所に文章を補う：ログの行、名前、説明。",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "ゲームがコード名を表示しているチュートリアルメッセージのチェックボックスに、ゲーム自身の文言を入れる。",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "ゲームがコード名を表示している城プランナーの3つのタブに名前を付ける。",
+    ["Another lord's settlement has grown: {name}"] = "他の領主の居留地が成長した：{name}",
+    ["Brushwood"] = "柴",
+    ["Vegetables"] = "野菜",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "ゲームがコード名のまま表示する箇所や、何も表示しない箇所に文章を補う：ログの行、名前、説明、そして建物の「収穫量」が何の品かの表示。",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "建物パネルの「収穫量」の後に、収穫できる品の名を記す。小規模農園では、何を育てているかがわかるのはここだけ。",
 }

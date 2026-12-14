@@ -4,4 +4,5 @@ return {
     ["A small example mod: on the first day of each month it notes how many people live in your lands and keeps two years of figures with your save. It changes nothing in play."] = "一個小小的範例模組：每月第一天記下你領地上的人口，並將兩年的數字隨存檔保存。它不改變遊戲玩法。",
     ["Note the population on the first day of each month. Off: nothing is noted; the figures already kept stay."] = "每月第一天記錄人口。關：不作記錄；已記下的數字保留。",
     ["A small example mod: each month it notes how many people live in your lands. It changes nothing in play."] = "一個小小的範例模組：每月記下你領地上的人口。它不改變遊戲玩法。",
+    ["Months of figures kept"] = "數字保留月數",
 }

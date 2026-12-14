@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "搜查敌人的物品时，你发现了一批藏起来的物资。可以把它们送给肯定用得上的子民，不过，留下它们也是你的权利。",
     ["Send resources to the nearest town"] = "把物资送往最近的城镇",
     ["This belongs to my Treasury now"] = "这些现在归我的金库了",
+    ["Let them settle"] = "准他们定居",
 }

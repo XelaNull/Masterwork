@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "Bütün alametler çetin geçeceğini gösteriyor.",
     ["The old folk say they have never seen the signs so plain."] = "Yaşlılar, alametleri hiç bu kadar açık görmediklerini söylüyor.",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "Mevsimlik felaketler (büyük fırtınalar, dolu, boralar, seller, kuraklık, sert ayazlar); her biri günler öncesinden bir uyarıyla gelir; Sert düzeyde hafif, Acımasız ve Aşırı düzeyde ölümcüldür.",
+    ["Brutal"] = "Acımasız",
+    ["Extreme"] = "Aşırı",
+    ["Harsh"] = "Sert",
 }

@@ -950,4 +950,5 @@ return {
     ["When searching through the enemy belongings, you find a stash of goods. They could be send to your people who surely need them, though, it is your right to keep it."] = "Обшукуючи ворожі пожитки, ви знаходите схованку з припасами. Їх можна відправити вашим людям, яким вони напевно потрібні, хоча залишити їх собі — ваше право.",
     ["Send resources to the nearest town"] = "Відправити ресурси до найближчого міста",
     ["This belongs to my Treasury now"] = "Тепер це належить моїй скарбниці",
+    ["Let them settle"] = "Хай оселяються",
 }

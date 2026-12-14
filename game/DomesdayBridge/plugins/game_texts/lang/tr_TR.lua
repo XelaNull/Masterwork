@@ -21,4 +21,9 @@ return {
     ["Supplies words where the game shows a bare code name: log lines, names and descriptions."] = "Oyunun çıplak bir kod adı gösterdiği yerlere metin sağlar: kayıt satırları, adlar ve açıklamalar.",
     ["Put the game's own words on the tick box of a tutorial message, where the game shows a code name."] = "Oyunun bir kod adı gösterdiği öğretici mesajının onay kutusuna oyunun kendi sözcüklerini koy.",
     ["Name the three tabs of the castle planner, where the game shows code names."] = "Oyunun kod adları gösterdiği kale planlayıcısının üç sekmesine ad ver.",
+    ["Another lord's settlement has grown: {name}"] = "Başka bir lordun yerleşimi büyüdü: {name}",
+    ["Brushwood"] = "Çalı Çırpı",
+    ["Vegetables"] = "Sebze",
+    ["Supplies words where the game shows a bare code name or nothing: log lines, names and descriptions, and what a building's Yield is of."] = "Oyunun çıplak bir kod adı gösterdiği ya da hiçbir şey göstermediği yerlere metin sağlar: kayıt satırları, adlar ve açıklamalar; bir de bir binanın Verim satırında neyin verimi olduğu.",
+    ["After Yield on a building's panel, name what it yields. On a smallholding this is the only place that says what it grows."] = "Bir binanın panelinde Verim'in ardından, neyin verimi olduğunu yaz. Küçük çiftlikte ne yetiştiğini söyleyen tek yer burasıdır.",
 }

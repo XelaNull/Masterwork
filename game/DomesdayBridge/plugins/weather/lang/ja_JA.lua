@@ -193,4 +193,7 @@ return {
     ["By every sign it will be a hard one."] = "どの兆しを見ても、今度のは手強い。",
     ["The old folk say they have never seen the signs so plain."] = "年寄りたちは、これほどはっきりした兆しは見たことがないと言う。",
     ["Seasonal calamities (great storms, hail, gales, floods, drought, hard frosts), each with a warning days ahead; mild at Harsh, deadly at Brutal and Extreme."] = "季節の災厄（大嵐、雹、強風、洪水、干ばつ、厳しい霜）が、それぞれ数日前の警告とともに訪れる。「厳しい」では軽く、「苛烈」と「極限」では命にかかわる。",
+    ["Brutal"] = "苛烈",
+    ["Extreme"] = "極限",
+    ["Harsh"] = "厳しい",
 }

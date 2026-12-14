@@ -4,4 +4,5 @@ return {
     ["A small example mod: on the first day of each month it notes how many people live in your lands and keeps two years of figures with your save. It changes nothing in play."] = "Een kleine voorbeeldmod: op de eerste dag van elke maand noteert hij hoeveel mensen er in uw landen wonen en bewaart hij twee jaar aan cijfers bij uw opslag. Aan het spel verandert hij niets.",
     ["Note the population on the first day of each month. Off: nothing is noted; the figures already kept stay."] = "Noteer de bevolking op de eerste dag van elke maand. Uit: er wordt niets genoteerd; de al bewaarde cijfers blijven.",
     ["A small example mod: each month it notes how many people live in your lands. It changes nothing in play."] = "Een kleine voorbeeldmod: elke maand noteert hij hoeveel mensen er in uw landen wonen. Hij verandert niets aan het spel.",
+    ["Months of figures kept"] = "Maanden aan bewaarde cijfers",
 }
