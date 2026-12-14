@@ -144,7 +144,9 @@ and one tooltip open. -->
 *The game's letter screen. The first paragraph in the list is the game's own; the gift, the feast, the loan and the
 two about a voice at court are new. On the right, "Current relations", which the game leaves empty.*
 
-<!-- PICTURE: a company's camp at the village edge with its camp dialog open (Trade, Camp followers, Hire). -->
+![A mercenary company's camp at the edge of the woods: striped pavilions, a tent, a flag, and the card that shows when you point at it](../docs/images/company-camp.jpg)
+
+*A company's camp, and the card you get by pointing at it: how the band stands with you and how long it stays.*
 
 ### A village with a life of its own
 
