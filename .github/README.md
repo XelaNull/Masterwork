@@ -5,10 +5,11 @@ the dead buttons on the claim card, the summary screen that says "Work in progre
 to. Then it goes on: people who grow into their trade, village events that ask for your decision, weather worth
 preparing for, and wars the other side has to pay for too.
 
-![The retinue screen with the mod's skill tree, a retainer's rank, experience and service record](../docs/images/retinue-screen.jpg)
+![The retinue screen: a retainer at the rank of Champion with a full experience bar, two skill tiers open, and his service record](../docs/images/retinue-screen.jpg)
 
 *The game's own retinue screen. The sixteen skill buttons are padlocked in the game, with nothing behind them. Here
-they are a four-tier skill tree, and each retainer has a rank, an experience bar and a service record.*
+they are a four-tier skill tree, and each retainer has a rank, an experience bar and a service record. This
+veteran of 2,089 days is a Champion, and his retinue has opened its first two tiers.*
 
 In a medieval guild a journeyman became a master by handing in one finished piece that proved the craft: the
 masterwork. That is the aim here.
@@ -34,7 +35,7 @@ it, a number the game counts and never uses. These are the ones the mod complete
 | Retainers have quirks, 53 of them, shown as a name. None does anything. | Thirty change how the man fights. A berserker hits harder and guards worse; a keen eye shoots better. |
 | When another lord claims your land, the claim card shows two buttons that do nothing. | Both act: refute the claim with King's Favor, or pay silver to have it withdrawn. Each is dimmed when a click would do nothing. |
 | The summary screen at the end of a game says "Work in progress". | The story of your game: how it ended, the days it turned on, the numbers, and what would have helped. |
-| The "Royal Tax increased" message is a title over an empty box. | It says what the Crown now expects and when, and comes at most twice a year. |
+| The "Royal Tax increased" message is a title over an empty box. | It comes at most twice a year, without the empty black picture. Its words are written but do not show yet: see Known limits. |
 | The letter screen has a "Current relations" line that stays empty. | It shows where you stand with that lord, as a number and a word from "bitter" to "devoted". |
 | Under 20% approval families start to leave. The game writes one line in the log and plays no sound. | The game's own alarm for families leaving is played, at that mark and each time a family goes. |
 | Each workplace counts an expertise number as it works. Nothing reads it. | Five ranks, Novice to Master, kept for each person, with real effects on speed, waste and yield. |
@@ -191,8 +192,8 @@ a warning still to read.*
 
 ### Repairs and comfort
 
-- **Tidier messages.** The "Royal Tax increased" box gets its words. A pile of message scrolls becomes one scroll
-  with a count, and the empty black picture some messages carry is gone.
+- **Tidier messages.** The "Royal Tax increased" box comes at most twice a year. A pile of message scrolls becomes
+  one scroll with a count, and the empty black picture some messages carry is gone.
 - **A key for ALT.** Hold B, or a key you choose, wherever the game asks for ALT. For keyboards without one.
 - **Missing game texts.** Words where the game shows a bare code name or nothing.
 - **Your language.** English and 18 more languages, in every part. Only the stories of Tales, which do not begin
@@ -275,6 +276,10 @@ Two more are listed but switched off until you switch them on:
   challenge comes whatever is in his purse. Another lord's food is counted in his stores but not taken out of
   them, and his own starving militia only fight worse; only hired squads go home. The militia limit is proven on
   your own army panel; that another lord's own decisions keep to it has not been seen.
+- **The royal tax message.** The mod writes what the Crown now expects into the "Royal Tax increased" box, but in
+  play the box has still been seen empty. Not solved yet.
+- **The retinue screen** is being reworked: an opened skill still draws a padlock, and the screen does not yet
+  say that tiers open with the retinue's combined experience and cost nothing.
 - **Claims.** The "By the sword" button shows; a click that lays a claim has not been tried. The two claim-card
   buttons can only be tried when a lord presses a claim.
 - **The story of your game** has been read as text and not yet seen on a real end screen.
