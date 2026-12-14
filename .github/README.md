@@ -89,6 +89,12 @@ and two apprentices, and what the next rank will bring.*
   in a day.
 - **Hidden herds** *(experimental)*. While a village is young, rumours tell of hares in the woods nearby. Send
   someone to find them, and your hunting camp hunts them for Small Game through the first year.
+- **Breeding pens.** An upgrade button on a hunting camp's own panel, which the game does not give it: the camp
+  breeds hares and releases them nearby.
+
+<img src="../docs/images/breeding-pens.jpg" alt="A hunting camp's panel with the Breeding pens upgrade and its tooltip: what it does and what it costs" width="560">
+
+*The hunting camp's upgrade, on the camp's own panel.*
 
 ### A retinue worth keeping alive
 
@@ -148,12 +154,22 @@ two about a voice at court are new. On the right, "Current relations", which the
   ("Buy his tools (-25 Silver, +5 Tools)"). Some are gambles and say so. Some only follow a storm.
 - **Time to think.** An event you have not answered waits, and a small bar at the top left of the screen keeps
   count: "Midsummer fires, 26 days left to answer".
+- **Travelling traders.** A trader from a neighbouring town brings his cart to your trading post for a few days,
+  buys the goods you mark for export and sells goods you do not import. His flag stands beside the post while he
+  is there.
 - **Help in a lean year.** When food runs short the reeve may offer a hunting party to the far woods, and you can
   watch the hunters walk out.
 - **An alarm when people leave**, **a way out of the town with no timber** and **the story of your game**, all
   three from the table above.
 
-<!-- PICTURE: a village event with its two priced answers. -->
+![A trader's flag beside the trading post, with his card: where he is from, how long he stays, what he has bought so far](../docs/images/travelling-trader.jpg)
+
+*A travelling trader has set up beside the trading post: his flag, and the card you get by pointing at it.*
+
+![A village event, "Twin calves": the story, what you have, how long you may wait, and two answers that each say what they bring](../docs/images/village-event.jpg)
+
+*A village event. It comes as one of the game's own messages; each answer says what it costs or brings, and the
+card says how long the question waits.*
 
 <!-- PICTURE: the end-of-game summary screen with the story. -->
 
@@ -250,20 +266,18 @@ be watched working in a live game.
 | **Tales** | Stories that branch and remember you: a friar with a doubtful relic, a mercenary's goat. | Twenty-three are written; none begins by itself. |
 | **Unfinished systems report** | A report on the game's half-built parts, read in the editor. | Changes nothing in play. |
 
-Two more are listed but switched off until you switch them on:
+### What a tale looks like
 
-- **Travelling traders.** A trader from a neighbouring town brings his cart to your trading post for a few days,
-  buys the goods you mark for export and sells goods you do not import.
-- **Breeding pens.** An upgrade button on a hunting camp's own panel, which the game does not give it: the camp
-  breeds hares and releases them nearby.
+A village event is one question and one answer. A tale is a story in several scenes, spread over months, and it
+remembers what you did. Here is one of the twenty-three, drawn out from its first scene on the left to its
+endings on the right.
 
-![A trader's flag beside the trading post, with his card: where he is from, how long he stays, what he has bought so far](../docs/images/travelling-trader.jpg)
+![The Captain's Goat as a decision tree, left to right: a goat in the churchyard, then nine scenes with 24 answers, two of them gambles, leading to eight endings](../docs/images/tale-goat.svg)
 
-*A travelling trader has set up beside the trading post: his flag, and the card you get by pointing at it.*
-
-<img src="../docs/images/breeding-pens.jpg" alt="A hunting camp's panel with the Breeding pens upgrade and its tooltip: what it does and what it costs" width="560">
-
-*The hunting camp's upgrade, on the camp's own panel.*
+*The Captain's Goat: 9 scenes, 24 answers, 8 endings. What you do with a goat on the first day decides whether its
+company comes back as friends, camps across the river, or brings a new goat that has been told about you. Two
+answers show only if an earlier tale or an earlier answer opened them, and one ending opens a tale of its own.
+The tales are written and tested at the desk; in play none begins by itself yet.*
 
 ## Known limits
 

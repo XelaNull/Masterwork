@@ -1,0 +1,213 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1634 1042" width="1634" height="1042" font-family="Georgia, 'Times New Roman', serif" role="img" aria-labelledby="t d">
+<title id="t">The Captain's Goat: one tale of the pack drawn as a decision tree, left to right</title>
+<desc id="d">9 scenes with 24 answers, 2 of them gambles, leading to 8 endings. It begins with a goat in the churchyard; what you do with the goat decides whether its company comes back as friends, camps across the river, or brings a new goat.</desc>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 1 L9 5 L0 9 Z" fill="#9d875a"/></marker></defs>
+<rect width="1634" height="1042" rx="14" fill="#1a1713"/>
+<text x="28" y="52" font-size="30" font-weight="bold" fill="#e8c57a">The Captain’s Goat</text>
+<text x="28" y="82" font-size="15.5" fill="#ece5d6">One tale, drawn out: 9 scenes, 24 answers, 2 gambles, 8 endings. Each box is a message in the game; each line is an answer you can give.</text>
+<line x1="28" y1="100" x2="1606" y2="100" stroke="#6f5d3f" stroke-width="1"/>
+<text x="30" y="128" font-size="11" letter-spacing="1.8" fill="#a99f8c">THE GOAT IS CAUGHT</text>
+<text x="348" y="128" font-size="11" letter-spacing="1.8" fill="#a99f8c">DAYS LATER</text>
+<text x="678" y="128" font-size="11" letter-spacing="1.8" fill="#a99f8c">MONTHS LATER, AT THE NEXT CAMP</text>
+<text x="1024" y="128" font-size="11" letter-spacing="1.8" fill="#a99f8c">AND AFTER</text>
+
+<path d="M290 535.5 C318 535.5 318 170 339 170" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="290" cy="535.5" r="3" fill="#9d875a"/>
+<path d="M290 564.5 C318 564.5 318 392 339 392" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="290" cy="564.5" r="3" fill="#9d875a"/>
+<path d="M290 593.5 C318 593.5 318 632 339 632" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="290" cy="593.5" r="3" fill="#9d875a"/>
+<path d="M290 622.5 C318 622.5 318 899 339 899" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="290" cy="622.5" r="3" fill="#9d875a"/>
+<path d="M620 249.5 C648 249.5 648 203.16666666666666 669 203.16666666666666" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="249.5" r="3" fill="#9d875a"/>
+<path d="M620 278.5 C648 278.5 648 207.5 669 207.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="278.5" r="3" fill="#9d875a"/>
+<path d="M620 307.5 C648 307.5 648 211.83333333333334 669 211.83333333333334" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="307.5" r="3" fill="#9d875a"/>
+<path d="M620 453.5 C648 453.5 648 216.16666666666666 669 216.16666666666666" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="453.5" r="3" fill="#9d875a"/>
+<path d="M620 482.5 C648 482.5 648 220.5 669 220.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="482.5" r="3" fill="#9d875a"/>
+<path d="M620 538 C648 538 648 224.83333333333334 669 224.83333333333334" fill="none" stroke="#9d875a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#tip)"/>
+<circle cx="620" cy="538" r="3" fill="#9d875a"/>
+<path d="M620 562 C648 562 648 436 669 436" fill="none" stroke="#9d875a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#tip)"/>
+<circle cx="620" cy="562" r="3" fill="#9d875a"/>
+<path d="M620 693.5 C648 693.5 648 591.5 669 591.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="693.5" r="3" fill="#9d875a"/>
+<path d="M620 749 C648 749 648 598.5 669 598.5" fill="none" stroke="#9d875a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#tip)"/>
+<circle cx="620" cy="749" r="3" fill="#9d875a"/>
+<path d="M620 773 C648 773 648 768.5 669 768.5" fill="none" stroke="#9d875a" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#tip)"/>
+<circle cx="620" cy="773" r="3" fill="#9d875a"/>
+<path d="M620 803.5 C648 803.5 648 775.5 669 775.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="620" cy="803.5" r="3" fill="#9d875a"/>
+<path d="M966 293.5 C994 293.5 994 257.5 1015 257.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="293.5" r="3" fill="#9d875a"/>
+<path d="M966 338.5 C994 338.5 994 331.25 1015 331.25" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="338.5" r="3" fill="#9d875a"/>
+<path d="M966 367.5 C994 367.5 994 337.75 1015 337.75" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="367.5" r="3" fill="#9d875a"/>
+<path d="M966 497.5 C994 497.5 994 344.25 1015 344.25" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="497.5" r="3" fill="#9d875a"/>
+<path d="M966 526.5 C994 526.5 994 535.5 1015 535.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="526.5" r="3" fill="#9d875a"/>
+<path d="M966 674.5 C994 674.5 994 350.75 1015 350.75" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="674.5" r="3" fill="#9d875a"/>
+<path d="M966 703.5 C994 703.5 994 636.5 1015 636.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="703.5" r="3" fill="#9d875a"/>
+<path d="M966 851.5 C994 851.5 994 737.5 1015 737.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="851.5" r="3" fill="#9d875a"/>
+<path d="M966 880.5 C994 880.5 994 838.5 1015 838.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="966" cy="880.5" r="3" fill="#9d875a"/>
+<path d="M1298 420.5 C1326 420.5 1326 497.5 1347 497.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="1298" cy="420.5" r="3" fill="#9d875a"/>
+<path d="M1298 449.5 C1326 449.5 1326 598.5 1347 598.5" fill="none" stroke="#9d875a" stroke-width="1.6" marker-end="url(#tip)"/>
+<circle cx="1298" cy="449.5" r="3" fill="#9d875a"/>
+<rect x="28" y="436" width="262" height="225" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M29 515 V444 a7 7 0 0 1 7 -7 H282 a7 7 0 0 1 7 7 V515 Z" fill="#2f281f"/>
+<line x1="28" y1="515" x2="290" y2="515" stroke="#6f5d3f" stroke-width="1"/>
+<text x="42" y="460" font-size="18" font-weight="bold" fill="#e8c57a">A goat in the churchyard</text>
+<text x="42" y="480" font-size="13.5" font-style="italic" fill="#a99f8c">A company’s goat has eaten the</text>
+<text x="42" y="498" font-size="13.5" font-style="italic" fill="#a99f8c">priest’s surplice, and a psalter.</text>
+<circle cx="45" cy="535.5" r="2.6" fill="#e8c57a"/>
+<text x="56" y="540.5" font-size="16" fill="#ece5d6">Return the goat</text>
+<circle cx="45" cy="564.5" r="2.6" fill="#e8c57a"/>
+<text x="56" y="569.5" font-size="16" fill="#ece5d6">Hold him for damages</text>
+<circle cx="45" cy="593.5" r="2.6" fill="#e8c57a"/>
+<text x="56" y="598.5" font-size="16" fill="#ece5d6">Into the pot with him</text>
+<circle cx="45" cy="622.5" r="2.6" fill="#e8c57a"/>
+<text x="56" y="627.5" font-size="16" fill="#ece5d6">Lay the saint’s toe on him</text>
+<text x="56" y="643" font-size="12.5" font-style="italic" fill="#a99f8c">only if you kept the friar’s relic</text>
+<rect x="346" y="150" width="274" height="196" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M347 229 V158 a7 7 0 0 1 7 -7 H612 a7 7 0 0 1 7 7 V229 Z" fill="#2f281f"/>
+<line x1="346" y1="229" x2="620" y2="229" stroke="#6f5d3f" stroke-width="1"/>
+<text x="360" y="174" font-size="18" font-weight="bold" fill="#e8c57a">The captain’s thanks</text>
+<text x="360" y="194" font-size="13.5" font-style="italic" fill="#a99f8c">He brings a cheese, and would</text>
+<text x="360" y="212" font-size="13.5" font-style="italic" fill="#a99f8c">like to repay you.</text>
+<circle cx="363" cy="249.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="254.5" font-size="16" fill="#ece5d6">Three days’ timber work</text>
+<circle cx="363" cy="278.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="283.5" font-size="16" fill="#ece5d6">Drill my retainers</text>
+<circle cx="363" cy="307.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="312.5" font-size="16" fill="#ece5d6">Nothing; send him a cask</text>
+<text x="374" y="328" font-size="12.5" font-style="italic" fill="#a99f8c">the company remembers this</text>
+<rect x="346" y="372" width="274" height="214" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M347 433 V380 a7 7 0 0 1 7 -7 H612 a7 7 0 0 1 7 7 V433 Z" fill="#2f281f"/>
+<line x1="346" y1="433" x2="620" y2="433" stroke="#6f5d3f" stroke-width="1"/>
+<text x="360" y="396" font-size="18" font-weight="bold" fill="#e8c57a">Damages</text>
+<text x="360" y="416" font-size="13.5" font-style="italic" fill="#a99f8c">‘Name your price,’ says the captain.</text>
+<circle cx="363" cy="453.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="458.5" font-size="16" fill="#ece5d6">10 silver, for the surplice</text>
+<circle cx="363" cy="482.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="487.5" font-size="16" fill="#ece5d6">60 silver and an apology</text>
+<circle cx="363" cy="511.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="516.5" font-size="16" fill="#ece5d6">30 silver, a gamble</text>
+<path d="M379 529 V538 H388" fill="none" stroke="#a99f8c" stroke-width="1.2"/>
+<text x="393" y="542.5" font-size="14" font-style="italic" fill="#ece5d6">he pays, a coin at a time</text>
+<path d="M379 553 V562 H388" fill="none" stroke="#a99f8c" stroke-width="1.2"/>
+<text x="393" y="566.5" font-size="14" font-style="italic" fill="#ece5d6">he steals back goat and gate</text>
+<rect x="346" y="612" width="274" height="214" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M347 673 V620 a7 7 0 0 1 7 -7 H612 a7 7 0 0 1 7 7 V673 Z" fill="#2f281f"/>
+<line x1="346" y1="673" x2="620" y2="673" stroke="#6f5d3f" stroke-width="1"/>
+<text x="360" y="636" font-size="18" font-weight="bold" fill="#e8c57a">The search</text>
+<text x="360" y="656" font-size="13.5" font-style="italic" fill="#a99f8c">‘Have you seen a goat? Large.’</text>
+<circle cx="363" cy="693.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="698.5" font-size="16" fill="#ece5d6">Confess, and pay 20 silver</text>
+<circle cx="363" cy="722.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="727.5" font-size="16" fill="#ece5d6">Blame the wolves, a gamble</text>
+<path d="M379 740 V749 H388" fill="none" stroke="#a99f8c" stroke-width="1.2"/>
+<text x="393" y="753.5" font-size="14" font-style="italic" fill="#ece5d6">he believes you</text>
+<path d="M379 764 V773 H388" fill="none" stroke="#a99f8c" stroke-width="1.2"/>
+<text x="393" y="777.5" font-size="14" font-style="italic" fill="#ece5d6">a horn is found in the midden</text>
+<circle cx="363" cy="803.5" r="2.6" fill="#e8c57a"/>
+<text x="374" y="808.5" font-size="16" fill="#ece5d6">Say you have seen no goat</text>
+<rect x="676" y="194" width="290" height="196" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M677 273 V202 a7 7 0 0 1 7 -7 H958 a7 7 0 0 1 7 7 V273 Z" fill="#2f281f"/>
+<line x1="676" y1="273" x2="966" y2="273" stroke="#6f5d3f" stroke-width="1"/>
+<text x="690" y="218" font-size="18" font-weight="bold" fill="#e8c57a">The company returns</text>
+<text x="690" y="238" font-size="13.5" font-style="italic" fill="#a99f8c">Back by the ford, the goat in a</text>
+<text x="690" y="256" font-size="13.5" font-style="italic" fill="#a99f8c">garland. Three days’ work is offered.</text>
+<circle cx="693" cy="293.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="298.5" font-size="16" fill="#ece5d6">Hear Sergeant Tibb out</text>
+<text x="704" y="314" font-size="12.5" font-style="italic" fill="#a99f8c">only if you sent the cask</text>
+<circle cx="693" cy="338.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="343.5" font-size="16" fill="#ece5d6">Set them to cutting timber</text>
+<circle cx="693" cy="367.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="372.5" font-size="16" fill="#ece5d6">Drill the retainers again</text>
+<rect x="676" y="416" width="290" height="133" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M677 477 V424 a7 7 0 0 1 7 -7 H958 a7 7 0 0 1 7 7 V477 Z" fill="#2f281f"/>
+<line x1="676" y1="477" x2="966" y2="477" stroke="#6f5d3f" stroke-width="1"/>
+<text x="690" y="440" font-size="18" font-weight="bold" fill="#e8c57a">The gate comes home</text>
+<text x="690" y="460" font-size="13.5" font-style="italic" fill="#a99f8c">Mended, oiled, hung with a garland.</text>
+<circle cx="693" cy="497.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="502.5" font-size="16" fill="#ece5d6">Laugh; send him a cabbage</text>
+<circle cx="693" cy="526.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="531.5" font-size="16" fill="#ece5d6">Accept it, and call it square</text>
+<rect x="676" y="575" width="290" height="151" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M677 654 V583 a7 7 0 0 1 7 -7 H958 a7 7 0 0 1 7 7 V654 Z" fill="#2f281f"/>
+<line x1="676" y1="654" x2="966" y2="654" stroke="#6f5d3f" stroke-width="1"/>
+<text x="690" y="599" font-size="18" font-weight="bold" fill="#e8c57a">The Archdeacon</text>
+<text x="690" y="619" font-size="13.5" font-style="italic" fill="#a99f8c">A new goat, smaller and browner.</text>
+<text x="690" y="637" font-size="13.5" font-style="italic" fill="#a99f8c">He has been told about you.</text>
+<circle cx="693" cy="674.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="679.5" font-size="16" fill="#ece5d6">Welcome the new goat</text>
+<circle cx="693" cy="703.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="708.5" font-size="16" fill="#ece5d6">Ban goats by decree</text>
+<rect x="676" y="752" width="290" height="151" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M677 831 V760 a7 7 0 0 1 7 -7 H958 a7 7 0 0 1 7 7 V831 Z" fill="#2f281f"/>
+<line x1="676" y1="831" x2="966" y2="831" stroke="#6f5d3f" stroke-width="1"/>
+<text x="690" y="776" font-size="18" font-weight="bold" fill="#e8c57a">Across the river</text>
+<text x="690" y="796" font-size="13.5" font-style="italic" fill="#a99f8c">They camp on the far bank, and</text>
+<text x="690" y="814" font-size="13.5" font-style="italic" fill="#a99f8c">will not trade.</text>
+<circle cx="693" cy="851.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="856.5" font-size="16" fill="#ece5d6">A feast to make amends</text>
+<circle cx="693" cy="880.5" r="2.6" fill="#e8c57a"/>
+<text x="704" y="885.5" font-size="16" fill="#ece5d6">Let it lie</text>
+<rect x="1022" y="321" width="276" height="151" rx="7" fill="#25201a" stroke="#6f5d3f" stroke-width="1.4"/>
+<path d="M1023 400 V329 a7 7 0 0 1 7 -7 H1290 a7 7 0 0 1 7 7 V400 Z" fill="#2f281f"/>
+<line x1="1022" y1="400" x2="1298" y2="400" stroke="#6f5d3f" stroke-width="1"/>
+<text x="1036" y="345" font-size="18" font-weight="bold" fill="#e8c57a">A kid for the parish</text>
+<text x="1036" y="365" font-size="13.5" font-style="italic" fill="#a99f8c">The goat’s son, already at work</text>
+<text x="1036" y="383" font-size="13.5" font-style="italic" fill="#a99f8c">on the bell rope.</text>
+<circle cx="1039" cy="420.5" r="2.6" fill="#e8c57a"/>
+<text x="1050" y="425.5" font-size="16" fill="#ece5d6">Take him for the churchyard</text>
+<circle cx="1039" cy="449.5" r="2.6" fill="#e8c57a"/>
+<text x="1050" y="454.5" font-size="16" fill="#ece5d6">Decline, with feeling</text>
+<rect x="346" y="852" width="252" height="94" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="366" y="871" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="366" y="891" font-size="14.5" fill="#ece5d6">The goat eats the relic, and is</text>
+<text x="366" y="910" font-size="14.5" fill="#ece5d6">holier for it. The friar’s tale</text>
+<text x="366" y="929" font-size="14.5" fill="#ece5d6">ends with it.</text>
+<rect x="1022" y="220" width="254" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1042" y="239" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1042" y="259" font-size="14.5" fill="#ece5d6">Tibb comes back as a suitor.</text>
+<text x="1042" y="278" font-size="14.5" fill="#ece5d6">A new tale opens: his wedding.</text>
+<rect x="1022" y="498" width="254" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1042" y="517" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1042" y="537" font-size="14.5" fill="#ece5d6">Called square. The gate swings</text>
+<text x="1042" y="556" font-size="14.5" fill="#ece5d6">better than it ever did.</text>
+<rect x="1022" y="599" width="254" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1042" y="618" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1042" y="638" font-size="14.5" fill="#ece5d6">The decree is nailed to the gate.</text>
+<text x="1042" y="657" font-size="14.5" fill="#ece5d6">The Archdeacon eats it.</text>
+<rect x="1022" y="700" width="254" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1042" y="719" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1042" y="739" font-size="14.5" fill="#ece5d6">By the third course the captain</text>
+<text x="1042" y="758" font-size="14.5" fill="#ece5d6">tells the story himself.</text>
+<rect x="1022" y="801" width="254" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1042" y="820" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1042" y="840" font-size="14.5" fill="#ece5d6">They camp across the river</text>
+<text x="1042" y="859" font-size="14.5" fill="#ece5d6">now, and do not trade.</text>
+<rect x="1354" y="460" width="230" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1374" y="479" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1374" y="499" font-size="14.5" fill="#ece5d6">A goat keeps the churchyard</text>
+<text x="1374" y="518" font-size="14.5" fill="#ece5d6">grass short, by licence.</text>
+<rect x="1354" y="561" width="230" height="75" rx="22" fill="#1d2620" stroke="#6f9a72" stroke-width="1.4"/>
+<text x="1374" y="580" font-size="10.5" letter-spacing="1.6" fill="#9fc7a1">AN ENDING</text>
+<text x="1374" y="600" font-size="14.5" fill="#ece5d6">‘The parish has suffered</text>
+<text x="1374" y="619" font-size="14.5" fill="#ece5d6">enough,’ the captain agrees.</text>
+<line x1="28" y1="976" x2="1606" y2="976" stroke="#6f5d3f" stroke-width="1"/>
+<path d="M28 998 h46" stroke="#9d875a" stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>
+<text x="84" y="1003" font-size="13" fill="#a99f8c">a gamble: the tale goes one way or the other, and your standing with the company shifts the odds</text>
+<text x="28" y="1025" font-size="13" fill="#a99f8c">The priest, the tinker and the sergeant are met again in other tales, and remember what you did here. If the company never comes back this way, the tale ends quietly.</text>
+</svg>
