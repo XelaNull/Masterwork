@@ -5,10 +5,11 @@ the dead buttons on the claim card, the summary screen that says "Work in progre
 to. Then it goes on: people who grow into their trade, village events that ask for your decision, weather worth
 preparing for, and wars the other side has to pay for too.
 
-![The retinue screen: a retainer at the rank of Champion with a full experience bar, two skill tiers open, and his service record](../docs/images/retinue-screen.jpg)
+![The retinue screen: on the left the retinue's skill tree with two tiers open and a chosen skill lit in gold in each, on the right a retainer at the rank of Champion with his service record and training](../docs/images/retinue-screen.jpg)
 
 *The game's own retinue screen. The sixteen skill buttons are padlocked in the game, with nothing behind them. Here
-they are a four-tier skill tree, and each retainer has a rank, an experience bar and a service record. This
+they are a four-tier skill tree: the left side is the retinue's, with a bar that fills toward the next tier and
+the skill you chose lit in gold; the right side is the man's, with his rank, service record and training. This
 veteran of 2,089 days is a Champion, and his retinue has opened its first two tiers.*
 
 In a medieval guild a journeyman became a master by handing in one finished piece that proved the craft: the
@@ -278,8 +279,6 @@ Two more are listed but switched off until you switch them on:
   your own army panel; that another lord's own decisions keep to it has not been seen.
 - **The royal tax message.** The mod writes what the Crown now expects into the "Royal Tax increased" box, but in
   play the box has still been seen empty. Not solved yet.
-- **The retinue screen** is being reworked: an opened skill still draws a padlock, and the screen does not yet
-  say that tiers open with the retinue's combined experience and cost nothing.
 - **Claims.** The "By the sword" button shows; a click that lays a claim has not been tried. The two claim-card
   buttons can only be tried when a lord presses a claim.
 - **The story of your game** has been read as text and not yet seen on a real end screen.
