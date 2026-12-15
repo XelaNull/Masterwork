@@ -144,6 +144,16 @@ local function dress(w, kind)
             local ok, cur = pcall(function() return m:GetText():ToString() end)
             if not ok or cur ~= want then m:SetText(FText(want)) end
             S.lastMessage = want
+            -- SEEN 2026-12-14 15:55 to 15:57 on an open box, by screenshot: the game's popups have no message of
+            -- their own, so it keeps messageTxt COLLAPSED and its colour is the design's black. Until then the
+            -- words were written and the player saw an empty box. Shown (visibility 4) and given the title's
+            -- white, the words stand under the title's rule, wrapped by the game. None of the style table's
+            -- own rows (H, I, B, N, G, R, ng, nr) is light enough for this dark box.
+            pcall(function() if m:GetVisibility() ~= 4 then m:SetVisibility(4) end end)
+            pcall(function()
+                local t = w.title_txt
+                if valid(t) then m:SetDefaultColorAndOpacity(t.ColorAndOpacity) end
+            end)
         end
     end
 end

@@ -85,9 +85,10 @@ The mod keeps the record for this while you play, once a game day, and it follow
 - **A fair fight.** The game makes a lord with a village pay for his army as you do; the baron is the one lord it
   lets off (he pays 1 silver a month for any hired company and is given silver every month). Here the baron has a
   purse of coin he earned and pays his hired companies from it what you would pay; his silver in the game is kept
-  down to that purse. He earns 60 silver a month for every region of his that has a village, and nothing for a
-  region without one, as land without a village earns you nothing ("Silver the baron earns a month for each region
-  with a village", and the same "without a village", which is 0 unless you change it). A company he cannot pay
+  down to that purse. Each month he earns what you earn: the number the game shows beside your own coins, but
+  never less than 150, which pays the one army the game hires him for a battle over a region ("The baron earns what
+  you earn", "The least the baron earns a month"). With that switched off he earns by his land instead: 60 a
+  month for every region with a village and nothing for one without. A company he cannot pay
   holds back in battle against you (75% off its attack, defence and block) and leaves him one squad after another;
   it holds back until the last has gone. A company sent home this way may still stand in the game's list of hired
   companies, though none of its men are left. One thing this cannot stop: the army the game itself hires for the
@@ -108,7 +109,12 @@ The mod keeps the record for this while you play, once a game day, and it follow
   his that are stood down eat nothing, just like yours. When you are outnumbered in battle your men fight harder:
   nothing below 3 to 2, +15% at 2 to 1, +30% at 3 to 1, at most 40%. On another lord's region the region panel has
   a "Buy off his hired men" button: it pays his strongest company to hold back for 30 days, and its tooltip shows
-  his coin, his companies and his food. Not yet: food really leaving his stores (his villages' stock is only counted
+  his coin, his companies and his food. A battle for a region goes to the side that holds the field: the side that
+  alone has men in the contested region (squads called to arms or hired, not fleeing) for 5 days in a row wins it,
+  once the other side has had 20 days to come, or at once if its men were there and are gone. The game by itself
+  only looks at a small circle round the battlefield and gives the region to the challenger when nobody stands in
+  it, even if he never came. The rule is the same for you and for the other lords, a day of fighting in the region
+  is not counted, and it never takes your last region. Not yet: food really leaving his stores (his villages' stock is only counted
   each day), and his own militia going home when starving (they only fight worse).
 - **Missing words.** Three approval factors that had no name (Starvation, Freezing, Not enough Leather at the
   Marketplace) and the tick box "Skip all future Tutorials", which showed a code name.

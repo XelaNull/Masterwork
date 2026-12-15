@@ -380,6 +380,9 @@ local CATALOG = {
       -- (2026-12-13) version 0.4 of the plugin: the coin rules are the baron's alone (a village lord pays as you do),
       -- and five settings for the baron's pay through the native helper. Labels as the plugin's file has them.
       { key = "HONEST_COIN", label = "The baron pays his companies from coin he earned" },
+      -- (2026-12-14) 0.6.0: the baron earns what the player earns; these two rows were missing here until 0.7.0.
+      { key = "INCOME_AS_YOURS", label = "The baron earns what you earn" },
+      { key = "INCOME_FLOOR", label = "The least the baron earns a month (silver)", min = 0, max = 600, step = 10 },
       { key = "INCOME_PER_REGION", label = "Silver the baron earns a month for each region with a village", min = 0, max = 300, step = 1 },
       { key = "INCOME_PER_EMPTY_REGION", label = "Silver the baron earns a month for each region without a village", min = 0, max = 300, step = 1 },
       { key = "PRICE_PER_MAN", label = "A company's hire where the game gives none (silver a man)", min = 0, max = 20, step = 1 },
@@ -389,6 +392,11 @@ local CATALOG = {
       { key = "FOOD_PER_EMPTY_REGION", label = "Food a day from a region without a village", min = 0, max = 20, step = 1 },
       { key = "UNPAID_HOLD_BACK", label = "How much a company the baron cannot pay holds back (percent)", min = 0, max = 90, step = 1 },
       { key = "SEND_HOME_UNPAID", label = "A company the baron cannot pay leaves him" },
+      -- (2026-12-14) 0.7.0: a battle for a region goes to the side that holds the field.
+      { group = "Battles for a region" },
+      { key = "FIELD_RULE", label = "A battle for a region goes to the side that holds the field" },
+      { key = "FIELD_HOLD_DAYS", label = "Days a side must hold the field alone", min = 1, max = 30, step = 1 },
+      { key = "FIELD_GRACE_DAYS", label = "Days the other side has to come", min = 0, max = 60, step = 1 },
       { group = "The baron pays for his army" },
       { key = "BARON_PAYS", label = "The baron pays for his army" },
       { key = "BARON_MONTHLY_PAY", label = "Silver the baron pays a month for each company", unit = "silver", min = 1, max = 255, step = 1 },

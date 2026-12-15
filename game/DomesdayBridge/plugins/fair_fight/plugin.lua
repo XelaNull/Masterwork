@@ -84,7 +84,9 @@
 --      back for BOUGHT_DAYS: in a battle of the player's its men fight with HOLD_BACK percent less attack, defence
 --      and block. The button's tooltip is the whole account: the price, the lord's coin, his companies, his men's
 --      food, the odds. No popup, no letter, no message.
---   3. HONEST_COIN. Each other lord has a purse kept by the mod, per save: INCOME_PER_REGION silver a month for
+--   3. HONEST_COIN. (0.6.0, 2026-12-14: as shipped the baron EARNS WHAT THE PLAYER EARNS a month, at least
+--      INCOME_FLOOR: see incomeOf. The rule by regions described next holds with INCOME_AS_YOURS off.)
+--      Each other lord has a purse kept by the mod, per save: INCOME_PER_REGION silver a month for
 --      each region he holds. He pays what the PLAYER would pay: a company's price is its own cost in the game's
 --      list of hired companies, or PRICE_PER_MAN for each living man where the game gives none. At first sight of
 --      a lord (purse: START_MONTHS of income), when a new company of his appears, and at each month's start his
@@ -140,6 +142,23 @@
 --      squad on, and a squad called to arms eats (provisions for the player, lever 4 here for a lord: the same
 --      numbers). Militia costs no silver on either side. So a bigger limit lets a big village field more squads and
 --      feed more mouths; it gives a small village nothing.
+--   6. FIELD_RULE: THE SIDE THAT HOLDS THE FIELD WINS A BATTLE FOR A REGION (0.7.0, 2026-12-14; the user: "why am I
+--      losing if there are no enmemies to be seen?", "if he never shows up.. I should win...", "this time he did show
+--      up and I beat hgim down but somehow it still shows I'm Losing"). What the game does (read from its program,
+--      and it fitted the user's game twice): only a circle of 200 m round the battlefield counts; the record's status
+--      is kept from the challenger's side (0 Winning, 1 Losing, 2 Combat, 3 Paused); when DaysLeft runs out with
+--      status 0, which is also the status when NOBODY is in the circle, the challenger keeps or gets the region. So
+--      a lord who never comes, or whose army was beaten outside the circle, still wins.
+--      The rule, the same for both sides (EQUAL.fieldDay, on the bus event day.begin): for every entry of
+--      engine.challenges, a side's men in the field are the living men of its squads that stand in the contested
+--      region, are called to arms or hired, and are not fleeing. A day on which the game has the battle in Combat, or
+--      a squad of either side is engaged in the region, is not counted and resets nothing. The side that alone has
+--      men there holds the field for the day; both or neither: the count starts anew. The holder wins after
+--      FIELD_HOLD_DAYS days in a row, once FIELD_GRACE_DAYS have passed since the challenge was first seen, or at
+--      once when the other side was seen with men there earlier (its army came and is gone). NEVER when the loser
+--      is the human player and the region is the player's last (the game's defeat routine would end the game).
+--      The count is kept per save (the book's field) and written to the plugin's log once per change; no popup, no
+--      letter, no message. The battle is ended by the game's own day step (EQUAL.fieldEnd): see the writes below.
 --
 -- Bridge.soldierMod(unit, source, mods) -> true / false: the ONE applier for soldiers that are NOT retainers, set
 -- while this plugin runs (nil when stopped). mods = { att = f, def = f, block = f } as fractions (0.15 = +15%,
@@ -205,11 +224,21 @@
 --         are all true). The same kind of write is proven on other tables (the weather plugin's spoilage rate, a
 --         unit row's maxSize), not on this one, and what the baron is then charged has not been watched;
 --       - engine.challenges read entry by entry (EQUAL.readChallenges, the step "coming"; once a game day only
---         while EQUAL.COMING_PROVEN is true);
+--         while EQUAL.COMING_PROVEN is true). 0.7.0: IT RAN CLEAN IN PLAY on 2026-12-14 15:58, so it is read every
+--         game day now, for what is coming and for the field rule;
 --       - engine:spawnCompleteUnit and lord:addMilitiaSquad for another lord (the step "raise"): SHUT behind
 --         EQUAL.RAISE_OPEN and never called from the look.
+--   * ENDING A BATTLE FOR A REGION (0.7.0, EQUAL.fieldEnd; the step "field_once", and the day's look while
+--     LIVE_WRITES, EQUAL.FIELD_PROVEN and the setting FIELD_RULE are all true). In ONE Lua run: one number on the
+--     battle's own entry of engine.challenges (status, read back through a fresh element of the list), one number
+--     on every other entry (the day the call brings is cancelled), DaysLeft = 0 on the battle's entry (read back),
+--     then at once engine:updateChallengeDay(), the game's own day step, which finalises the entry by its status,
+--     hands the region over, removes the record and makes peace. SEEN IN PLAY ONCE, by hand, on 2026-12-14 18:31
+--     (see EQUAL.FIELD_PROVEN for what was seen and what was not).
 -- NEVER used here: LoadAsset, hooks, the cheat manager, popups, letters, the player's log, FStrings inside list or
--- map entries, the region view's own functions, hireMercs. Nothing that makes soldiers is ever called from the look
+-- map entries, the region view's own functions, hireMercs, finalizeChallenge, updateChallengeStatus (those two take
+-- a record by reference: unsafe from Lua here; and no Lua table is ever handed over as a record). Nothing that makes
+-- soldiers is ever called from the look
 -- or while its switch is shut (the steps "hire" and "raise" are both shut; "hire" is on the never-call list).
 
 -- ---------------------------------------------------------------- the switches at the top
@@ -287,9 +316,34 @@ local EQUAL = {
                             -- only then, with LIVE_WRITES and the setting BARON_OWN_PRICE, does the look write it by
                             -- itself. The write is the companies plugin's step "row_cost", which has never been run
                             -- (research\companies.md, 5: "Not proven: every step above")
-    COMING_PROVEN = false,  -- true once the step "coming" has passed in the live game (engine.challenges read entry by
+    -- (PASSED IN PLAY 2026-12-14 15:58 to 15:59, the user's game, alive afterwards: the step "coming" with go ran
+    -- clean: 1 challenge, Gabelbachau, Hildebolt von Berenreute the challenger, 64 days left, status 0. By hand on the
+    -- same entry status, DaysLeft and DaysInBattle read as plain numbers. `contested` gave an error: never read here.
+    -- NOT READ IN PLAY YET: the entry's ID, a whole number like the others, which the field rule reads for its key.)
+    COMING_PROVEN = true,   -- true once the step "coming" has passed in the live game (engine.challenges read entry by
                             -- entry: a list of records nobody of ours has read before): only then is it read once a
-                            -- game day by itself. false: only the step reads it
+                            -- game day by itself (what is coming, and the field rule's count). false: only the steps read it
+    -- ---- 0.7.0 (2026-12-14): the side that holds the field wins a battle for a region (EQUAL.fieldDay, EQUAL.fieldEnd)
+    -- (SEEN 2026-12-14 18:31:45, by hand, on the user's word, the user's game: day 2825, 8x speed, ONE entry in
+    -- engine.challenges: the player challenged, Hildebolt the challenger and owner of Gabelbachau, status 0, DaysLeft
+    -- 51, four squads of the player's in the region, none of his. In one Lua run: c = eng.challenges[1]; c.status = 1
+    -- (read back 1 through a fresh eng.challenges[1]); c.DaysLeft = 0 (read back 0); c = nil;
+    -- eng:updateChallengeDay(). It returned at once; the list then held 0 entries and the region's ownerPawn was the
+    -- player. 35 seconds later the game ran on (day 2829), the region was the player's, the battle notice was gone,
+    -- the borders showed the player's colour, 46 plugins without error. The game showed its ordinary "A New Message"
+    -- scroll and no battle notice, as the static reading said for status 1.
+    -- STILL UNSEEN: the winner being the CHALLENGER (status 0: the game's BATTLE WON / BATTLE LOST notices); MORE THAN
+    -- ONE battle in the list (the other entries' DaysLeft + 1, or DaysInBattle - 1 in Combat); a battle ended while
+    -- the game is PAUSED; a SAVE AND LOAD afterwards; the entry's ID read as a number.)
+    FIELD_PROVEN = true,    -- true: with LIVE_WRITES and the setting FIELD_RULE the day's look ends a battle for the side
+                            -- that holds the field, at most one a day. false: the count is kept and written to the
+                            -- plugin's log, and NO write and NO call is made by itself (the step "field_once" still
+                            -- makes its one by hand)
+    ENGINE = "/Script/ManorLords.RTSMultiEngineCPP",
+    WINNING = 0,            -- EChallengeStatus::Winning (kept from the challenger's side: challengedBy)
+    LOSING = 1,             -- EChallengeStatus::Losing
+    COMBAT = 2,             -- EChallengeStatus::Combat
+    MERCENARIES = 2,        -- ESquadType::Mercenaries
     RAISE_OPEN = false,     -- the go of the step "raise" (a company for a lord without hireMercs: spawnCompleteUnit,
                             -- addMilitiaSquad). SHUT: both are calls of a new kind for us, every call that makes
                             -- soldiers is suspect here (our hangs share one unit-making routine), and the one author
@@ -431,6 +485,9 @@ S.militia = S.militia or {}     -- one militia limit for every lord: list (the p
                                 -- (key -> the pawn's address this run wrote on), lost (key -> times another writer set it),
                                 -- aside (key -> why this run leaves that pawn alone), events (findings), reads, writes,
                                 -- putBack, setAnew, state. What was written and what the game had is in the store (MIL.rec)
+S.field = S.field or {}         -- the side that holds the field: lines (each challenge as the last count judged it), day, at,
+                                -- challenges, state, last (the last battle ended or tried: plain values). The count itself
+                                -- is in the store (the book's field)
 -- S.barons: lord's name -> "trait" / "name": the lords the last survey took for the baron, and how
 -- S.watchCheck: the step month_watch's second reading may be due (set at a start, a load and each game day)
 -- S.coming: what a challenge will bring an AI lord, as last read: { at, day, by, challenges, lines, note }
@@ -722,6 +779,11 @@ local function book()
     if type(L.hunger) ~= "table" then L.hunger = {} end
     if type(L.hunger.squads) ~= "table" then L.hunger.squads = {} end
     if type(L.hunger.totals) ~= "table" then L.hunger.totals = {} end
+    -- the side that holds the field (0.7.0): "<challenged>|<challenger>|<region>|<the challenge's ID>" -> { first (the
+    -- day first seen), day (the last day looked at), holder ("A" the challenged, "B" the challenger, nil nobody), days
+    -- (in a row the holder held alone), seenA, seenB (that side was seen with men in the region), said (the last line
+    -- written to the log) }
+    if type(L.field) ~= "table" then L.field = {} end
     L.unfed = nil                                               -- (0.1.0's unfed companies: that rule is gone)
     return L
 end
@@ -732,7 +794,22 @@ end
 -- (2026-12-13, the user: "the baron should earn no silver from regions that have no people") A region with a
 -- village earns INCOME_PER_REGION, a region without one INCOME_PER_EMPTY_REGION (0 as shipped). peopled: how many
 -- of his regions have people (buildSurvey); nil where that was not counted: every region then counts as peopled.
+-- THE BARON EARNS WHAT YOU EARN (0.6.0, 2026-12-14, the user: "Give him the same amount as the player", then "your
+-- call" on what that means). With INCOME_AS_YOURS on his month is the game's own figure of the player's Treasury
+-- income (the pawn's predictedIncome: the +N beside the coins; read in play 2026-12-14 16:12, it was 0 and the screen
+-- said +0), but never less than INCOME_FLOOR: the price of his one army, so that a battle for a region brings one.
+-- Why: with five regions and no village he earned 0, this file sent his challenge army home unpaid the day the game
+-- hired it (day 2535 of the user's game), and the game still gives a challenger the region when nobody stands on the
+-- field. A lord without land earns nothing, as before. Off: the rule by regions below.
+local function yourIncome()
+    local v = 0
+    pcall(function() local p = Bridge.playerPawn and Bridge.playerPawn(true); if isPawn(p) then v = tonumber(p.predictedIncome) or 0 end end)
+    return math.max(0, math.floor(v + 0.5))
+end
 local function incomeOf(regions, peopled)
+    if regions > 0 and setting("INCOME_AS_YOURS", true) ~= false then
+        return math.max(yourIncome(), math.max(0, math.floor(num(setting("INCOME_FLOOR", 150)) + 0.5)))
+    end
     if regions > 0 then
         local with = math.max(0, math.min(regions, peopled or regions))
         return math.max(0, math.floor(num(setting("INCOME_PER_REGION", 60)) * with
@@ -2770,7 +2847,11 @@ local UI = {
     SECOND_LINE = true,
     LINE_KEY = "regionViewRow",         -- Bridge.G[LINE_KEY] = { path, host, by }: the line, shared with the claims plugin
     LINE_UP = 4,                        -- boxes looked at above the game's row for a VerticalBox to hang the line in
-    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 0.0 },   -- round each button on the line
+    -- round each button on the line. BOTTOM 18, SEEN 2026-12-14 18:11 by screenshot (the user's game, Gabelbachau):
+    -- with 0 the line stood UNDER the panel's dark band, pale words on the pale map just above the black bar; the
+    -- panel sizes itself, so room below the buttons pulls the band down round them. It is on the buttons' own
+    -- slots, not on the line's, so that a line with every button collapsed still takes no room.
+    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 18.0 },
     OVERLAY_FIELD = "regionViewOverlay", OVERLAY_CLASS = "regionViewOverlay_C",
     LIB = "/Script/UMG.Default__WidgetBlueprintLibrary",
     BUTTON = "/Game/UI/Common/menuButton.menuButton_C", BUTTON_CLASS = "menuButton_C",
@@ -4044,8 +4125,9 @@ function EQUAL.readChallenges()
         for i = 1, math.min(n, EQUAL.MAX_CHALLENGES) do
             local c = arr[i]
             local rec = { i = i }
-            pcall(function() local p = c.challengedPawn; if isPawn(p) then rec.challenged = addr(p) end end)
-            pcall(function() local p = c.challengedBy; if isPawn(p) then rec.by = addr(p) end end)
+            -- (0.7.0: each lord's name too, for the field rule's records: a field of his pawn, not of the entry)
+            pcall(function() local p = c.challengedPawn; if isPawn(p) then rec.challenged = addr(p); rec.challengedName = lordKey(p) end end)
+            pcall(function() local p = c.challengedBy; if isPawn(p) then rec.by = addr(p); rec.byName = lordKey(p) end end)
             pcall(function()
                 local rs = c.inRegardsTo
                 local r = nil
@@ -4063,6 +4145,10 @@ function EQUAL.readChallenges()
             end)
             pcall(function() rec.daysLeft = tonumber(c.DaysLeft) end)
             pcall(function() rec.status = tonumber(c.status) end)
+            -- (0.7.0, for the field rule: two more whole numbers of the entry. FChallenge in the header dump: ID,
+            -- challengedPawn, challengedBy, inRegardsTo (a list of regions), DaysLeft, status, DaysInBattle)
+            pcall(function() rec.id = tonumber(c.ID) end)
+            pcall(function() rec.daysInBattle = tonumber(c.DaysInBattle) end)
             list[#list + 1] = rec
         end
     end)
@@ -4145,6 +4231,511 @@ function EQUAL.comingRead(by, sv)
     end)
     note("coming: " .. n .. " challenge(s), " .. #lines .. " of them with another lord in it")
     return S.coming
+end
+
+-- -------- 2b. (0.7.0, 2026-12-14) the side that holds the field wins a battle for a region
+-- The rule is at the top of this file (lever 6); what was seen in play and what was not stands at EQUAL.FIELD_PROVEN.
+-- A = the challenged (challengedPawn), B = the challenger (challengedBy), R = the first region of inRegardsTo.
+-- Read from the game's program (private notes, 2026-12-14): the game's day step counts DaysLeft down (DaysInBattle
+-- up in Combat) and, below 0, ends the challenge BY ITS STATUS: status 0 gives the region to the challenger, any
+-- other status to the challenged; it removes the record and makes peace. The status is rewritten by a 2-second timer,
+-- so "write the status and wait for the day" does not hold: the writes and the call are made in one Lua run.
+EQUAL.FIELD_STATUS = { [0] = "0 (Winning, from the challenger's side)", [1] = "1 (Losing, from the challenger's side)", [2] = "2 (Combat)", [3] = "3 (Paused)" }
+EQUAL.FIELD_WARNING = "WARNING, read this before go = true: it writes numbers into a record of the engine's own list of challenges and calls engine:updateChallengeDay(). That route ran clean ONCE in play (2026-12-14 18:31, by hand: one battle in the list, the challenged side winning). NOT SEEN YET: the challenger winning, more than one battle in the list, the game paused, a save and load afterwards. The game may hang or crash: SAVE FIRST. The battle ends at once and cannot be put back"
+-- the three settings as plain values: on, and whole days within what the settings offer
+function EQUAL.fieldRules()
+    local function whole(k, d, lo, hi)
+        local v = math.floor((tonumber(setting(k, d)) or d) + 0.5)
+        if v < lo then v = lo elseif v > hi then v = hi end
+        return v
+    end
+    return { on = setting("FIELD_RULE", true) ~= false, hold = whole("FIELD_HOLD_DAYS", 5, 1, 30), grace = whole("FIELD_GRACE_DAYS", 20, 0, 60) }
+end
+-- why the day's look ends no battle by itself; nil when it does
+function EQUAL.fieldNotDone(R)
+    if not R.on then return "the setting FIELD_RULE is off" end
+    if not EQUAL.FIELD_PROVEN then return "FIELD_PROVEN is false" end
+    if not LIVE_WRITES then return "LIVE_WRITES is false" end
+    if S.rested.fieldEnd then return "rested for this run: " .. tostring(S.rested.fieldEnd) end
+    return nil
+end
+-- a side by its pawn's address: "you", or the lord's name (as read with the challenge; else his pawn is looked for)
+function EQUAL.sideName(a, mine, name)
+    if a == nil then return "nobody" end
+    if a == mine then return "you" end
+    if type(name) == "string" then return name end
+    local p = lordPawn(mine, a)
+    return p and lordKey(p) or ("the lord at " .. hex(a))
+end
+-- how many regions the pawn at this address owns, counted now (ownerPawn: the survey's read); nil when no region
+-- could be read at all
+function EQUAL.regionsOf(a)
+    local ok, all = pcall(FindAllOf, "BP_Region_C")
+    if not ok or type(all) ~= "table" then return nil end
+    local n = 0
+    for _, r in ipairs(all) do
+        if valid(r) then
+            pcall(function() local own = r.ownerPawn; if valid(own) and addr(own) == a then n = n + 1 end end)
+        end
+    end
+    return n
+end
+-- One squad as the field rule needs it, read afresh (the survey gives the squads' numbers and may be minutes, that
+-- is game days, old): { id, type, owner (pawn's address), region (address), called (to arms), engaged, control, men
+-- (living, in the squad's own list) }. nil when it is no squad of militia, hired men or retinue, or stands in none
+-- of the regions asked for (its men are then not counted at all).
+function EQUAL.fieldSquad(sc, id, regions)
+    local e = nil
+    pcall(function()
+        if sc:IsValidSquad({ Value = id }) ~= true then return end
+        local q = sc:GetSquad({ Value = id })
+        local kind = math.floor(num(q.squadType))
+        if kind < 1 or kind > 3 then return end
+        local reg = q.currentRegion
+        if not isRegion(reg) then return end
+        local ra = addr(reg)
+        if not (ra and regions[ra]) then return end
+        local p = q.ownerPawn
+        if not valid(p) then return end
+        local r = { id = id, type = kind, owner = addr(p), region = ra, men = 0 }
+        r.called = (calledUp(q))
+        r.engaged = q.isEngaged == true
+        r.control = math.floor(num(q.Control))
+        local arr = q.unitArr
+        for j = 1, #arr do
+            local x = arr[j]:get()
+            if valid(x) and x.dead ~= true then r.men = r.men + 1 end
+        end
+        e = r
+    end)
+    return e
+end
+-- What the rule sees now (READS ONLY, of kinds this file makes every day): the challenges, and for each one that
+-- could be read both sides' men in the field, whether a squad of either side is engaged there, and the sides'
+-- names. maxAge: how old, in seconds, the survey that gives the squads' numbers may be (0: read anew; never read
+-- anew during a battle of the player's). Returns { entries, n, mine, men = { [k] = { A, B, engaged } }, names =
+-- { [k] = { A, B, key } }, myRegions, surveyAge }; or nil and why.
+function EQUAL.fieldSee(pl, sc, maxAge)
+    local entries, n = EQUAL.readChallenges()
+    if not entries then return nil, n end
+    local mine = addr(pl)
+    local see = { entries = entries, n = n, mine = mine, men = {}, names = {} }
+    if #entries == 0 then return see end                 -- (no battle for a region: no squad is read)
+    if S.fight.on and not S.survey then return nil, "a battle of yours is on and the squads have not been read yet" end
+    local sv = takeSurvey(pl, (S.fight.on and S.survey) and 1e9 or maxAge)
+    if not sv.scanned then return nil, "the squads could not be read" end
+    see.surveyAge = os.clock() - sv.at
+    local regions = {}
+    for _, c in ipairs(entries) do if c.region then regions[c.region] = true end end
+    local squads = {}
+    for id, q in pairs(sv.squadList) do
+        local s = EQUAL.fieldSquad(sc, id, regions)
+        if s then
+            if q.mine then s.owner = mine end            -- (a squad in the player's own list of squads is the player's)
+            squads[#squads + 1] = s
+        end
+    end
+    see.myRegions = EQUAL.regionsOf(mine)
+    for k, c in ipairs(entries) do
+        if c.challenged and c.by and c.region and c.challenged ~= c.by then
+            local m = { A = 0, B = 0, engaged = false }
+            for _, s in ipairs(squads) do
+                local side = s.region == c.region and ((s.owner == c.challenged and "A") or (s.owner == c.by and "B")) or nil
+                if side then
+                    if s.engaged then m.engaged = true end
+                    if s.men > 0 and s.control ~= FLEEING and (s.called or s.type == EQUAL.MERCENARIES) then m[side] = m[side] + s.men end
+                end
+            end
+            see.men[k] = m
+            local A, B = EQUAL.sideName(c.challenged, mine, c.challengedName), EQUAL.sideName(c.by, mine, c.byName)
+            see.names[k] = { A = A, B = B, key = (A == "you" and MIL.PLAYER or A) .. "|" .. (B == "you" and MIL.PLAYER or B) .. "|" ..
+                tostring(c.regionName or "?") .. "|" .. tostring(c.id or "?") }
+        end
+    end
+    return see
+end
+-- ONE CHALLENGE'S DAY (plain Lua: no game read, no write). c: the entry as read; rec: its record, CHANGED here (the
+-- caller hands a copy when nothing is to be kept); men: { A, B, engaged }; g: { mine, myRegions, nameA, nameB,
+-- notDone }. A day is counted once (rec.day). Returns the line: plain values, .text the sentence for the log and the
+-- status, .wins "challenged" / "challenger" only when the rule gives the battle to that side today.
+function EQUAL.fieldJudge(c, rec, men, today, R, g)
+    local function who(side)
+        local a = side == "A" and c.challenged or c.by
+        if a == g.mine then return "you" end
+        return side == "A" and g.nameA or g.nameB
+    end
+    local function has(name) return name == "you" and "you have" or (name .. " has") end
+    local where = c.regionName or "a region"
+    if men.A > 0 then rec.seenA = true end
+    if men.B > 0 then rec.seenB = true end
+    if not tonumber(rec.first) or today < rec.first then rec.first = today end
+    local skip = (c.status == EQUAL.COMBAT and "the game has the battle in combat") or (men.engaged and "a squad is fighting there") or nil
+    local now = (men.A > 0 and men.B == 0 and "A") or (men.B > 0 and men.A == 0 and "B") or nil
+    if rec.day ~= today then
+        rec.day = today
+        if skip then                                     -- (the day is not counted, and nothing starts anew)
+        elseif not now then rec.holder, rec.days = nil, 0
+        elseif rec.holder == now then rec.days = int(rec.days) + 1
+        else rec.holder, rec.days = now, 1 end
+    end
+    local h = rec.holder
+    local days = int(rec.days)
+    local since = today - rec.first
+    local e = { challenge = c.i, id = c.id, challenged = who("A"), challenger = who("B"), region = where,
+        status = EQUAL.FIELD_STATUS[c.status] or tostring(c.status), daysLeft = c.daysLeft,
+        menOfTheChallenged = men.A, menOfTheChallenger = men.B, holder = h and who(h) or "nobody",
+        daysHeld = days, holdDays = R.hold, firstSeenOnDay = rec.first, graceDaysLeft = math.max(0, R.grace - since) }
+    if skip then
+        e.text = "the field at " .. where .. ": " .. skip .. ", so the day is not counted (the count stands: " ..
+            (h and (who(h) .. " alone, day " .. days .. " of " .. R.hold) or "nobody holds it alone") .. ")"
+    elseif not h or now ~= h then
+        e.text = "the field at " .. where .. ": " .. ((men.A > 0 and men.B > 0) and "both sides have men there, so nobody holds it alone"
+            or (now and (who(now) .. " alone now, not counted yet") or "neither side has men there"))
+    else
+        local o = h == "A" and "B" or "A"
+        local X, Y = who(h), who(o)
+        local came = rec["seen" .. o] == true
+        if came then e.graceDaysLeft, e.theOtherSideCameAndIsGone = 0, true end
+        if days < R.hold then
+            e.text = "the field at " .. where .. " is held by " .. X .. " alone, day " .. days .. " of " .. R.hold
+        elseif not came and since < R.grace then
+            e.text = has(X) .. " held the field at " .. where .. " for " .. R.hold .. " days; the battle is not ended before day " ..
+                (rec.first + R.grace) .. ": " .. has(Y) .. " not had men there yet, and may still come until then"
+        else
+            local head = has(X) .. " held the field at " .. where .. " for " .. R.hold .. " days" ..
+                (came and (" (" .. has(Y) .. " been there and has no men left there)") or "")
+            local loser = o == "A" and c.challenged or c.by
+            if loser == g.mine and (c.regionOwner == g.mine or c.regionOwner == nil) and (g.myRegions == nil or g.myRegions <= 1) then
+                e.yourLastRegion = true
+                e.text = head .. ": the battle is NOT ended by this rule, because " .. where .. " is your last region and losing it would end your game"
+            else
+                local favour = X == "you" and "your" or "his"
+                e.wins = h == "A" and "challenged" or "challenger"
+                e.text = head .. ": the battle " .. (g.notDone and ("would be ended in " .. favour .. " favour (not done: " .. g.notDone .. ")")
+                    or ("is ended in " .. favour .. " favour"))
+            end
+        end
+    end
+    return e
+end
+-- Every challenge judged for the day. commit false: on copies of the records, nothing kept (the step "field", and
+-- the day's first look). commit true: the records are the book's, a line that changed is written to the plugin's
+-- log once, records of challenges that are gone are dropped, the store is saved. Returns the lines.
+function EQUAL.fieldPass(L, see, today, R, commit, notDone)
+    if type(L.field) ~= "table" then L.field = {} end
+    local lines, live, changed = {}, {}, false
+    for k, c in ipairs(see.entries) do
+        local nm, e = see.names[k], nil
+        if not nm then
+            e = { challenge = c.i, text = "challenge " .. tostring(c.i) .. ": a lord or the region could not be read, so it is left alone" }
+        else
+            live[nm.key] = true
+            local rec = type(L.field[nm.key]) == "table" and L.field[nm.key] or {}
+            if not commit then
+                local copy = {}
+                for f, v in pairs(rec) do copy[f] = v end
+                rec = copy
+            end
+            e = EQUAL.fieldJudge(c, rec, see.men[k], today, R, { mine = see.mine, myRegions = see.myRegions, nameA = nm.A, nameB = nm.B, notDone = notDone })
+            e.isNew = e.text ~= rec.said
+            if commit then
+                L.field[nm.key], changed = rec, true
+                if e.isNew then rec.said = e.text; logLine(L, today, e.text) end
+            end
+        end
+        lines[#lines + 1] = e
+    end
+    if commit then
+        for key in pairs(L.field) do
+            if not live[key] then L.field[key] = nil; changed = true end
+        end
+        if changed then API.store.save() end
+    end
+    return lines
+end
+-- ENDING ONE BATTLE: the only way this file does it, for the day's look and for the step "field_once".
+-- spec: { i (the entry's place in the list), winner = "challenged" / "challenger", go, by, expect (the entry as the
+-- look read it: the two pawns' and the region's addresses and the ID must still be the ones at that place), id (the
+-- step's: the entry's ID must be this number) }.
+-- Before anything is written: the engine, both pawns and the region are asked for their class; the status is not
+-- Combat; the loser is not the human player in the player's last region; every number that will be changed was
+-- read. Without go the answer says what would be written and called (res.dry). With go, IN ONE LUA RUN:
+--   1. status on the battle's entry (1: the challenged wins, 0: the challenger wins), read back through a FRESH
+--      element of the list; if it did not hold: put back, stop.
+--   2. on every OTHER entry the day the call brings is cancelled (DaysLeft + 1; DaysInBattle - 1 in Combat, not
+--      below 0), each read back; if one did not hold: all put back, stop.
+--   3. DaysLeft = 0 on the battle's entry, LAST, read back; if it is not 0: all put back, stop. Then at once
+--      engine:updateChallengeDay(). DaysLeft is never left at 0 without that call in the same run: with the status
+--      rewritten by the game's timer, the game's next day would hand the region to the challenger. For the same
+--      reason: when after the call the list is as long as before and the entry still holds DaysLeft 0 (the call
+--      failed or did nothing), DaysLeft and the status are put back.
+-- (The brief's order was status, DaysLeft, the other entries, the call. DaysLeft is written LAST here so that no
+-- failure of another write can leave it at 0; for the game the order of writes inside one run is all the same.)
+-- An entry is always the list's element itself, fetched anew for every read and write and never kept: after the call
+-- no wrapper of an entry exists. Read back afterwards: the list's length and the region's ownerPawn (the region
+-- found again by its path). ok ONLY when the list is one shorter and the region is the winner's.
+function EQUAL.fieldEnd(spec)
+    local res = { ok = false, challenge = spec.i, winner = spec.winner, by = spec.by }
+    local function refuse(why) res.refused, res.error = true, tostring(why) .. ": nothing was written and nothing called"; return res end
+    if spec.winner ~= "challenged" and spec.winner ~= "challenger" then return refuse("the winner must be \"challenged\" or \"challenger\"") end
+    local okE, eng = pcall(FindFirstOf, "RTSMultiEngineCPP")
+    if not (okE and valid(eng) and isA(eng, EQUAL.ENGINE)) then return refuse("the engine was not found, or it is not of the engine's class") end
+    local pl = player()
+    if not pl then return refuse("the player's pawn was not found") end
+    local mine = addr(pl)
+    local i = tonumber(spec.i)
+    -- one number of the entry at place k, through a fresh element of the list (k is never past the list's end)
+    local function get(k, field) local v = nil; pcall(function() v = tonumber(eng.challenges[k][field]) end); return v end
+    local function put(k, field, v) pcall(function() eng.challenges[k][field] = v end) end
+    local plan = nil
+    local ok, why = pcall(function()
+        local n = #eng.challenges
+        res.challengesBefore = n
+        if not i or i ~= math.floor(i) or i < 1 or i > n then error("challenge " .. tostring(spec.i) .. " names no entry (the list holds " .. n .. ")", 0) end
+        if n > EQUAL.MAX_CHALLENGES then error("the list holds " .. n .. " challenges, more than the " .. EQUAL.MAX_CHALLENGES .. " this file reads", 0) end
+        local c = eng.challenges[i]
+        local pA, pB = c.challengedPawn, c.challengedBy
+        if not (isPawn(pA) and isPawn(pB)) then error("a lord of challenge " .. i .. " is not valid, or is no lord's pawn", 0) end
+        local rs, r = c.inRegardsTo, nil
+        if isRegion(rs) then r = rs elseif #rs >= 1 then r = EQUAL.objAt(rs, 1) end
+        if not isRegion(r) then error("the region of challenge " .. i .. " is not valid, or is no region", 0) end
+        local st, left, cid = tonumber(c.status), tonumber(c.DaysLeft), tonumber(c.ID)
+        if st == nil or left == nil then error("the status or DaysLeft of challenge " .. i .. " could not be read as a number", 0) end
+        local A, B, ra = addr(pA), addr(pB), addr(r)
+        local x = spec.expect
+        if x and (x.challenged ~= A or x.by ~= B or x.region ~= ra or (x.id ~= nil and x.id ~= cid)) then
+            error("challenge " .. i .. " is not the one that was judged (the list has changed)", 0)
+        end
+        if spec.id ~= nil and tonumber(spec.id) ~= cid then error("challenge " .. i .. " has the ID " .. tostring(cid) .. ", not " .. tostring(spec.id), 0) end
+        local where = "the region"
+        pcall(function() local s = r.regionName:ToString(); if type(s) == "string" and s ~= "" then where = s end end)
+        res.id, res.region = cid, where
+        res.challenged, res.challenger = A == mine and "you" or lordKey(pA), B == mine and "you" or lordKey(pB)
+        res.statusNow, res.daysLeftNow = EQUAL.FIELD_STATUS[st] or tostring(st), left
+        if st == EQUAL.COMBAT then error("the game has this battle in combat (status 2)", 0) end
+        local winA = spec.winner == "challenged"
+        local own, ownA = r.ownerPawn, nil
+        if valid(own) then ownA = addr(own) end
+        if (winA and B or A) == mine and (ownA == mine or ownA == nil) then
+            local k = EQUAL.regionsOf(mine)
+            if k == nil or k <= 1 then error(where .. " is your last region: losing it would end your game (the game's defeat routine)", 0) end
+        end
+        local others = {}
+        for j = 1, n do
+            if j ~= i then
+                local s2 = get(j, "status")
+                if s2 == nil then error("the status of challenge " .. j .. " could not be read", 0) end
+                local field = s2 == EQUAL.COMBAT and "DaysInBattle" or "DaysLeft"
+                local old = get(j, field)
+                if old == nil then error(field .. " of challenge " .. j .. " could not be read", 0) end
+                local new = s2 == EQUAL.COMBAT and math.max(0, old - 1) or old + 1
+                if new ~= old then others[#others + 1] = { j = j, field = field, old = old, new = new } end
+            end
+        end
+        plan = { n = n, st = st, left = left, want = winA and EQUAL.LOSING or EQUAL.WINNING, others = others, winner = winA and A or B,
+            winnerName = winA and res.challenged or res.challenger, where = where, regionPath = pathOf(r), regionAddr = ra }
+    end)
+    if not ok or not plan then return refuse(why or "the challenge could not be read") end
+    -- (nothing of the entry is held from here on: plain numbers, addresses and one path)
+    local writes = { "challenges[" .. i .. "].status: " .. plan.st .. " -> " .. plan.want .. " (" .. (plan.want == EQUAL.LOSING and "the challenged wins" or "the challenger wins") .. ")" }
+    for _, o in ipairs(plan.others) do
+        writes[#writes + 1] = "challenges[" .. o.j .. "]." .. o.field .. ": " .. o.old .. " -> " .. o.new .. " (another battle: the day the call brings is cancelled)"
+    end
+    writes[#writes + 1] = "challenges[" .. i .. "].DaysLeft: " .. plan.left .. " -> 0"
+    local call = "engine:updateChallengeDay()"
+    if spec.go ~= true then
+        res.ok, res.dry = true, true
+        res.would = { writes = writes, call = call, afterwards = "the game's own day step ends the battle by its status: " .. plan.where .. " goes to (or stays with) " ..
+            plan.winnerName .. ", the record leaves the list and the two lords are at peace. Counted as ok only when the list is one shorter and the region is the winner's" }
+        return res
+    end
+    if not LIVE_WRITES then return refuse("LIVE_WRITES is false") end
+    note("the field (" .. tostring(spec.by or "?") .. "): ending challenge " .. i .. " over " .. plan.where .. " for " .. plan.winnerName .. ": status " ..
+        plan.st .. " -> " .. plan.want .. ", DaysLeft " .. plan.left .. " -> 0, then " .. call)
+    res.wrote = {}
+    -- 1. the status
+    put(i, "status", plan.want)
+    local got = get(i, "status")
+    if got ~= plan.want then
+        if got ~= plan.st then put(i, "status", plan.st) end
+        res.statusNow = get(i, "status")
+        res.error = "the status did not hold (written " .. plan.want .. ", read back " .. tostring(got) .. "): DaysLeft was not written and nothing was called"
+        return res
+    end
+    res.wrote[1] = writes[1]
+    -- 2. the other battles' day
+    local done = {}
+    local function undo()
+        for k = #done, 1, -1 do put(done[k].j, done[k].field, done[k].old) end
+        put(i, "status", plan.st)
+        res.putBack, res.wrote = true, {}
+        res.statusNow, res.daysLeftNow = get(i, "status"), get(i, "DaysLeft")
+    end
+    for k, o in ipairs(plan.others) do
+        put(o.j, o.field, o.new)
+        done[#done + 1] = o
+        local back = get(o.j, o.field)
+        if back ~= o.new then
+            undo()
+            res.error = o.field .. " of challenge " .. o.j .. " did not hold (written " .. o.new .. ", read back " .. tostring(back) ..
+                "): everything written was put back, DaysLeft was not written and nothing was called"
+            return res
+        end
+        res.wrote[#res.wrote + 1] = writes[1 + k]
+    end
+    -- 3. DaysLeft = 0, and the call at once
+    put(i, "DaysLeft", 0)
+    local d = get(i, "DaysLeft")
+    if d ~= 0 then
+        if d ~= plan.left then put(i, "DaysLeft", plan.left) end
+        undo()
+        res.error = "DaysLeft did not hold (written 0, read back " .. tostring(d) .. "): the status and the other battles were put back and nothing was called"
+        return res
+    end
+    res.wrote[#res.wrote + 1] = writes[#writes]
+    local okC, eC = pcall(function() eng:updateChallengeDay() end)
+    res.called = call
+    local n2 = nil
+    pcall(function() n2 = #eng.challenges end)
+    if not okC then res.error = call .. " failed: " .. tostring(eC) end
+    -- The list is as long as before and the entry still holds DaysLeft 0: the game's day step did not end the battle
+    -- (the call failed, or did nothing). It is never left like that: with a status the game's timer may rewrite, the
+    -- game's next day would hand the region to the challenger. DaysLeft and the status go back, and another battle's
+    -- day where the call did not take it.
+    if n2 == plan.n and get(i, "DaysLeft") == 0 then
+        put(i, "DaysLeft", plan.left)
+        for k = #done, 1, -1 do
+            if get(done[k].j, done[k].field) == done[k].new then put(done[k].j, done[k].field, done[k].old) end
+        end
+        put(i, "status", plan.st)
+        res.putBack = true
+        res.statusNow, res.daysLeftNow = get(i, "status"), get(i, "DaysLeft")
+        res.error = (res.error or (call .. " returned, but the battle was not ended")) .. "; the status and DaysLeft were put back"
+    end
+    local owner = nil
+    local r = lookup(plan.regionPath)
+    if r and isRegion(r) and addr(r) == plan.regionAddr then
+        pcall(function() local own = r.ownerPawn; if isPawn(own) then owner = addr(own) end end)
+    end
+    res.readBack = { challengesBefore = plan.n, challengesAfter = n2 == nil and "not read" or n2, theListIsOneShorter = n2 == plan.n - 1,
+        regionOwner = owner == nil and "not read" or EQUAL.sideName(owner, mine), theRegionIsTheWinners = owner == plan.winner }
+    res.ok = okC and n2 == plan.n - 1 and owner == plan.winner
+    res.verdict = res.ok and ("ok: the list is one shorter and " .. plan.where .. " is " .. (plan.winnerName == "you" and "yours" or (plan.winnerName .. "'s")))
+        or ("NOT ok: the list held " .. plan.n .. " and holds " .. tostring(n2) .. ", " .. plan.where .. " belongs to " .. tostring(res.readBack.regionOwner) ..
+            ", the winner was to be " .. plan.winnerName)
+    S.survey = nil                                       -- (a region may have changed hands: the lords are read anew)
+    return res
+end
+-- what an ending did, kept for the status and written to the plugin's log; an ending of the day's look that did
+-- not count as ok rests that part for this run (the count goes on; the step "retry" lets it try again)
+function EQUAL.fieldDone(res, today, L)
+    local text = "challenge " .. tostring(res.challenge) .. " over " .. tostring(res.region or "?") .. " (" .. tostring(res.by) .. ", the " .. tostring(res.winner) .. " to win): " ..
+        (res.ok and tostring(res.verdict) or (res.error or tostring(res.verdict)))
+    S.field.last = { at = os.date("%H:%M:%S"), day = today, by = res.by, challenge = res.challenge, region = res.region, challenged = res.challenged,
+        challenger = res.challenger, winner = res.winner, ok = res.ok, error = res.error, wrote = res.wrote, called = res.called,
+        readBack = res.readBack, verdict = res.verdict, putBack = res.putBack, text = text }
+    pcall(function() logLine(L or book(), today, text); API.store.save() end)
+    note("the field: " .. text)
+    if not res.ok and res.by == "the day" then
+        S.rested.fieldEnd = tostring(res.error or res.verdict)
+        note("the field: the day's look ends no more battles in this run (" .. S.rested.fieldEnd .. "); the count goes on")
+    end
+end
+-- THE DAY (the bus event day.begin; only while EQUAL.COMING_PROVEN): every challenge counted once, the lines kept
+-- for the status and written to the plugin's log once per change. With FIELD_PROVEN, LIVE_WRITES and the setting:
+-- the first challenge the rule gives to a side is ended, at most one a day. A verdict that is new is never given
+-- on a list of squads older than this look: the heavy read is made once more first (never during a battle of the
+-- player's: then nothing is ended that day).
+function EQUAL.fieldDay(today)
+    local F = S.field
+    local R = EQUAL.fieldRules()
+    if not R.on then F.state, F.lines = "off: the setting FIELD_RULE is off", nil; return end
+    local pl, sc = player(), squadComp()
+    if not (pl and sc) then F.state = "no game is running"; return end
+    local see, why = EQUAL.fieldSee(pl, sc, K.DAY_SURVEY_S)
+    if not see then
+        if tostring(why):find("a battle of yours", 1, true) then F.state = "day " .. today .. " was not counted: " .. why; return end
+        error(why or "the field could not be read", 0)
+    end
+    local L = book()
+    local notDone = EQUAL.fieldNotDone(R)
+    if (see.surveyAge or 0) > 1 then
+        local again = false
+        for _, e in ipairs(EQUAL.fieldPass(L, see, today, R, false, notDone)) do
+            if e.wins and e.isNew then again = true end
+        end
+        if again and S.fight.on then
+            notDone = "a battle of yours is on, and the squads are not read anew during it"
+        elseif again then
+            see, why = EQUAL.fieldSee(pl, sc, 0)
+            if not see then error(why or "the field could not be read", 0) end
+        end
+    end
+    local lines = EQUAL.fieldPass(L, see, today, R, true, notDone)
+    F.lines, F.day, F.at, F.challenges = lines, today, os.date("%H:%M:%S"), see.n
+    F.state = "counted on day " .. today
+    if notDone then return end
+    for k, e in ipairs(lines) do
+        if e.wins then
+            local res = EQUAL.fieldEnd({ i = see.entries[k].i, winner = e.wins, go = true, by = "the day", expect = see.entries[k] })
+            EQUAL.fieldDone(res, today, L)
+            return
+        end
+    end
+end
+-- fair_fight_step { step = "field" }: READS ONLY, nothing kept. Every challenge as the rule sees it now.
+function EQUAL.fieldStep(_, pl, cal)
+    local sc = squadComp()
+    if not sc then return { ok = false, error = "the squad component was not found" } end
+    local R = EQUAL.fieldRules()
+    local see, why = EQUAL.fieldSee(pl, sc, 0)
+    if not see then return { ok = false, error = why } end
+    local notDone = EQUAL.fieldNotDone(R)
+    local out = { ok = true, setting = R.on, proven = EQUAL.FIELD_PROVEN, liveWrites = LIVE_WRITES, holdDays = R.hold, graceDays = R.grace,
+        today = cal.day, countedOnDay = S.field.day or "not counted in this run", challengesInTheList = see.n,
+        theDaysLookEndsBattles = notDone == nil, whyNot = notDone, last = S.field.last or "no battle ended or tried in this run" }
+    out.challenges = EQUAL.fieldPass(book(), see, cal.day, R, false, notDone)
+    for _, e in ipairs(out.challenges) do e.today, e.isNew = e.text, nil end
+    out.whatCounts = "a side's men in the field: living men of its squads that stand in the region, are called to arms or hired, and are not fleeing. The count is kept once a game day by the day's look; this step keeps nothing"
+    out.note = "to end one battle by hand: { step = \"field_once\", challenge = <its number here>, winner = \"challenged\" or \"challenger\" }, first without go"
+    return out
+end
+-- fair_fight_step { step = "field_once", challenge = i, winner = "challenged" / "challenger", go = true }: ONE battle
+-- ended by hand through EQUAL.fieldEnd, whatever the count says. { id = n }: the challenge's ID must be this one.
+function EQUAL.fieldOnceStep(args, _, cal)
+    local i = tonumber(args.challenge)
+    if not i or (args.winner ~= "challenged" and args.winner ~= "challenger") then
+        return { ok = false, error = "give { challenge = <its number in the step field>, winner = \"challenged\" or \"challenger\" }: one battle a request",
+            warning = EQUAL.FIELD_WARNING }
+    end
+    local res = EQUAL.fieldEnd({ i = i, winner = args.winner, go = args.go == true, by = "the step field_once", id = args.id })
+    res.proven, res.warning = EQUAL.FIELD_PROVEN, EQUAL.FIELD_WARNING
+    if res.dry then
+        res.note = "nothing was written and nothing called. Add go = true to do exactly this, once"
+        return res
+    end
+    if not res.refused then EQUAL.fieldDone(res, cal.day, nil) end
+    res.note = res.ok and "the battle is over. Look at the map: the region's colour, the battle notice gone, and that the game runs on. Run { step = \"field\" } again: the challenge is no longer listed"
+        or (res.refused and nil or "it did NOT count as ok: read wrote, readBack and error, and look at the game before anything else is tried")
+    return res
+end
+-- for the status: the setting, the switch, each challenge's line as the last count judged it, the last thing done
+function EQUAL.fieldOut()
+    local R, F = EQUAL.fieldRules(), S.field
+    local notDone = EQUAL.fieldNotDone(R)
+    local out = { setting = R.on, holdDays = R.hold, graceDays = R.grace, proven = EQUAL.FIELD_PROVEN, liveWrites = LIVE_WRITES,
+        theDaysLookEndsBattles = notDone == nil, whyNot = notDone,
+        state = (not R.on and "off: the setting FIELD_RULE is off") or (not EQUAL.COMING_PROVEN and "not counted by itself: COMING_PROVEN is false")
+            or (S.rested.field and ("the count rests for this run: " .. tostring(S.rested.field))) or F.state or "not counted yet in this run",
+        countedOnDay = F.day, challengesInTheList = F.challenges, last = F.last or "no battle ended or tried in this run" }
+    local list = {}
+    for i, e in ipairs(R.on and F.lines or {}) do
+        list[i] = { challenge = e.challenge, line = e.text, challenged = e.challenged, challenger = e.challenger, region = e.region,
+            menOfTheChallenged = e.menOfTheChallenged, menOfTheChallenger = e.menOfTheChallenger, holder = e.holder, daysHeld = e.daysHeld,
+            graceDaysLeft = e.graceDaysLeft, wins = e.wins }
+    end
+    out.challenges = list
+    return out
 end
 
 -- -------- 3. the guards for making squads, and a company for a lord without hireMercs
@@ -5076,9 +5667,16 @@ end
 -- day's reckoning rests for this run (the step "retry" lets it try again); hunger then stands as it was.
 local function onDay(cal)
     S.watchCheck = true                                  -- (a flag only: the look sees whether the month watch's second reading is due)
-    if S.rested.day then return end
     local today = type(cal) == "table" and tonumber(cal.daysTotal) or nil
     if not today then return end
+    -- (0.7.0) the side that holds the field: the day's count and, with FIELD_PROVEN, at most one battle ended. Its
+    -- read of the challenges is the proven one of the step "coming". It does not wait on the armies' food: a day's
+    -- reckoning that rests does not stop the count
+    if EQUAL.COMING_PROVEN and not S.rested.field then
+        local okf, ef = pcall(EQUAL.fieldDay, math.floor(today))
+        ran("field", okf, ef)
+    end
+    if S.rested.day then return end
     local t0 = os.clock()
     local ok, e = pcall(function()
         local out, why = dayRun(math.floor(today), false, true)
@@ -5313,6 +5911,7 @@ local function cmdStatus()
         rows = S.baron.rows or "not read in this run: the step baron_price reads them (without go it only reads)" }
     out.coming = S.coming or ("not read in this run: the game's list of challenges is read by the step coming alone, until that read has passed in the live game (COMING_PROVEN is " ..
         tostring(EQUAL.COMING_PROVEN) .. ")")
+    out.field = EQUAL.fieldOut()                         -- (0.7.0: the side that holds the field; no game read here)
     out.raiseStepOpen = EQUAL.RAISE_OPEN
     out.militiaLimit = MIL.out()                         -- (lever 5: what is proven, what it would do, what it found)
     local stuck = {}
@@ -5407,6 +6006,8 @@ local STEPS = {
     { "own_home", "(go) PROVEN CALL ON A NEW TARGET, only with the player's word: send ONE own squad (militia or retinue) { squad = id } of another lord home. { via = \"pawn\" } lord:disbandSquad({ Value = id }) on his pawn (proven on hired squads only) or { via = \"skill\" } SquadComponent:SetSkillActive({ Value = id }, 0, true, false) (proven on the player's own retinue only); default: OWN_HOME_VIA. The squad must be called to arms, not engaged, not fleeing, and no battle of yours on. Without { squad }: the own squads of other lords and whether each is called to arms" },
     { "baron_price", "(go) A WRITE NEVER MADE IN THE LIVE GAME: ONE number, the cost on the company table's row { row = 1 } hildebolts_army or { row = 2 } hildebolts_army_large (the two armies the game hires for the baron in a challenge with no test of his silver): the player's price a squad times the row's squads (today 150 and 210 for the game's 90). What it can change: the row's cost is charged once at the hire; monthly he pays 1 (read from the game's code, untested in play). Only if the row holds the game's own cost; read back at once; it stays until { back = true, go = true } puts it back or the plugin stops. Without go: both rows as they stand (cost, squads), the player's price a squad and the company it is taken from, and what would be written (reads only)" },
     { "coming", "(go) A READ NEVER MADE BY THIS MOD: the engine's list of challenges, entry by entry (the two lords and the first region, each checked for its class; days left and status as numbers; no text inside an entry). For each other lord who stands in one: which of the baron's own rows the game would hire for him, how many squads, where, and that it lands about 10 days after the hire. Kept for the status and written once to the plugin's log; no message. Without go: what it would read, the two rows, and the last reading" },
+    { "field", "READS ONLY (no go needed): every battle for a region in the engine's list of challenges as the rule \"the side that holds the field wins\" sees it now: the two sides, the region, each side's men in the field (living men of its squads that stand in the region, are called to arms or hired, and are not fleeing), who holds the field alone and for how many days in a row, the days of grace left, and what the rule would do today, or why not. Nothing is kept: the count itself is made once a game day by the day's look" },
+    { "field_once", EQUAL.FIELD_WARNING .. ". (go) ONE battle for a region ended by hand, whatever the count says: { challenge = <its number in the step field>, winner = \"challenged\" or \"challenger\" } ({ id = n }: only if the challenge's ID is n). In one Lua run: status on that entry of engine.challenges (1: the challenged wins, 0: the challenger wins), read back; on every other entry DaysLeft + 1 (DaysInBattle - 1 where the game has it in combat) so that the day the call brings is cancelled; DaysLeft = 0 on that entry, read back; then engine:updateChallengeDay(), the game's own day step, which hands the region over, removes the record and makes peace. Refused: a number that names no entry; a battle the game has in combat (status 2); you as the loser in your last region; a lord or region that is not valid; the engine not found. The answer names what was written, what was read back (the list's length, the region's owner) and whether that counts as ok: only when the list is one shorter and the region is the winner's. Without go: exactly what it would write and call" },
     { "raise", "SHUT (go refuses while EQUAL.RAISE_OPEN is false; calls of a new kind, never run, and every call that makes soldiers is suspect here). A company for a lord WITHOUT hireMercs, one squad a request: { lord = n, unit = \"<a row of the unit table>\" }. A row that is not militia: his purse and silver must cover the player's price a squad (or { price = n }); engine:spawnCompleteUnit(unit, where a squad of his stands, no rotation, his pawn, a company number from 1000, 0); then lord:changeSilver(-price), and the company goes on record with its monthly pay, which this mod takes from his purse. A militia row: lord:addMilitiaSquad(a region of his with people, unit) on his own pawn, an empty unit, nothing charged. Never for a lord without a region with people; never a unit with no row in the unit table; never company number 0. Without lord: the companies made so far. { forget = id, go = true }: drop a record" },
     { "hire", "SHUT (it hung the game on 2026-12-13 for a lord without a village; reads only now). It was: engine:hireMercs(offer, pawn), the game's own hire, for the lord { lord = n } of the look's list and the company { offer = i } now on offer. Without offer: the offers (place, cost, squads) and his purse. Reads back his silver, the hired companies and the offers" },
     { "look_limits", "READS ONLY (no go needed), a read new to this mod: the limit of militia squads on each lord's pawn (PawnCPP.maxNumOfMilitiaToSpawn, one whole number a pawn), the player first, then every other lord by name with his number in this list. Beside each: his regions, villages and people, his militia squads now (yours counted now; another lord's as the last heavy read of the step look saw them), and what this plugin holds or a step has open on his pawn. { families = true }: also the families of each lord's villages (the length of each village's list of families: proven on your own regions, new on another lord's) and how many squads his own AI would want of them" },
@@ -5611,6 +6212,8 @@ local function cmdStep(args)
     if MIL.STEPS[step] then return MIL.step(step, args, cal) end                -- (lever 5: one militia limit for every lord)
     if step == "traits" then return EQUAL.traitsStep(args, pl) end              -- (0.4.0: reads only)
     if step == "month_watch" then return EQUAL.watchStep(args, pl, cal) end      -- (0.4.0: reads only)
+    if step == "field" then return EQUAL.fieldStep(args, pl, cal) end           -- (0.7.0: reads only)
+    if step == "field_once" then return EQUAL.fieldOnceStep(args, pl, cal) end  -- (0.7.0: one battle ended, by hand)
     if step == "baron_price" then
         -- ONE WRITE NEVER MADE IN THE LIVE GAME (see "equal footing", 1). Without go: reads of the company table only.
         local out = { proven = EQUAL.PRICE_PROVEN, liveWrites = LIVE_WRITES, setting = setting("BARON_OWN_PRICE", false) == true, means = EQUAL.PRICE_MEANS }
@@ -5963,7 +6566,7 @@ if Bridge.TESTKIT then S.test = { rules = rules, ration = ration, hungerWord = h
 return {
     name = "fair_fight",
     title = "A fair fight",
-    version = "0.5.0",
+    version = "0.7.0",
     api = "1",
     about = "A fairer war. Your men fight harder when outnumbered, other lords' armies need food as yours do, and you can pay a lord's hired men to hold back. The baron, the one lord the game lets off paying for his army, pays on this mod's own books, and in the game itself if you switch that on. Village lords are left alone here: the game already makes them pay. One thing it cannot stop: the army the game itself hires for the baron when he stands in a challenge comes whatever is in his purse.",
     author = "Domesday",
@@ -5984,6 +6587,8 @@ return {
         BOUGHT_DAYS = { type = "number", default = 30, min = 5, max = 120, label = "Days a bought company holds back", text = "Game days a bought company holds back." },
         HOLD_BACK = { type = "number", default = 75, min = 0, max = 90, label = "How much a bought company holds back (percent)", text = "How much a bought company holds back in battle against you: this many percent off its men's attack, defence and block." },
         HONEST_COIN = { type = "bool", default = true, label = "The baron pays his companies from coin he earned", text = "The baron is the one lord the game lets off: he pays 1 silver a month for any hired company and is given silver each month. So he has a purse on this mod's books: every month he earns silver for each region he holds, and he pays his hired companies from it, the strongest first, what you would pay for them. A company he cannot pay is unpaid. That goes for the baron's own army too, which the game hires for him in a challenge: it is on this purse's books at the cost the game's list gives it, 90 silver a month for five or seven squads, where 90 buys you three (or at your own price, with the setting for his own army on). The game itself takes that cost from him once, at the hire, and 1 silver a month after that. Village lords have no purse here: the game already makes them pay each company its cost every month, and a company they cannot pay leaves them. Off: no purse is kept and no company counts as unpaid." },
+        INCOME_AS_YOURS = { type = "bool", default = true, since = "0.6.0", label = "The baron earns what you earn", text = "Each month the baron earns on this mod's books what the game shows as your own Treasury income (the number beside your coins), but never less than the least set below. Off: he earns by the regions he holds, with the two numbers below that." },
+        INCOME_FLOOR = { type = "number", default = 150, min = 0, max = 600, since = "0.6.0", label = "The least the baron earns a month (silver)", text = "The least the baron earns a month while he earns what you earn. 150 pays the one army of five squads the game hires him for a battle over a region, at the price you would pay. At 0 a baron facing a player without income can keep no army: the game then gives him a challenged region when nobody stands on the battlefield." },
         INCOME_PER_REGION = { type = "number", default = 60, min = 0, max = 300, label = "Silver the baron earns a month for each region with a village", text = "Silver the baron earns a month on this mod's books for each region of his that has people." },
         -- (2026-12-13, the user: none. Before, every region earned INCOME_PER_REGION, and a baron with five empty regions earned 300 a month.)
         INCOME_PER_EMPTY_REGION = { type = "number", default = 0, min = 0, max = 300, since = "0.5.0", label = "Silver the baron earns a month for each region without a village", text = "Silver the baron earns a month on this mod's books for each region of his that has no people. At 0 land without a village earns him nothing, as it earns you nothing." },
@@ -6002,6 +6607,15 @@ return {
         FOOD_PER_EMPTY_REGION = { type = "number", default = 2, min = 0, max = 20, label = "Food a day from a region without a village", text = "Food a day that each region without a village gives the army of the lord who holds it; what is not eaten that day is gone. This is the one number here that the mod made up: every other number of the food rule is your own. At 20 men to one food, 2 food a day feed 40 men." },
         UNPAID_HOLD_BACK = { type = "number", default = 75, min = 0, max = 90, label = "How much a company the baron cannot pay holds back (percent)", text = "How much a company the baron cannot pay holds back in battle against you: this many percent off its men's attack, defence and block. It holds back until it has left him." },
         SEND_HOME_UNPAID = { type = "bool", default = true, label = "A company the baron cannot pay leaves him", text = "A company the baron cannot pay from the coin he earned leaves his service, one squad after another; until the last has gone it holds back. A village lord's company is never sent away by this mod: the game does that itself when he cannot pay. Off: an unpaid company stays and holds back." },
+        -- (0.7.0, 2026-12-14) LEVER 6: the side that holds the field wins a battle for a region. Hidden while
+        -- EQUAL.FIELD_PROVEN is false (the count is then only kept and logged). Their rows in the game's Settings
+        -- screen are in the platform's hand-written list, Scripts\domesday_settingsmenu.lua: that list wants them.
+        FIELD_RULE = { type = "bool", default = true, hide = not EQUAL.FIELD_PROVEN, since = "0.7.0", label = "A battle for a region goes to the side that holds the field",
+            text = "In a battle for a region the game itself only looks at a small circle round the battlefield, and when the days run out with nobody in that circle the challenger gets the region, even if he never came or his army was beaten somewhere else. With this on, the battle goes to the side that holds the field. What counts are living men of squads that stand in the contested region, are called to arms or hired, and are not fleeing. The side that alone has such men there, for the days set below in a row, wins, once the other side has had its days to come, or at once if the other side's men were there and are gone. A day with fighting in the region is not counted. It is the same for you and for the other lords: a lord who holds the field alone against you wins too. It never takes your last region from you. No message is shown beyond the game's own. Off: the game's own rule." },
+        FIELD_HOLD_DAYS = { type = "number", default = 5, min = 1, max = 30, step = 1, hide = not EQUAL.FIELD_PROVEN, since = "0.7.0", label = "Days a side must hold the field alone",
+            text = "Game days in a row that one side must be the only one with men in the contested region before the battle goes to it. A day on which both sides, or neither, have men there starts the count anew." },
+        FIELD_GRACE_DAYS = { type = "number", default = 20, min = 0, max = 60, step = 1, hide = not EQUAL.FIELD_PROVEN, since = "0.7.0", label = "Days the other side has to come",
+            text = "Game days, from the day this mod first saw the battle, that a side which has not shown up yet has to bring men to the region; before they have passed nobody wins by holding the field alone. The army the game hires for the baron lands about 10 days after he hires it. A side whose men were in the region and are gone gets no such days. 0: no waiting." },
         -- (2026-12-13) LEVER 5, HIDDEN until its three switches are true (MIL.PROVEN: nothing of it has run in the
         -- game). At the default, the game's own number, nothing is read or written. Its row in the game's Settings
         -- screen is in the platform's hand-written list, Scripts\domesday_settingsmenu.lua: add it there when it is
@@ -6038,6 +6652,7 @@ return {
         S.survey, S.lordSeen, S.hiredSeen, S.hireCheck, S.fedMonth = nil, nil, nil, false, nil
         S.acct.check = true
         S.baron.due, S.baron.state, S.coming = true, nil, nil     -- (the baron's own army: looked at once at the first look in a game)
+        S.field = { last = S.field and S.field.last or nil }      -- (the field: counted anew at the next day; the count itself is in the store)
         -- (0.4.0) who the baron is is read anew; the native service is asked at the first look (what an earlier run
         -- still holds, S.native.held, is kept so that it is put back or kept as the settings now say); the month
         -- watch is looked at once
@@ -6103,6 +6718,7 @@ return {
         S.broken = {}
         S.acct.check = true
         S.baron.due, S.coming = true, nil                -- (the table is the game run's, not the save's: looked at again; the challenges are another game's)
+        S.field = {}                                     -- (that save's battles and its count, which is in the store now)
         S.barons, S.watchCheck = nil, true               -- (0.4.0: that save's lords, and that save's month watch)
         MIL.fresh()                                      -- (lever 5: that save's pawns are new objects; its records are in the store now)
         pcall(function() S.claimsSeen = Bridge.G.claims and Bridge.G.claims.lastResult or nil end)

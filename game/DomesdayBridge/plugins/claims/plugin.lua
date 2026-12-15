@@ -726,7 +726,12 @@ local function standing(pl)
         pcall(function()
             if sc:IsValidSquad({ Value = id }) ~= true then return end
             local q = sc:GetSquad({ Value = id })
-            if q.rallied ~= true then return end
+            -- (2026-12-14, read in play: FSquad.rallied was FALSE on every one of the player's squads standing in the
+            -- field, rallyingStatus 2 = Rallied. So "By the sword" never found a squad and a click did nothing. The
+            -- status is the truth, as fair_fight, provisions and retinue_skills already read it; the flag still counts.)
+            local called = q.rallied == true
+            if not called then pcall(function() called = tonumber(q.rallyingStatus) == 2 end) end
+            if not called then return end
             local own = q.ownerPawn
             if valid(own) and addr(own) ~= mine then return end
             local men, arr = 0, q.unitArr
@@ -783,7 +788,11 @@ local SWORD = {
     SECOND_LINE = true,
     LINE_KEY = "regionViewRow",         -- Bridge.G[LINE_KEY] = { path, host, by }: the line, shared with the fair_fight plugin
     LINE_UP = 4,                        -- boxes looked at above the game's row for a VerticalBox to hang the line in
-    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 0.0 },   -- round each button on the line
+    -- round each button on the line. BOTTOM 18, SEEN 2026-12-14 18:11 by screenshot (the user's game, Gabelbachau):
+    -- with 0 the line stood UNDER the panel's dark band, pale words on the pale map just above the black bar; the
+    -- panel sizes itself, so room below the buttons pulls the band down round them. It is on the buttons' own
+    -- slots, not on the line's, so that a line with every button collapsed still takes no room.
+    LINE_PAD = { Left = 0.0, Top = 4.0, Right = 8.0, Bottom = 18.0 },
     CONFIRM = "confirm_canvas",         -- the game's "are you sure" window on the view: ours is collapsed while it is up
                                         -- (should it prove wrong: "confirm_border", or false for "never collapse for it")
     FONT = 15,                          -- the label's size (the game's default, 26, is the main menu's; 15 is the Trade tab's)
